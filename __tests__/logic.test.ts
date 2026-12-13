@@ -4,7 +4,7 @@ import { estimate, isValidPin, offlineLookup } from '../src/lib/edd';
 import { maxRedeemable, pointsEarned, pointsValue } from '../src/lib/points';
 import { contrast } from '../src/theme/contrast';
 import { THEMES, autoTheme } from '../src/theme/themes';
-import { checkoutScript } from '../src/app/checkout';
+import { checkoutScript } from '../src/lib/checkout';
 
 const ids = Object.keys(PRODUCTS);
 

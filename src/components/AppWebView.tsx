@@ -1,0 +1,112 @@
+import { StatusBar, type StatusBarStyle } from 'expo-status-bar';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, BackHandler, Linking, Platform, Share, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
+import APP_HTML from '../web/appHtml';
+
+// The page runs inside a WebView loaded from a string. The base URL is the
+// store's own domain so embedded YouTube players get a proper referrer.
+const BASE_URL = 'https://maxsmile.in/';
+
+// Pages that may load inside the app: the screens themselves and the
+// inline video players. Everything else opens outside (WhatsApp, the browser).
+const INLINE_HOSTS = ['www.youtube-nocookie.com', 'www.youtube.com', 'youtube.com', 'www.instagram.com', 'instagram.com'];
+
+function hostOf(url: string): string {
+  const m = /^https?:\/\/([^/?#]+)/i.exec(url);
+  return m ? m[1].toLowerCase() : '';
+}
+
+export default function AppWebView() {
+  const insets = useSafeAreaInsets();
+  const ref = useRef<React.ComponentRef<typeof WebView>>(null);
+  const [bar, setBar] = useState<StatusBarStyle>('light');
+  const [ready, setReady] = useState(false);
+
+  const injected = useMemo(
+    () => `window.__INSETS=${JSON.stringify({ top: insets.top, bottom: insets.bottom })};true;`,
+    [insets.top, insets.bottom],
+  );
+
+  // Keep the page's safe areas in step if they change (rotation, etc.)
+  useEffect(() => {
+    ref.current?.injectJavaScript(`window.__INSETS=${JSON.stringify({ top: insets.top, bottom: insets.bottom })};typeof fit==='function'&&fit();true;`);
+  }, [insets.top, insets.bottom]);
+
+  // Android back button walks back through the app's screens.
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      ref.current?.injectJavaScript(`(function(){var h=window.__back&&window.__back();window.ReactNativeWebView.postMessage(JSON.stringify({t:'backResult',handled:!!h}))})();true;`);
+      return true;
+    });
+    return () => sub.remove();
+  }, []);
+
+  const onMessage = useCallback((e: WebViewMessageEvent) => {
+    let m: { t?: string; style?: string; text?: string; url?: string; handled?: boolean };
+    try {
+      m = JSON.parse(e.nativeEvent.data);
+    } catch {
+      return;
+    }
+    if (m.t === 'bar' && (m.style === 'light' || m.style === 'dark')) setBar(m.style);
+    else if (m.t === 'share' && typeof m.text === 'string') Share.share({ message: m.text.slice(0, 500) }).catch(() => {});
+    else if (m.t === 'open' && typeof m.url === 'string' && /^(https:\/\/|whatsapp:\/\/|tel:|mailto:)/.test(m.url)) Linking.openURL(m.url).catch(() => {});
+    else if (m.t === 'backResult' && !m.handled) BackHandler.exitApp();
+  }, []);
+
+  const onShouldStart = useCallback((req: ShouldStartLoadRequest) => {
+    const url = req.url || '';
+    if (url.startsWith('about:') || url.startsWith('data:') || url === BASE_URL || url.startsWith(BASE_URL + '#')) return true;
+    // iframes (the video players) load inside the page
+    if (req.isTopFrame === false && INLINE_HOSTS.includes(hostOf(url))) return true;
+    if (/^(https:\/\/|whatsapp:\/\/|tel:|mailto:)/.test(url)) Linking.openURL(url).catch(() => {});
+    return false;
+  }, []);
+
+  return (
+    <View style={s.root}>
+      <StatusBar style={bar} />
+      <WebView
+        ref={ref}
+        originWhitelist={['*']}
+        source={{ html: APP_HTML, baseUrl: BASE_URL }}
+        injectedJavaScriptBeforeContentLoaded={injected}
+        onMessage={onMessage}
+        onShouldStartLoadWithRequest={onShouldStart}
+        onLoadEnd={() => setReady(true)}
+        style={s.web}
+        contentInsetAdjustmentBehavior="never"
+        automaticallyAdjustContentInsets={false}
+        bounces={false}
+        overScrollMode="never"
+        allowsInlineMediaPlayback
+        mediaPlaybackRequiresUserAction={false}
+        allowsFullscreenVideo
+        allowsBackForwardNavigationGestures={false}
+        setSupportMultipleWindows={false}
+        javaScriptEnabled
+        domStorageEnabled
+        textZoom={100}
+        hideKeyboardAccessoryView
+        keyboardDisplayRequiresUserAction={false}
+        decelerationRate="normal"
+        webviewDebuggingEnabled={__DEV__}
+      />
+      {!ready && (
+        <View style={s.loading} pointerEvents="none">
+          <ActivityIndicator size="large" color="#ca0914" />
+        </View>
+      )}
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#f6f1ec' },
+  web: { flex: 1, backgroundColor: '#f6f1ec' },
+  loading: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f6f1ec' },
+});

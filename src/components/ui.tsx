@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { Link } from 'expo-router';
+import { router } from 'expo-router';
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import type { Product } from '../lib/catalog';
@@ -18,9 +18,7 @@ export function SectionHead({ title, more }: { title: string; more?: string }) {
     <View style={s.head}>
       <Text style={s.headT} accessibilityRole="header">{title}</Text>
       {more ? (
-        <Link href={more as never} asChild>
-          <Pressable hitSlop={8}><Text style={[s.more, { color: theme.on.brandText }]}>View all</Text></Pressable>
-        </Link>
+        <Pressable hitSlop={8} onPress={() => router.push(more as never)} accessibilityRole="link"><Text style={[s.more, { color: theme.on.brandText }]}>View all</Text></Pressable>
       ) : null}
     </View>
   );
@@ -59,8 +57,7 @@ export function Badge({ text, style }: { text: string; style?: ViewStyle }) {
 
 export function ProductCard({ p, width = 156, badge }: { p: Product; width?: number; badge?: string }) {
   return (
-    <Link href={`/product/${p.id}`} asChild>
-      <Pressable style={[s.card, { width }]} accessibilityLabel={`${p.title}, ${rupees(p.price)}`}>
+      <Pressable onPress={() => router.push(`/product/${p.id}`)} style={[s.card, { width }]} accessibilityLabel={`${p.title}, ${rupees(p.price)}`}>
         <View>
           <Image source={p.images[0]} style={{ width, height: width }} contentFit="cover" transition={150} />
           {badge || p.tag ? <Badge text={badge || p.tag!} style={s.cardBadge} /> : null}
@@ -71,7 +68,6 @@ export function ProductCard({ p, width = 156, badge }: { p: Product; width?: num
           <Stars id={p.id} />
         </View>
       </Pressable>
-    </Link>
   );
 }
 
