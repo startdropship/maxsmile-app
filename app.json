@@ -33,6 +33,10 @@
     "scheme": "maxsmile",
     "experiments": {
       "typedRoutes": false
+    },
+    "owner": "maxsmile",
+    "runtimeVersion": {
+      "policy": "sdkVersion"
     }
   }
 }
