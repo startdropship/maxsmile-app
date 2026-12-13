@@ -76,7 +76,7 @@ function CheckoutPreview() {
       </View>
       <View style={st.card}>
         <Text style={st.h}>2. Delivery address</Text>
-        <Text style={st.sub}>{place} {pin}</Text>
+        <Text style={st.sub}>{pin ? `${place} ${pin}` : "You add your address in the next step"}</Text>
       </View>
       <View style={st.card}>
         <Text style={st.h}>3. Payment</Text>

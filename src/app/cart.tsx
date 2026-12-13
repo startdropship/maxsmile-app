@@ -37,7 +37,7 @@ export default function Cart() {
         <View style={st.card}>
           <Text style={st.h}>{t.toFreeShipping ? `Add ${rupees(t.toFreeShipping)} more for free delivery` : 'You get free delivery'}</Text>
           <View style={st.track}><View style={[st.fill, { width: `${progress * 100}%`, backgroundColor: GREEN }]} /></View>
-          <Text style={st.sub}>Delivering to {place} {pin}</Text>
+          <Text style={st.sub}>{pin ? `Delivering to ${place} ${pin}` : "Add your PIN code in Account to see the delivery date"}</Text>
         </View>
 
         {keys.map((k) => {

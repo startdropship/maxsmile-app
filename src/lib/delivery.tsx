@@ -12,8 +12,8 @@ const DeliveryCtx = createContext<Ctx | null>(null);
 const KEY = 'maxsmile.pin.v1';
 
 export function DeliveryProvider({ children }: { children: React.ReactNode }) {
-  const [pin, setPinState] = useState('110017');
-  const [place, setPlace] = useState('South Delhi');
+  const [pin, setPinState] = useState('');
+  const [place, setPlace] = useState('');
 
   const setPin = async (next: string) => {
     if (!isValidPin(next)) return false;

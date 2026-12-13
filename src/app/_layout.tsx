@@ -21,6 +21,9 @@ export default function RootLayout() {
               <Stack.Screen name="checkout" options={{ title: 'Secure checkout' }} />
               <Stack.Screen name="search" options={{ title: 'Search' }} />
               <Stack.Screen name="points" options={{ title: 'MaxSmile points' }} />
+              <Stack.Screen name="return-policy" options={{ title: 'Returns and replacement' }} />
+              <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
+              <Stack.Screen name="refer" options={{ title: 'Refer and earn' }} />
             </Stack>
           </CartProvider>
         </DeliveryProvider>

@@ -15,6 +15,7 @@ import { pointsEarned, pointsValue } from '../../lib/points';
 import { addRecent } from '../../lib/recent';
 import { INK } from '../../theme/contrast';
 import { useTheme } from '../../theme/ThemeContext';
+import { TrustBox, ReturnPolicyBox, QABox, ThemePicks } from '../../components/ProductExtras';
 
 export default function ProductScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -75,7 +76,10 @@ export default function ProductScreen() {
           </View>
         ) : null}
 
-        {theme.categories.length ? <><SectionHead title={theme.gridTitle ?? 'Picked for you'} /><ProductRow items={products(theme.categories[0].items.filter((x) => x !== p.id))} badge={theme.badge} /></> : null}
+        <TrustBox />
+        <ReturnPolicyBox />
+        <QABox productId={p.id} />
+        <ThemePicks exclude={p.id} />
       </ScrollView>
 
       <View style={[st.bar, { paddingBottom: insets.bottom + 10 }]}>
