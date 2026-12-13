@@ -1,0 +1,64 @@
+# Takes screenshots of the app on an iPhone simulator: the app's page in iOS
+# WebKit, screen by screen, and the published update opened in Expo Go.
+name: iPhone screen check
+on:
+  workflow_dispatch:
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Build the page
+        run: node tools/ios/mkpage.cjs
+      - name: Start the simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];c=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].endswith('Pro')];print(sorted(c,key=lambda x:x['name'])[-1]['udid'])")
+          echo "UDID=$UDID" >> $GITHUB_ENV
+          xcrun simctl list devices | grep "$UDID"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          mkdir -p shots
+      - name: iOS WebKit screens
+        run: |
+          python3 -m http.server 8080 --directory site >/dev/null 2>&1 &
+          sleep 2
+          shot(){ xcrun simctl openurl $UDID "http://localhost:8080/app.html?s=$1&y=$2&t=$RANDOM"; sleep ${3:-6}; xcrun simctl io $UDID screenshot "shots/wk_$1_$2.png"; }
+          shot home 0 20
+          for y in 700 1400 2100 2800 3500 4200 5000 6000 7000; do shot home $y 5; done
+          for s in search mega cats prod cart wish videos login refer orders track points notif ret retpol co; do shot $s 0 5; done
+          shot prod 700 5; shot cart 600 5
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Expo Go with the published update
+        run: |
+          npm ci --ignore-scripts >/dev/null 2>&1 || true
+          eas init --non-interactive --force >/dev/null
+          GROUP=$(eas update:list --branch preview --json --non-interactive | python3 -c "import json,sys;d=json.load(sys.stdin);u=d.get('currentPage',d);print(u[0]['group'])")
+          echo "group $GROUP"
+          URL=$(curl -s https://api.expo.dev/v2/versions | python3 -c "import json,sys;d=json.load(sys.stdin)['data']['sdkVersions'];k=sorted(d,key=lambda s:[int(x) for x in s.split('.')])[-1];print(d.get('58.0.0',d[k])['iosClientUrl'])")
+          echo "expo go $URL"
+          mkdir -p ExpoGo.app && curl -sL "$URL" | tar xz -C ExpoGo.app
+          xcrun simctl install $UDID ExpoGo.app
+          PID=4090caf9-cc3c-4862-a766-e607e544b798
+          xcrun simctl openurl $UDID "exp://u.expo.dev/$PID/group/$GROUP"
+          for i in 1 2 3 4 5 6; do sleep 20; xcrun simctl io $UDID screenshot "shots/expogo_$i.png"; done
+      - name: Print small copies
+        if: always()
+        run: |
+          mkdir -p small
+          for f in shots/*.png; do sips -s format jpeg -s formatOptions 60 --resampleWidth 540 "$f" --out "small/$(basename "$f" .png).jpg" >/dev/null; done
+          for f in small/*.jpg; do echo "==SHOT $(basename $f) $(base64 -i $f | tr -d '\n')"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-shots
+          path: shots/
