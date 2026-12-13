@@ -37,6 +37,14 @@
     "owner": "maxsmile",
     "runtimeVersion": {
       "policy": "sdkVersion"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "4090caf9-cc3c-4862-a766-e607e544b798"
+      }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/4090caf9-cc3c-4862-a766-e607e544b798"
     }
   }
 }
