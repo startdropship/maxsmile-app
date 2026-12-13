@@ -1,0 +1,107 @@
+import catalog from '../data/catalog.json';
+import { INK, contrast, onColor, readable, textOn } from './contrast';
+
+export type Palette = {
+  brand: string; brandDark: string; bg: string; soft: string; gold: string;
+  loc: string; locInk: string; deal: string; strip: string;
+};
+
+export type Theme = {
+  id: string;
+  name: string;
+  palette: Palette;
+  /** Text colours computed from the palette (never set by hand). */
+  on: { brand: string; brandDark: string; deal: string; strip: string; gold: string; loc: string; brandText: string };
+  hero?: string; strip?: string; dealTitle?: string; gridTitle?: string; badge?: string; focusTitle?: string;
+  categories: { title: string; items: string[] }[];
+  isMega?: boolean;
+};
+
+const DEFAULT_PALETTE: Palette = {
+  brand: '#ca0914', brandDark: '#a3060f', bg: '#f6f1ec', soft: '#fdebe8', gold: '#f5a30a',
+  loc: '#fdebe8', locInk: INK, deal: '#ca0914', strip: '#18141d',
+};
+
+type RawTheme = Omit<Theme, 'palette' | 'on'> & { palette?: Palette };
+
+const build = (raw: RawTheme): Theme => {
+  const src = raw.palette ?? DEFAULT_PALETTE;
+  const p: Palette = { ...src, brand: readable(src.brand), brandDark: readable(src.brandDark), deal: readable(src.deal), strip: readable(src.strip), gold: readable(src.gold), loc: readable(src.loc) };
+  return {
+    ...raw,
+    palette: p,
+    on: {
+      brand: onColor(p.brand),
+      brandDark: onColor(p.brandDark),
+      deal: onColor(p.deal),
+      strip: onColor(p.strip),
+      gold: onColor(p.gold),
+      loc: contrast(p.locInk, p.loc) >= 4.5 ? p.locInk : onColor(p.loc),
+      brandText: textOn([p.brand, p.brandDark], p.soft),
+    },
+    isMega: raw.id === 'mega',
+  };
+};
+
+export const THEMES: Record<string, Theme> = Object.fromEntries(
+  Object.entries(catalog.themes as Record<string, RawTheme>).map(([k, t]) => [k, build(t)]),
+);
+
+/** Season themes run whenever no festival is on. Month-day ranges, inclusive. */
+export const SEASONS = catalog.seasons as [string, string, string, string][];
+
+/**
+ * Festival schedule (2026–2028). A theme starts `lead` days before the festival
+ * (15 to 20, set in App Manager) and ends 2 days after. Navratri starts 20 days ahead;
+ * Diwali starts the day after Dussehra. The live app reads this list from the
+ * App Manager metaobject `app_theme_schedule`, so it can change without an app update.
+ */
+export const FESTIVALS: { id: string; date: string; label: string; start?: string; end?: string; fixedLead?: number }[] = [
+  { id: 'christmas', date: '2026-12-25', label: '25 Dec 2026' },
+  { id: 'newyear', date: '2027-01-01', label: '1 Jan' },
+  { id: 'sankranti', date: '2027-01-14', label: '13 to 15 Jan' },
+  { id: 'republic', date: '2027-01-26', label: '26 Jan' },
+  { id: 'valentine', date: '2027-02-14', label: '14 Feb' },
+  { id: 'eid', date: '2027-03-10', label: '10 Mar' },
+  { id: 'holi', date: '2027-03-22', label: '22 Mar' },
+  { id: 'independence', date: '2027-08-15', label: '15 Aug' },
+  { id: 'rakhi', date: '2027-08-17', label: '17 Aug' },
+  { id: 'ganesh', date: '2027-09-04', label: '4 Sep' },
+  { id: 'onam', date: '2027-09-12', label: '12 Sep' },
+  { id: 'navratri', date: '2027-09-30', label: '30 Sep to 9 Oct', fixedLead: 20, end: '2027-10-10' },
+  { id: 'diwali', date: '2027-10-29', label: '29 Oct', start: '2027-10-11', end: '2027-11-01' },
+  { id: 'christmas', date: '2027-12-25', label: '25 Dec' },
+  { id: 'newyear', date: '2028-01-01', label: '1 Jan 2028' },
+];
+
+const day = (iso: string) => new Date(`${iso}T00:00:00`);
+const DAY = 864e5;
+
+export const seasonOf = (t: Date) => {
+  const md = `${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+  for (const [k, a, b] of SEASONS) {
+    if (a <= b ? md >= a && md <= b : md >= a || md <= b) return k;
+  }
+  return 'winter';
+};
+
+export const schedule = (lead = 15) =>
+  FESTIVALS.map((f) => {
+    const d = day(f.date);
+    const l = f.fixedLead ?? lead;
+    return {
+      ...f,
+      day: d,
+      starts: f.start ? day(f.start) : new Date(+d - l * DAY),
+      ends: f.end ? day(f.end) : new Date(+d + 2 * DAY),
+    };
+  });
+
+/** Festival if one is on (the nearest upcoming one wins), else the season. */
+export const autoTheme = (now: Date, lead = 15) => {
+  const t = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const active = schedule(lead).filter((x) => x.starts <= t && t <= x.ends);
+  if (!active.length) return seasonOf(t);
+  const upcoming = active.filter((x) => x.day >= t).sort((a, b) => +a.day - +b.day);
+  return (upcoming[0] ?? active.sort((a, b) => +b.day - +a.day)[0]).id;
+};
