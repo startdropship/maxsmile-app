@@ -177,6 +177,17 @@ window.addEventListener('error',function(e){__post({t:'error',m:String(e.message
   next()}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(load,800)});else setTimeout(load,800);
 })();
+(function(){
+ /* Real checkout: hand the cart to the store's own checkout (the same one the website uses), opened by the app in a secure sheet. */
+ function lines(only){var c=(typeof S!=='undefined'&&S.cart)||{},out=[],ks=only?[only]:Object.keys(c);
+  ks.forEach(function(k){var q=only?Math.max(c[k]||0,(S&&S.qb)||1):c[k];var p=(window.P||{})[k]||{};var m=(window.__VID||{})[k]||{};var v=m.v||p.vid;if(q>0&&v)out.push({id:+v,quantity:Math.min(q,10),h:m.h||p.h||''})});return out}
+ document.addEventListener('click',function(e){if(!window.ReactNativeWebView)return;
+  var f=e.target.closest&&(e.target.closest('[data-fast]')||e.target.closest('[data-buy]')||e.target.closest('[data-place]'));if(!f)return;
+  e.preventDefault();e.stopImmediatePropagation();var only=f.getAttribute('data-buy');if(only){S.cart[only]=Math.max(S.cart[only]||0,S.qb||1);if(typeof render==='function')render()}
+  var ls=lines(only);if(!ls.length){if(typeof toast==='function')toast('Your cart is empty');return}
+  __post({t:'checkout',lines:ls.map(function(x){return {id:x.id,quantity:x.quantity}}),handle:ls[0].h})},true);
+ window.__orderDone=function(){if(typeof S!=='undefined'){S.cart={};if(typeof go==='function')go('home',false)}if(typeof toast==='function')toast('Thank you. Your order is placed and the confirmation is on its way by SMS and email')};
+})();
 (function(){var last='';function bar(){var st=document.querySelector('#app .status');var c=st?getComputedStyle(st).backgroundColor:'rgb(255,255,255)';var m=c.match(/\d+(\.\d+)?/g)||[255,255,255];var L=(0.2126*m[0]+0.7152*m[1]+0.0722*m[2])/255;var v=L<0.6?'light':'dark';if(v+c!==last){last=v+c;__post({t:'bar',style:v,color:c})}}
  document.addEventListener('DOMContentLoaded',function(){var a=document.getElementById('app');if(a){new MutationObserver(function(){requestAnimationFrame(bar)}).observe(a,{childList:true});bar()}});})();
 window.__back=function(){
@@ -191,6 +202,8 @@ must("render(true);fit();\n}", "window.S=S;window.TH=TH;window.render=render;\nr
 must('const P={', 'const P=window.P={')
 must("let hist=[];", "var hist=[];")
 # hide the image map in its own script so the design code stays untouched
+VIDS = json.load(open(os.path.join(HERE, 'variant-ids.json')))
+s = s.replace(BRIDGE, '<script>window.__VID=' + json.dumps(VIDS, sort_keys=True) + ';</script>\n' + BRIDGE, 1)
 s = s.replace(BRIDGE, '<script>window.__IMG=' + json.dumps(imgmap, sort_keys=True) + ';</script>\n' + BRIDGE, 1)
 
 open(f'{OUT}/app.html', 'w', encoding='utf-8').write(s)

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 import APP_HTML from '../web/appHtml';
+import CheckoutSheet, { type CheckoutLine } from './CheckoutSheet';
 
 // The page runs inside a WebView loaded from a string. The base URL is the
 // store's own domain so embedded YouTube players get a proper referrer.
@@ -24,6 +25,7 @@ export default function AppWebView() {
   const ref = useRef<React.ComponentRef<typeof WebView>>(null);
   const [bar, setBar] = useState<StatusBarStyle>('light');
   const [ready, setReady] = useState(false);
+  const [co, setCo] = useState<{ lines: CheckoutLine[]; handle?: string } | null>(null);
 
   const injected = useMemo(
     () => `window.__INSETS=${JSON.stringify({ top: insets.top, bottom: insets.bottom })};true;`,
@@ -46,7 +48,7 @@ export default function AppWebView() {
   }, []);
 
   const onMessage = useCallback((e: WebViewMessageEvent) => {
-    let m: { t?: string; style?: string; text?: string; url?: string; handled?: boolean };
+    let m: { t?: string; style?: string; text?: string; url?: string; handled?: boolean; lines?: CheckoutLine[]; handle?: string };
     try {
       m = JSON.parse(e.nativeEvent.data);
     } catch {
@@ -56,6 +58,7 @@ export default function AppWebView() {
     else if (m.t === 'share' && typeof m.text === 'string') Share.share({ message: m.text.slice(0, 500) }).catch(() => {});
     else if (m.t === 'open' && typeof m.url === 'string' && /^(https:\/\/|whatsapp:\/\/|tel:|mailto:)/.test(m.url)) Linking.openURL(m.url).catch(() => {});
     else if (m.t === 'backResult' && !m.handled) BackHandler.exitApp();
+    else if (m.t === 'checkout' && Array.isArray(m.lines) && m.lines.length) setCo({ lines: m.lines.slice(0, 50), handle: typeof m.handle === 'string' ? m.handle : undefined });
   }, []);
 
   // Open on a given screen from a link, e.g. ...?start=videos or ?start=search&q=juicer
@@ -112,6 +115,15 @@ export default function AppWebView() {
         keyboardDisplayRequiresUserAction={false}
         decelerationRate="normal"
         webviewDebuggingEnabled={__DEV__}
+      />
+      <CheckoutSheet
+        lines={co ? co.lines : null}
+        handle={co?.handle}
+        onClose={() => setCo(null)}
+        onDone={() => {
+          setCo(null);
+          ref.current?.injectJavaScript('window.__orderDone&&window.__orderDone();true;');
+        }}
       />
       {!ready && (
         <View style={s.loading} pointerEvents="none">

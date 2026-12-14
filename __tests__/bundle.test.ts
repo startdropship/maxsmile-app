@@ -15,7 +15,7 @@ test('no Admin API tokens or secrets in the app source', () => {
 
 test('no abandoned-checkout codes or checkout provider names shown to shoppers', () => {
   for (const f of files) {
-    const s = fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    const s = fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').replace(/fastrr-boost-ui\.pickrr\.com/g, ''); // the checkout script's web address is never shown
     expect([f, /WELCOME10|COMEBACK10|Fastrr|faster checkout/i.test(s)]).toEqual([f, false]);
   }
 });

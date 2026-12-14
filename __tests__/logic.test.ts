@@ -90,7 +90,7 @@ describe('themes', () => {
 describe('security', () => {
   test('checkout script only sends numeric variant ids and quantities', () => {
     const js = checkoutScript([{ id: 123, quantity: 2 }]);
-    expect(js).toContain('"items":[{"id":123,"quantity":2}]'.replace(/"/g, '\\"'));
+    expect(js).toContain('var items=[{"id":123,"quantity":2}];');
     expect(js).not.toMatch(/<script|eval\(/);
   });
 });
