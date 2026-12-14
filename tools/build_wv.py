@@ -71,6 +71,17 @@ for r, _, fs in os.walk(ORIG):
         rel = os.path.relpath(os.path.join(r, f), ORIG)
         imgmap['img/' + rel] = data_uri('img/' + rel)
 
+# Lighter page for Android: product photos that have a real store photo load
+# from the store's image server instead of being packed into the page.
+_PV = json.load(open(os.path.join(HERE, 'variant-ids.json')))
+_cdn = 0
+for _k, _v in _PV.items():
+    _u = _v.get('i') or ''
+    if _u.startswith('https://cdn.shopify.com/') and ('img/' + _k + '.jpg') in imgmap:
+        imgmap['img/' + _k + '.jpg'] = _u + ('&' if '?' in _u else '?') + 'width=600'
+        _cdn += 1
+print('product photos from the store image server:', _cdn)
+
 # 2. dynamic image paths go through __R
 must('<section class="rl">', '<section class="rl${v.src===\'mp4\'?\' mp4\':\'\'}">')
 must('${v.v==="New"?" · New on YouTube":" · "+v.v+" views on YouTube"}', '${v.src==="mp4"?" · From our store":(v.v==="New"?" · New on YouTube":" · "+v.v+" views on YouTube")}')
