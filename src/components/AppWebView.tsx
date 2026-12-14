@@ -58,6 +58,23 @@ export default function AppWebView() {
     else if (m.t === 'backResult' && !m.handled) BackHandler.exitApp();
   }, []);
 
+  // Open on a given screen from a link, e.g. ...?start=videos or ?start=search&q=juicer
+  useEffect(() => {
+    if (!ready) return;
+    Linking.getInitialURL()
+      .then((u) => {
+        if (!u) return;
+        const st = /[?&]start=([a-z]{2,12})\b/.exec(u);
+        if (!st) return;
+        const q = /[?&]q=([^&#]{1,40})/.exec(u);
+        const qv = q ? decodeURIComponent(q[1].replace(/\+/g, ' ')).replace(/[^\w\s-]/g, '') : '';
+        ref.current?.injectJavaScript(
+          `setTimeout(function(){try{${qv ? `S.sq=${JSON.stringify(qv)};` : ''}go(${JSON.stringify(st[1])},false)}catch(e){}},${qv ? 6000 : 1500});true;`,
+        );
+      })
+      .catch(() => {});
+  }, [ready]);
+
   const onShouldStart = useCallback((req: ShouldStartLoadRequest) => {
     const url = req.url || '';
     if (url.startsWith('about:') || url.startsWith('data:') || url === BASE_URL || url.startsWith(BASE_URL + '#')) return true;

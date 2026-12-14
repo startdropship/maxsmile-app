@@ -51,8 +51,16 @@ jobs:
           mkdir -p ExpoGo.app && curl -sL "$URL" | tar xz -C ExpoGo.app
           xcrun simctl install $UDID ExpoGo.app
           PID=4090caf9-cc3c-4862-a766-e607e544b798
-          xcrun simctl openurl $UDID "exp://u.expo.dev/$PID/group/$GROUP"
-          for i in 1 2 3 4 5 6; do sleep 20; xcrun simctl io $UDID screenshot "shots/expogo_$i.png"; done
+          xcrun simctl terminate $UDID com.apple.mobilesafari || true
+          accept(){ for k in 1 2 3; do sleep 4; osascript -e 'tell application "Simulator" to activate' -e 'delay 0.5' -e 'tell application "System Events" to keystroke return' || true; done; }
+          run(){ name=$1; q=$2; xcrun simctl terminate $UDID host.exp.Exponent || true; sleep 2
+            xcrun simctl launch $UDID host.exp.Exponent || true; sleep 6
+            xcrun simctl openurl $UDID "exp://u.expo.dev/$PID/group/$GROUP$q"; accept
+            for i in 1 2 3; do sleep 15; xcrun simctl io $UDID screenshot "shots/expogo_${name}_$i.png"; done; }
+          run home ""
+          run videos "/--/?start=videos"
+          run search "/--/?start=search&q=back+stretcher"
+          run prod "/--/?start=wish"
       - name: Print small copies
         if: always()
         run: |
