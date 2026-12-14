@@ -69,7 +69,27 @@ for r, _, fs in os.walk(ORIG):
         imgmap['img/' + rel] = data_uri('img/' + rel)
 
 # 2. dynamic image paths go through __R
+must('<section class="rl">', '<section class="rl${v.src===\'mp4\'?\' mp4\':\'\'}">')
+must('${v.v==="New"?" · New on YouTube":" · "+v.v+" views on YouTube"}', '${v.src==="mp4"?" · From our store":(v.v==="New"?" · New on YouTube":" · "+v.v+" views on YouTube")}')
 must("const img=k=>`img/${k}.jpg`;", "const img=k=>__R('img/'+k+'.jpg');")
+# Store-hosted product videos (Shopify, 1080p): play in the app's own player, no YouTube parts
+STORE_VIDS = [
+ {"k": "carwash", "n": "Expandable Car Washing Gun", "p": 927, "m": 1499, "h": "expandable-car-washing-gun-5026721", "vid": 45228212650301,
+  "img": "https://cdn.shopify.com/s/files/1/0744/9070/8285/files/ExpandableCarWashingGun_4.png?v=1684858597&width=600",
+  "url": "https://cdn.shopify.com/videos/c/vp/0c6baae76ca44fe9bf0a64706b4f304b/0c6baae76ca44fe9bf0a64706b4f304b.HD-1080p-4.8Mbps-14840519.mp4",
+  "th": "https://cdn.shopify.com/s/files/1/0744/9070/8285/files/preview_images/0c6baae76ca44fe9bf0a64706b4f304b.thumbnail.0000000000.jpg?v=1684792525&width=720"},
+ {"k": "tucker", "n": "1 Pair Adjustable Men's Shirt Tucker", "p": 1241, "m": 1999, "h": "1-pair-adjustable-mens-shirt-tucker", "vid": 45387810865469,
+  "img": "https://cdn.shopify.com/s/files/1/0744/9070/8285/files/1-pair-adjustable-mens-shirt-tucker-519.png?v=1755763251&width=600",
+  "url": "https://cdn.shopify.com/videos/c/vp/ba3498d645aa4c6593a8aa85c4403b19/ba3498d645aa4c6593a8aa85c4403b19.HD-1080p-2.5Mbps-15342175.mp4",
+  "th": "https://cdn.shopify.com/s/files/1/0744/9070/8285/files/preview_images/ba3498d645aa4c6593a8aa85c4403b19.thumbnail.0000000000.jpg?v=1686396732&width=720"},
+]
+_sv = ''.join(
+  'P[%s]={n:%s,p:%d,m:%d,c:"",t:"",h:%s,vid:%d};window.__IMG=window.__IMG||{};__IMG["img/%s.jpg"]=%s;' % (
+   json.dumps(v["k"]), json.dumps(v["n"]), v["p"], v["m"], json.dumps(v["h"]), v["vid"], v["k"], json.dumps(v["img"]))
+  for v in STORE_VIDS)
+_sv += 'VID.unshift(' + ','.join('{id:%s,ks:[%s],k:%s,t:%s,v:"",src:"mp4",th:%s}' % (
+   json.dumps(v["url"]), json.dumps(v["k"]), json.dumps(v["k"]), json.dumps(v["n"]), json.dumps(v["th"])) for v in STORE_VIDS) + ');'
+
 must('th:"img/v/"+v.ks[0]+".jpg"', 'th:__R("img/v/"+v.ks[0]+".jpg")')
 must('src="img/pay/${k}.${["visa","mastercard","phonepe","paytm"].includes(k)?"svg":"png"}"',
      'src="${__R("img/pay/"+k+"."+(["visa","mastercard","phonepe","paytm"].includes(k)?"svg":"png"))}"')
@@ -110,6 +130,8 @@ body>.wrap{display:block!important;max-width:none!important;padding:0!important;
 .rl{overflow:hidden}
 .rlFrame{position:absolute;left:50%;top:50%;width:calc(100% + 2px);height:calc(100% + 150px);transform:translate(-50%,-50%);border:0;z-index:1;background:#000;pointer-events:none;opacity:0;transition:opacity .35s}
 .rlFrame.on{opacity:1}
+.rlFrame.rlVid{width:100%;height:100%;object-fit:cover}
+.rl.mp4 .rlYt{display:none}
 .rl.playing .rlPlay{display:none}
 .rlSnd{position:absolute;right:12px;top:calc(var(--sat,47px) + 58px);z-index:4;height:32px;padding:0 12px;border-radius:16px;border:0;background:rgba(0,0,0,.55);color:#fff;font:600 12px/32px 'Plus Jakarta Sans',sans-serif;display:none}
 .rl.playing .rlSnd{display:block}
@@ -138,9 +160,11 @@ window.addEventListener('error',function(e){__post({t:'error',m:String(e.message
  function stopAll(){document.querySelectorAll('.rl.playing,.rl .rlFrame').forEach(function(x){var s=x.closest('.rl');if(s)stopSec(s)})}
  function playSec(sec){if(!sec||sec.classList.contains('playing'))return;document.querySelectorAll('.rl.playing').forEach(function(o){if(o!==sec)stopSec(o)});
   var pb=sec.querySelector('[data-play]');if(!pb)return;var id=pb.getAttribute('data-play'),src=pb.getAttribute('data-psrc');
-  var f=document.createElement('iframe');f.className='rlFrame';f.src=src==='ig'?'https://www.instagram.com/reel/'+id+'/embed/':ytUrl(id);
+  var f;if(src==='mp4'){f=document.createElement('video');f.className='rlFrame rlVid';f.muted=muted;f.loop=true;f.autoplay=true;f.playsInline=true;f.setAttribute('playsinline','');f.setAttribute('webkit-playsinline','');f.setAttribute('muted','');f.preload='auto';var bgp=sec.querySelector('.rlBg');if(bgp)f.poster=bgp.src;f.src=id;
+   f.addEventListener('playing',function(){f.classList.add('on')});f.addEventListener('error',function(){__post({t:'error',m:'video '+(f.error&&f.error.code)})});setTimeout(function(){var pr=f.play();if(pr&&pr.catch)pr.catch(function(){})},60)}
+  else{f=document.createElement('iframe');f.className='rlFrame';f.src=src==='ig'?'https://www.instagram.com/reel/'+id+'/embed/':ytUrl(id);
   f.setAttribute('allow','autoplay; encrypted-media; picture-in-picture');f.setAttribute('playsinline','');f.setAttribute('referrerpolicy','strict-origin-when-cross-origin');f.setAttribute('title','Product video');
-  f.onload=function(){setTimeout(function(){f.classList.add('on');cmd(f,'playVideo');if(!muted)cmd(f,'unMute')},400)};
+  f.onload=function(){setTimeout(function(){f.classList.add('on');cmd(f,'playVideo');if(!muted)cmd(f,'unMute')},400)};}
   var bgI=sec.querySelector('.rlBg');if(bgI)bgI.after(f);else sec.insertBefore(f,sec.firstChild);sec.classList.add('playing');
   if(!sec.querySelector('.rlSnd')){var b=document.createElement('button');b.className='rlSnd';sec.appendChild(b)}
   sec.querySelector('.rlSnd').textContent=muted?'Tap for sound':'Sound on';__post({t:'video',id:id})}
@@ -155,7 +179,7 @@ window.addEventListener('error',function(e){__post({t:'error',m:String(e.message
   var bg=!pb&&e.target.closest&&e.target.closest('.rl')&&!e.target.closest('button,a,[data-p],.rlCard,.rlRail,.rlTop');
   if(pb||bg){e.preventDefault();e.stopImmediatePropagation();var sec=(pb||e.target).closest('.rl');
    if(!sec.classList.contains('playing')){playSec(sec);return}
-   muted=!muted;var f=sec.querySelector('.rlFrame');if(f)cmd(f,muted?'mute':'unMute');var b=sec.querySelector('.rlSnd');if(b)b.textContent=muted?'Tap for sound':'Sound on';return}
+   muted=!muted;var f=sec.querySelector('.rlFrame');if(f){if(f.tagName==='VIDEO'){f.muted=muted;if(f.paused)f.play()}else cmd(f,muted?'mute':'unMute')}var b=sec.querySelector('.rlSnd');if(b)b.textContent=muted?'Tap for sound':'Sound on';return}
   var wa=e.target.closest&&e.target.closest('[data-wa]');
   if(wa){e.preventDefault();e.stopImmediatePropagation();var k=wa.getAttribute('data-wa'),p=(window.P||{})[k];
    __post({t:'share',text:(p?p.n+' at MaxSmile: ':'MaxSmile: ')+'https://maxsmile.in/search?q='+encodeURIComponent(p?p.n:'')});return}
@@ -202,6 +226,9 @@ must("render(true);fit();\n}", "window.S=S;window.TH=TH;window.render=render;\nr
 must('const P={', 'const P=window.P={')
 must("let hist=[];", "var hist=[];")
 # hide the image map in its own script so the design code stays untouched
+_m = re.search(r'const VID=\[[^\n]*\n', s)
+assert _m, 'VID line not found'
+s = s[:_m.end()] + _sv + '\n' + s[_m.end():]
 VIDS = json.load(open(os.path.join(HERE, 'variant-ids.json')))
 s = s.replace(BRIDGE, '<script>window.__VID=' + json.dumps(VIDS, sort_keys=True) + ';</script>\n' + BRIDGE, 1)
 s = s.replace(BRIDGE, '<script>window.__IMG=' + json.dumps(imgmap, sort_keys=True) + ';</script>\n' + BRIDGE, 1)

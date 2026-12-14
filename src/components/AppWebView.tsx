@@ -71,8 +71,10 @@ export default function AppWebView() {
         if (!st) return;
         const q = /[?&]q=([^&#]{1,40})/.exec(u);
         const qv = q ? decodeURIComponent(q[1].replace(/\+/g, ' ')).replace(/[^\w\s-]/g, '') : '';
+        const vi = /[?&]v=([0-9])\b/.exec(u);
+        const jump = vi ? `setTimeout(function(){var r=document.getElementById('reel');var x=r&&r.querySelectorAll('.rl')[${vi[1]}];if(x)r.scrollTop=x.offsetTop},1500);` : '';
         ref.current?.injectJavaScript(
-          `setTimeout(function(){try{${qv ? `S.sq=${JSON.stringify(qv)};` : ''}go(${JSON.stringify(st[1])},false)}catch(e){}},${qv ? 6000 : 1500});true;`,
+          `setTimeout(function(){try{${qv ? `S.sq=${JSON.stringify(qv)};` : ''}go(${JSON.stringify(st[1])},false);${jump}}catch(e){}},${qv ? 6000 : 1500});true;`,
         );
       })
       .catch(() => {});
