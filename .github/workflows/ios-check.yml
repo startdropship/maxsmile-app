@@ -67,7 +67,9 @@ jobs:
           run videos "/--/?start=videos" 6 10
           run vidstore "/--/?start=videos&v=1" 5 8
           run search "/--/?start=search&q=back+stretcher"
-          run prod "/--/?start=wish"
+          run prod "/--/?start=prod&p=juicer" 2 12
+          run prodbuy "/--/?start=prod&p=juicer&y=520" 1 14
+          run offers "/--/?start=prod&p=juicer&o=1" 1 14
           run cart "/--/?start=cart" 2 12
           run cats "/--/?start=cats" 2 12
           run xmas "/--/?theme=christmas" 3 12

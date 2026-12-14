@@ -31,9 +31,13 @@ function ensure(){if(window.HeadlessCheckout&&window.HeadlessCheckout.checkout)r
 function hide(){if(document.getElementById('msHide'))return;var st=document.createElement('style');st.id='msHide';st.textContent='html,body{background:#fff!important}body *{visibility:hidden!important}iframe{visibility:visible!important}';document.head.appendChild(st)}
 var tries=0;function open(){if(window.HeadlessCheckout&&typeof window.HeadlessCheckout.checkout==='function'){hide();window.HeadlessCheckout.checkout();var w=0;(function seen(){if(document.querySelector('iframe[src*="pickrr"],iframe[src*="shiprocket"],iframe[src*="boost-ui"]')||w>24){post('opened');return}w++;setTimeout(seen,120)})();return}
  if(tries===8)ensure();if(tries++<120)setTimeout(open,100);else post('error','checkout did not load')}
+if(sessionStorage.getItem('msGo')==='${rid}'){sessionStorage.removeItem('msGo');open();return}
 fetch('/cart/clear.js',{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json'}})
 .then(function(){return fetch('/cart/add.js',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({items:items})})})
-.then(function(r){if(!r.ok)return r.json().then(function(j){throw new Error((j&&(j.description||j.message))||('add '+r.status))});post('cart');open()})
+.then(function(r){if(!r.ok)return r.json().then(function(j){throw new Error((j&&(j.description||j.message))||('add '+r.status))});return fetch('/cart.js',{credentials:'same-origin',headers:{'Accept':'application/json'}})})
+.then(function(r){return r.json()}).then(function(c){if(!c||!c.item_count)throw new Error('The items did not reach the cart');post('cart',String(c.item_count));
+ /* reload so the store's checkout starts from the cart that now holds the items, not the empty one it saw when the page first loaded */
+ sessionStorage.setItem('msGo','${rid}');location.replace('/cart')})
 .catch(function(e){post('error',String(e&&e.message||e))});
 })();true;`;
 }

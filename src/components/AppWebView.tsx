@@ -85,9 +85,14 @@ export default function AppWebView() {
         const q = /[?&]q=([^&#]{1,40})/.exec(u);
         const qv = q ? decodeURIComponent(q[1].replace(/\+/g, ' ')).replace(/[^\w\s-]/g, '') : '';
         const vi = /[?&]v=([0-9])\b/.exec(u);
-        const jump = vi ? `setTimeout(function(){var r=document.getElementById('reel');var x=r&&r.querySelectorAll('.rl')[${vi[1]}];if(x)r.scrollTop=x.offsetTop},1500);` : '';
+        const pk = /[?&]p=([a-z0-9]{2,30})\b/.exec(u);
+        const yv = /[?&]y=([0-9]{1,4})\b/.exec(u);
+        const of = /[?&]o=1\b/.test(u);
+        const pre = pk ? `S.prod=${JSON.stringify(pk[1])};` : '';
+        const after = (yv ? `setTimeout(function(){var b=document.querySelector('.screen .body');if(b)b.scrollTop=${Number(yv[1])}},1200);` : '') + (of ? `setTimeout(function(){var o=document.querySelector('[data-ofall]');if(o)o.click()},1600);` : '');
+        const jump = after + (vi ? `setTimeout(function(){var r=document.getElementById('reel');var x=r&&r.querySelectorAll('.rl')[${vi[1]}];if(x)r.scrollTop=x.offsetTop},1500);` : '');
         ref.current?.injectJavaScript(
-          `setTimeout(function(){try{${qv ? `S.sq=${JSON.stringify(qv)};` : ''}go(${JSON.stringify(st[1])},false);${jump}}catch(e){}},${qv ? 6000 : 1500});true;`,
+          `setTimeout(function(){try{${pre}${qv ? `S.sq=${JSON.stringify(qv)};` : ''}go(${JSON.stringify(st[1])},false);${jump}}catch(e){}},${qv ? 6000 : 1500});true;`,
         );
       })
       .catch(() => {});

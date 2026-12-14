@@ -113,6 +113,24 @@ must('  ${HL().map(id=>HS[id]?HS[id](d):"").join("")}',
 must("""return `<div class="sec themeCats"><div class="secH"><h4>${motif(d,22)}${t.season?'Shop the '+t.n.toLowerCase()+' season':'Shop for '+t.n}</h4></div>""",
      """return `<div class="sec themeCats"><div class="tzHead"><span class="tzK">${t.season?'Made for the season':'It is the season for'}</span><b class="tzT">${t.n}</b><span class="tzS">${t.so||''}</span></div>""")
 
+# product page pass 14 Dec: offer cards with a see-all sheet, trust row with COD
+must("""function prod(){""", """const OFR=()=>[
+ {i:'bag',a:'\\u20b9'+APPFIRST+' off',t:'Your first app order',d:'Only in the MaxSmile app. Taken off at checkout.',tone:'ink'},
+ {i:'tag',a:'15% off',t:'When you buy 2',d:'Add any 2 items. The discount is applied automatically.',tone:'brand'},
+ {i:'tag',a:'1 free',t:'When you buy 4',d:'Add 4 items and pay for 3. Applied automatically.',tone:'brand'}
+].concat(PAYOFF.map(([a,b])=>({pl:a,a:b,t:a==='Credit card'?'On credit cards':'Pay with '+a,d:'Taken off when you pay on the secure checkout.',tone:'pay'})))
+ .concat([{i:'tag',a:'\\u20b920 off',t:'Code FIRSTORDER',d:'Extra off your first order. Enter the code at checkout.',tone:'code'}]);
+const cpnIc=o=>o.pl?(o.pl==="UPI"?PL("upi"):o.pl==="CRED"?PL("cred"):o.pl==="Credit card"?PL("visa"):ic("bank")):ic(o.i);
+const ofCards=(h)=>{const L=OFR();return `<div class="ofx">${h===0?'':`<div class="ofxH"><b>Offers for you</b><button data-ofall>See all ${L.length}</button></div>`}<div class="ofxRow">${L.map(o=>`<button class="cpn cpn-${o.tone}" data-ofall><span class="cpnI">${cpnIc(o)}</span><span class="cpnT"><b>${o.a}</b><small>${o.t}</small></span></button>`).join('')}</div></div>`};
+window.OFR=OFR;window.cpnIc=cpnIc;HS.offers=(d)=>`<div class="sec ofHome"><div class="secH"><h4>Offers for you</h4><button data-ofall>See all</button></div>${ofCards(0)}</div>`;
+function prod(){""")
+must("""<div class="appOff">${ic('phone2')}<div><b>₹${APPFIRST} off your first app order</b><small>Only in the MaxSmile app, applied at checkout</small></div></div>
+  ${payStrip()}
+  <div class="ofList"><div>${ic('tag')}<span>Use <b>FIRSTORDER</b> for an extra ₹20 off your first order</span></div><div>${ic('truck')}<span><b>Prepaid orders</b> ship the next working day</span></div></div>""", """${ofCards()}""")
+must("""<div>${ic('shield')}<b>Secure payment</b><small>UPI and cards</small></div>
+  <div data-go="retpol">""", """<div>${ic('card')}<b>Cash on delivery</b><small>Or pay online and save</small></div>
+  <div data-go="retpol">""")
+
 # 3. static image paths are inlined
 def repl(m):
     rel = m.group(0)
@@ -247,6 +265,76 @@ button:active,.fab:active,[data-go]:active{transform:scale(.96);opacity:.85}
 .tabs{margin:0 12px 14px;border:0!important;border-radius:30px;background:rgba(255,255,255,.92)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 8px 24px rgba(0,0,0,.14),0 0 0 1px rgba(0,0,0,.04);padding:6px 4px!important}
 .tabs button.on{color:var(--brand)}
 .tabs button.on svg{background:var(--soft);border-radius:12px;padding:3px 10px;box-sizing:content-box}
+
+/* product page, premium pass */
+.pdp{background:var(--bg)}
+.pdp .gal{background:#f3efec}
+.pdp .galTrack img,.pdp .galTrack .vSlide{aspect-ratio:1/1.08!important}
+.pdp .galDots i{width:6px;height:6px}.pdp .galDots i.on{width:18px;border-radius:4px;background:var(--brand)}
+.pdp .thumbs{background:#fff;padding:10px 16px 6px}
+.pdp .thumbs button{border-radius:12px;overflow:hidden}
+.pdp .pdHead{border-radius:0 0 24px 24px;padding:6px 16px 18px;box-shadow:0 8px 20px rgba(24,20,29,.05)}
+.pdp .pdHead h1{font-size:20px;line-height:1.3;font-weight:700;letter-spacing:-.01em;margin:6px 0 8px}
+.pdp .priceBox{background:transparent!important;padding:10px 0 4px!important;border-radius:0;display:flex;flex-direction:column;gap:2px}
+.pdp .offPill{position:static!important;align-self:flex-start;background:#e6f5ec!important;color:#0b7a43!important;font-size:12.5px!important;padding:4px 9px!important;border-radius:8px;order:-1}
+.pdp .priceBox .big b{font-size:32px;font-weight:800;letter-spacing:-.02em}
+.pdp .priceBox .big s{font-size:14px;color:#8a828d;margin-left:8px}
+.pdp .saveLine{color:#0b7a43;font-weight:600}
+.pdp .qbH{margin-top:16px}.pdp .qbH b{font-size:16px}
+.pdp .qb{grid-template-columns:repeat(3,1fr)!important;gap:8px!important;margin-top:12px}
+.pdp .qb button{grid-template-columns:1fr!important;justify-items:center;text-align:center;padding:18px 6px 12px!important;gap:6px!important;border-radius:16px!important;align-content:start;border-width:1.5px}
+.pdp .qb .rad{display:none}
+.pdp .qb .qlT{flex-direction:column;gap:0;align-items:center}
+.pdp .qb .qlT b{font-size:15px}
+.pdp .qb .pop{position:absolute!important;top:-10px;left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--brand);color:#fff;box-shadow:0 4px 10px rgba(0,0,0,.15)}
+.pdp .qb em{font-size:11.5px;font-style:normal}
+.pdp .qb button{overflow:visible!important}.pdp .qb .pop{font-size:9.5px!important;padding:3px 8px!important ;width:max-content!important;white-space:nowrap!important;z-index:2}
+.pdp .qb .qlT{position:static!important}.pdp .qb button{position:relative}
+.cpn .cpnI .ic{stroke:currentColor!important}
+.cpn-ink .cpnI{background:rgba(255,224,138,.16)!important}
+.pdp .qb .qp{text-align:center!important;min-width:0;display:flex;flex-direction:column;align-items:center}
+.pdp .qb .qp b{font-size:16px}
+.pdp .qb button.on{border-color:var(--brand)!important;background:var(--soft)!important;box-shadow:inset 0 0 0 1px var(--brand)}
+.pdp .qb button.on::after{content:"";position:absolute;top:8px;right:8px;width:16px;height:16px;border-radius:50%;background:var(--brand) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center/10px no-repeat}
+.pdp .ptsL{margin-top:12px}
+.ofx{margin-top:16px}
+.ofxH{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.ofxH b{font-size:16px;color:#18141d}.ofxH button,.ofHome .secH button{color:var(--brand);font-weight:700;font-size:13px}
+.ofxRow{display:flex;gap:10px;overflow-x:auto;margin:0 -16px;padding:2px 16px 6px;scrollbar-width:none;scroll-snap-type:x mandatory}
+.ofxRow::-webkit-scrollbar{display:none}
+.cpn{flex:0 0 168px;scroll-snap-align:start;display:flex;gap:12px;align-items:center;text-align:left;padding:12px;border-radius:16px;background:#fff;border:1px solid #ece4e6;position:relative;min-height:68px}
+.cpn::after{content:"";position:absolute;left:61px;top:12px;bottom:12px;border-left:1.5px dashed rgba(24,20,29,.14)}
+.cpnI{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--soft);color:var(--brand);flex:none}
+.cpnI .ic{width:20px;height:20px}.cpnI img{max-width:30px;max-height:18px;object-fit:contain}
+.cpnT{min-width:0;padding-left:4px}.cpnT b{display:block;font-size:17px;font-weight:800;color:#18141d;letter-spacing:-.01em;line-height:1.15}
+.cpnT small{display:block;font-size:11.5px;color:#6f6873;line-height:1.25;margin-top:2px}
+.cpn-ink{background:linear-gradient(135deg,#1d1722,#3b2e40);border:0}.cpn-ink::after{border-color:rgba(255,255,255,.22)}
+.cpn-ink .cpnT b{color:#ffe08a}.cpn-ink .cpnT small{color:#e9e3ea}.cpn-ink .cpnI{background:rgba(255,255,255,.12);color:#ffe08a}
+.cpn-brand{background:linear-gradient(135deg,var(--soft),#fff);border-color:transparent;box-shadow:inset 0 0 0 1px rgba(0,0,0,.04)}.cpn-brand .cpnT b{color:var(--brand)}
+.cpn-pay .cpnI{background:#f6f3f4}
+.cpn-code{border-style:dashed}
+.ofHome{padding-top:6px}.ofHome .ofx{margin-top:0}.ofHome .ofxRow{padding:2px 16px 6px!important;scroll-padding-inline:16px!important;scroll-snap-type:none!important}
+.ofx,.ofxRow{min-width:0!important;max-width:100%}
+.pdp .ofxRow{margin:0!important;padding:2px 0 6px!important;overflow-x:auto}
+.cpn-ink .cpnI,.cpn-ink .cpnI .ic{color:#ffe08a!important;stroke:#ffe08a!important}
+.offers{display:none!important}
+.ofSheetBg{position:fixed;inset:0;z-index:10000;background:rgba(15,10,18,.45);animation:fadeIn .2s ease}
+.ofSheet{position:fixed;left:0;right:0;bottom:0;z-index:10001;background:#fff;border-radius:22px 22px 0 0;padding:10px 16px calc(var(--sab,22px) + 16px);max-height:78%;overflow:auto;animation:sheetUp .28s cubic-bezier(.2,.8,.2,1)}
+.ofSheet .grab{width:40px;height:5px;border-radius:3px;background:#e2dadd;margin:0 auto 12px}
+.ofSheet h5{margin:0 0 4px;font:800 18px/1.2 'Plus Jakarta Sans',sans-serif;color:#18141d}
+.ofSheet .sub{font-size:12.5px;color:#6f6873;margin:0 0 12px}
+.ofSheet .oi{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid #f1eaec}
+.ofSheet .oi b{display:block;font-size:15px;color:#18141d}.ofSheet .oi span{display:block;font-size:12.5px;color:#6f6873;line-height:1.35;margin-top:2px}
+@keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.pdp .perks{margin:10px 12px 0;border-radius:20px;box-shadow:0 0 0 1px #efe8e9}
+.pdp .perks .ic{color:var(--brand)}
+.pdp .box{margin:10px 12px 0;border-radius:20px;box-shadow:0 0 0 1px #efe8e9;padding:16px}
+.pdp .box h5{font-size:16px;font-weight:800;color:#18141d}
+.pdp .pdrop{margin:10px 12px 14px;border-radius:18px}
+.buyBar{background:rgba(255,255,255,.95)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:0!important;box-shadow:0 -8px 24px rgba(24,20,29,.08);padding:10px 14px 24px!important}
+.buyBar .btn{height:52px;border-radius:14px;font-size:16px;font-weight:800}
+.buyBar .btn.p{box-shadow:0 8px 18px rgba(0,0,0,.18)}
 </style>"""
 must('</head>', APPCSS + '\n</head>')
 
@@ -333,6 +421,14 @@ window.addEventListener('error',function(e){__post({t:'error',m:String(e.message
    ks.forEach(function(k){var c=TH[k].pal?TH[k].pal[0]:'#ca0914';h+='<button data-fest="'+k+'"><i style="background:'+c+'"></i>'+(k==='default'?'Everyday':TH[k].n)+'</button>'});
    sh.innerHTML=h+'</div>';document.body.appendChild(sh);sh.addEventListener('click',function(){setTimeout(function(){sh.remove()},50)})})}
  document.addEventListener('DOMContentLoaded',function(){setTimeout(pv,800)});setTimeout(pv,2500);
+
+ /* see-all-offers sheet */
+ new MutationObserver(function(){requestAnimationFrame(function(){document.querySelectorAll('.ofxRow').forEach(function(r){if(!r.__z){r.__z=1;r.scrollLeft=0}})})}).observe(document.documentElement,{childList:true,subtree:true});
+ document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-ofall]');if(!b||typeof OFR!=='function')return;e.preventDefault();e.stopPropagation();
+  var bg=document.createElement('div');bg.className='ofSheetBg';var sh=document.createElement('div');sh.className='ofSheet';
+  sh.innerHTML='<div class="grab"></div><h5>All offers</h5><p class="sub">The secure checkout shows your final price before you pay.</p>'+OFR().map(function(o){return '<div class="oi"><span class="cpnI">'+cpnIc(o)+'</span><div><b>'+o.a+' · '+o.t+'</b><span>'+o.d+'</span></div></div>'}).join('');
+  function close(){bg.remove();sh.remove()}bg.addEventListener('click',close);sh.querySelector('.grab').addEventListener('click',close);
+  document.body.appendChild(bg);document.body.appendChild(sh)},true);
  window.__orderDone=function(){if(typeof S!=='undefined'){S.cart={};if(typeof go==='function')go('home',false)}if(typeof toast==='function')toast('Thank you. Your order is placed and the confirmation is on its way by SMS and email')};
 })();
 (function(){var last='';function bar(){var st=document.querySelector('#app .status');var c=st?getComputedStyle(st).backgroundColor:'rgb(255,255,255)';var m=c.match(/\d+(\.\d+)?/g)||[255,255,255];var L=(0.2126*m[0]+0.7152*m[1]+0.0722*m[2])/255;var v=L<0.6?'light':'dark';if(v+c!==last){last=v+c;__post({t:'bar',style:v,color:c})}}

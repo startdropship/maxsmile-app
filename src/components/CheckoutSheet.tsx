@@ -35,9 +35,11 @@ export default function CheckoutSheet({
   const [key, setKey] = useState(0);
   const run = useRef(0);
   const pending = useRef<CheckoutLine[] | null>(null);
+  const active = useRef<CheckoutLine[] | null>(null);
 
   const start = useCallback((ls: CheckoutLine[]) => {
     run.current += 1;
+    active.current = ls;
     setState('loading');
     setErr('');
     ref.current?.injectJavaScript(checkoutScript(ls, run.current));
@@ -51,6 +53,7 @@ export default function CheckoutSheet({
       else pending.current = lines;
     } else {
       Animated.timing(x, { toValue: W, duration: 220, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => {
+        active.current = null;
         if (state !== 'idle') {
           // reset the warm page for the next purchase
           setState('idle');
@@ -69,6 +72,9 @@ export default function CheckoutSheet({
       const ls = pending.current;
       pending.current = null;
       start(ls);
+    } else if (active.current) {
+      // the cart page loaded after the items were added: open the checkout there
+      ref.current?.injectJavaScript(checkoutScript(active.current, run.current));
     }
   }, [start]);
 
@@ -79,8 +85,11 @@ export default function CheckoutSheet({
     } catch {
       return;
     }
-    if (m.t === 'opened') setState('opened');
-    else if (m.t === 'error') {
+    if (m.t === 'opened') {
+      active.current = null;
+      setState('opened');
+    } else if (m.t === 'error') {
+      active.current = null;
       setState('error');
       setErr(String(m.d || '').slice(0, 160));
     }
