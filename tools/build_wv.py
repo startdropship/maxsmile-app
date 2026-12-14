@@ -88,11 +88,18 @@ _sv = ''.join(
    json.dumps(v["k"]), json.dumps(v["n"]), v["p"], v["m"], json.dumps(v["h"]), v["vid"], v["k"], json.dumps(v["img"]))
   for v in STORE_VIDS)
 _sv += 'VID.unshift(' + ','.join('{id:%s,ks:[%s],k:%s,t:%s,v:"",src:"mp4",th:%s}' % (
-   json.dumps(v["url"]), json.dumps(v["k"]), json.dumps(v["k"]), json.dumps(v["n"]), json.dumps(v["th"])) for v in STORE_VIDS) + ');'
+   json.dumps(v["url"]), json.dumps(v["k"]), json.dumps(v["k"]), json.dumps(v["n"]), json.dumps(v["img"].replace("width=600","width=720"))) for v in STORE_VIDS) + ');'
 
 must('th:"img/v/"+v.ks[0]+".jpg"', 'th:__R("img/v/"+v.ks[0]+".jpg")')
 must('src="img/pay/${k}.${["visa","mastercard","phonepe","paytm"].includes(k)?"svg":"png"}"',
      'src="${__R("img/pay/"+k+"."+(["visa","mastercard","phonepe","paytm"].includes(k)?"svg":"png"))}"')
+
+# trust pass 14 Dec: no sample customer in the cart
+must('<div class="addr">${ic(\'pin\')}<div><b>Priya Sharma</b>, 110017<br><span style="color:var(--mute)">B-24, Hauz Khas, New Delhi</span></div><button>Change</button></div>',
+     '<div class="addr">${ic(\'pin\')}<div><b>Delivering to ${S.pin}</b><br><span style="color:var(--mute)">You add your full address on the secure checkout</span></div><button data-go="back">Change</button></div>')
+s = s.replace('Sent by SMS to +91 98\\u2022\\u2022\\u2022\\u2022 4210', 'Sent by SMS to your number').replace('Sent by SMS to +91 98•••• 4210', 'Sent by SMS to your number')
+s = s.replace('Priya Sharma, B-24, Hauz Khas, New Delhi ${S.pin}', 'Added on the secure checkout, PIN ${S.pin}').replace('+91 98•••• 4210 <small>Verified by OTP</small>', 'Verified by OTP on the secure checkout').replace('+91 98\\u2022\\u2022\\u2022\\u2022 4210 <small>Verified by OTP</small>', 'Verified by OTP on the secure checkout')
+s = s.replace('<b>Priya Sharma</b> · +91 98•••• 4210<br>', '<b>Your saved address</b><br>').replace('<b>Priya Sharma</b><br>', '<b>Your saved address</b><br>')
 
 # 3. static image paths are inlined
 def repl(m):
@@ -137,6 +144,27 @@ body>.wrap{display:block!important;max-width:none!important;padding:0!important;
 .rl.playing .rlSnd{display:block}
 .rlTop,.rlRail,.rlCap,.rlCard{z-index:3}
 *{-webkit-user-select:none;user-select:none}input,textarea{-webkit-user-select:text;user-select:text}
+/* polish pass 14 Dec */
+.festStrip{display:none!important}
+.appStrip{margin:10px 12px 0;border-radius:12px;padding:8px 12px!important;font-size:12px!important}
+.loc{background:transparent!important;color:var(--ink)!important;padding:10px 16px 2px!important;margin-top:0!important}
+.loc b{color:var(--brandD,var(--ink))}
+.pc .tag{display:none!important}
+.pc img,.vCard img,.gal img,.rlCard img{background:#ece6df}
+.pc,.vCard,button,.fab,[data-p],[data-go],[data-cat]{transition:transform .12s ease,opacity .12s ease}
+.pc:active,.vCard:active,[data-p]:active,[data-cat]:active{transform:scale(.97);opacity:.92}
+button:active,.fab:active,[data-go]:active{transform:scale(.96);opacity:.85}
+.rl::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.55) 0,rgba(0,0,0,0) 22%,rgba(0,0,0,0) 50%,rgba(0,0,0,.6) 100%)}
+.rlTop b{text-shadow:0 1px 4px rgba(0,0,0,.7)}
+.rlCap{z-index:3;text-shadow:0 1px 4px rgba(0,0,0,.85)!important}
+.rlCard{box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.deal .timer{display:none!important}
+.pc .fbdg{display:none!important}
+.deal{background:var(--card,#fff)!important;color:var(--ink)!important;border-top:1px solid var(--line,#eadfd6);border-bottom:1px solid var(--line,#eadfd6)}
+.deal h4,.deal .festWhy,.deal .secH button{color:var(--ink)!important}
+.offers>div{background:var(--card,#fff)!important;color:var(--ink)!important;border:1px solid var(--line,#eadfd6);box-shadow:none!important}
+.offers>div small{color:var(--mute)!important;opacity:1!important}
+.offers .ofIc{background:var(--soft)!important;color:var(--brand)!important}
 </style>"""
 must('</head>', APPCSS + '\n</head>')
 
@@ -210,6 +238,9 @@ window.addEventListener('error',function(e){__post({t:'error',m:String(e.message
   e.preventDefault();e.stopImmediatePropagation();var only=f.getAttribute('data-buy');if(only){S.cart[only]=Math.max(S.cart[only]||0,S.qb||1);if(typeof render==='function')render()}
   var ls=lines(only);if(!ls.length){if(typeof toast==='function')toast('Your cart is empty');return}
   __post({t:'checkout',lines:ls.map(function(x){return {id:x.id,quantity:x.quantity}}),handle:ls[0].h})},true);
+
+ function sharp(){try{var w=document.querySelector('.pdTop [data-w]');if(!w)return;var k=w.getAttribute('data-w');var m=(window.__VID||{})[k];if(!m||!m.i)return;var g=document.querySelector('#gal > img');if(!g||g.dataset.hd)return;g.dataset.hd=1;var u=m.i+(m.i.indexOf('?')<0?'?':'&')+'width=1200';var t=new Image();t.onload=function(){g.src=u};t.src=u}catch(e){}}
+ document.addEventListener('DOMContentLoaded',function(){var a=document.getElementById('app');if(a)new MutationObserver(function(){requestAnimationFrame(sharp)}).observe(a,{childList:true,subtree:true})});
  window.__orderDone=function(){if(typeof S!=='undefined'){S.cart={};if(typeof go==='function')go('home',false)}if(typeof toast==='function')toast('Thank you. Your order is placed and the confirmation is on its way by SMS and email')};
 })();
 (function(){var last='';function bar(){var st=document.querySelector('#app .status');var c=st?getComputedStyle(st).backgroundColor:'rgb(255,255,255)';var m=c.match(/\d+(\.\d+)?/g)||[255,255,255];var L=(0.2126*m[0]+0.7152*m[1]+0.0722*m[2])/255;var v=L<0.6?'light':'dark';if(v+c!==last){last=v+c;__post({t:'bar',style:v,color:c})}}

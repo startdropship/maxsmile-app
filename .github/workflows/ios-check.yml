@@ -68,6 +68,8 @@ jobs:
           run vidstore "/--/?start=videos&v=1" 5 8
           run search "/--/?start=search&q=back+stretcher"
           run prod "/--/?start=wish"
+          run cart "/--/?start=cart" 2 12
+          run cats "/--/?start=cats" 2 12
       - name: Print small copies
         if: always()
         run: |
