@@ -10,12 +10,15 @@ export const STORE = 'https://maxsmile.in';
 // card and bank pages vary; app links (UPI apps, WhatsApp) open outside.
 export const APP_SCHEMES = /^(upi|phonepe|paytmmp|tez|gpay|credpay|bhim|whatsapp|intent|tel|mailto):/i;
 
-export function checkoutScript(lines: CheckoutLine[]): string {
+export const WARM_HANDLE = 'electric-usb-rechargeable-citrus-juicer';
+
+export function checkoutScript(lines: CheckoutLine[], run = 1): string {
   const safe = lines
     .filter((l) => Number.isSafeInteger(l.id) && l.id > 0 && Number.isInteger(l.quantity) && l.quantity > 0)
     .slice(0, 50)
     .map((l) => ({ id: l.id, quantity: Math.min(l.quantity, 10) }));
-  return `(function(){if(window.__msco)return;window.__msco=1;
+  const rid = Number.isSafeInteger(run) ? run : 1;
+  return `(function(){if(window.__msco===${rid})return;window.__msco=${rid};
 var post=function(t,d){try{window.ReactNativeWebView.postMessage(JSON.stringify({t:t,d:d||''}))}catch(e){}};
 if(location.hostname!=='maxsmile.in'){return}
 var items=${JSON.stringify(safe)};
@@ -25,8 +28,9 @@ function ensure(){if(window.HeadlessCheckout&&window.HeadlessCheckout.checkout)r
  window.checkoutBuyer=window.checkoutBuyer||'https://fastrr-boost-ui.pickrr.com/';
  if(!document.querySelector('script[src*="fastrr-boost-ui.pickrr.com"]')){var l=document.createElement('link');l.rel='stylesheet';l.href='https://fastrr-boost-ui.pickrr.com/assets/styles/shopify.css';document.head.appendChild(l);
   var s=document.createElement('script');s.src='https://fastrr-boost-ui.pickrr.com/assets/js/channels/shopify.js';document.head.appendChild(s)}}
-var tries=0;function open(){if(window.HeadlessCheckout&&typeof window.HeadlessCheckout.checkout==='function'){window.HeadlessCheckout.checkout();post('opened');return}
- if(tries===20)ensure();if(tries++<80)setTimeout(open,250);else post('error','checkout did not load')}
+function hide(){if(document.getElementById('msHide'))return;var st=document.createElement('style');st.id='msHide';st.textContent='html,body{background:#fff!important}body *{visibility:hidden!important}iframe{visibility:visible!important}';document.head.appendChild(st)}
+var tries=0;function open(){if(window.HeadlessCheckout&&typeof window.HeadlessCheckout.checkout==='function'){hide();window.HeadlessCheckout.checkout();var w=0;(function seen(){if(document.querySelector('iframe[src*="pickrr"],iframe[src*="shiprocket"],iframe[src*="boost-ui"]')||w>24){post('opened');return}w++;setTimeout(seen,120)})();return}
+ if(tries===8)ensure();if(tries++<120)setTimeout(open,100);else post('error','checkout did not load')}
 fetch('/cart/clear.js',{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json'}})
 .then(function(){return fetch('/cart/add.js',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({items:items})})})
 .then(function(r){if(!r.ok)return r.json().then(function(j){throw new Error((j&&(j.description||j.message))||('add '+r.status))});post('cart');open()})
@@ -38,3 +42,12 @@ export function isOrderDone(url: string): boolean {
   return /\/thank[_-]?you|\/orders\/[0-9a-f]{8,}|order[-_]?(success|confirmed|placed)/i.test(url);
 }
 
+
+// Runs once the warm page has loaded: makes sure the checkout script is there,
+// so a later tap on Buy now opens it straight away.
+export const WARM_SCRIPT = `(function(){if(location.hostname!=='maxsmile.in')return;setTimeout(function(){if(window.HeadlessCheckout)return;
+if(!document.getElementById('sellerDomain')){var a=document.createElement('input');a.type='hidden';a.id='sellerDomain';a.value='maxsmile.in';document.body.appendChild(a);
+var b=document.createElement('input');b.type='hidden';b.id='template';b.value='rz';document.body.appendChild(b)}
+window.checkoutBuyer=window.checkoutBuyer||'https://fastrr-boost-ui.pickrr.com/';
+if(!document.querySelector('script[src*="fastrr-boost-ui.pickrr.com"]')){var l=document.createElement('link');l.rel='stylesheet';l.href='https://fastrr-boost-ui.pickrr.com/assets/styles/shopify.css';document.head.appendChild(l);
+var s=document.createElement('script');s.src='https://fastrr-boost-ui.pickrr.com/assets/js/channels/shopify.js';document.head.appendChild(s)}},1500)})();true;`;

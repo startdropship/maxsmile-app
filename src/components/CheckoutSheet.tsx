@@ -1,34 +1,76 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Dimensions, Easing, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 
-import { APP_SCHEMES, type CheckoutLine, checkoutScript, isOrderDone, STORE } from '../lib/checkout';
+import { APP_SCHEMES, type CheckoutLine, checkoutScript, isOrderDone, STORE, WARM_HANDLE, WARM_SCRIPT } from '../lib/checkout';
 
 export type { CheckoutLine };
 
+const W = Dimensions.get('window').width;
+const WARM_URL = `${STORE}/products/${WARM_HANDLE}`;
+
+// The checkout screen is loaded in the background as soon as the app opens,
+// so tapping Buy now only adds the items and opens it. It slides in from the
+// right like any other screen in the app, and the store's web page behind the
+// checkout is never shown.
 export default function CheckoutSheet({
   lines,
-  handle,
+  warm,
   onClose,
   onDone,
 }: {
   lines: CheckoutLine[] | null;
-  handle?: string;
+  warm: boolean;
   onClose: () => void;
   onDone: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const ref = useRef<React.ComponentRef<typeof WebView>>(null);
-  const [state, setState] = useState<'loading' | 'cart' | 'opened' | 'error'>('loading');
+  const x = useRef(new Animated.Value(W)).current;
+  const [state, setState] = useState<'idle' | 'loading' | 'opened' | 'error'>('idle');
   const [err, setErr] = useState('');
-  const injected = useRef(false);
+  const [pageReady, setPageReady] = useState(false);
+  const [key, setKey] = useState(0);
+  const run = useRef(0);
+  const pending = useRef<CheckoutLine[] | null>(null);
 
-  const startUrl = useMemo(() => {
-    const h = (handle || '').replace(/[^a-z0-9-]/gi, '');
-    return h ? `${STORE}/products/${h}` : `${STORE}/cart`;
-  }, [handle]);
+  const start = useCallback((ls: CheckoutLine[]) => {
+    run.current += 1;
+    setState('loading');
+    setErr('');
+    ref.current?.injectJavaScript(checkoutScript(ls, run.current));
+  }, []);
+
+  // open or close
+  useEffect(() => {
+    if (lines) {
+      Animated.timing(x, { toValue: 0, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+      if (pageReady) start(lines);
+      else pending.current = lines;
+    } else {
+      Animated.timing(x, { toValue: W, duration: 220, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => {
+        if (state !== 'idle') {
+          // reset the warm page for the next purchase
+          setState('idle');
+          setPageReady(false);
+          setKey((k) => k + 1);
+        }
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lines]);
+
+  const onLoadEnd = useCallback(() => {
+    ref.current?.injectJavaScript(WARM_SCRIPT);
+    setPageReady(true);
+    if (pending.current) {
+      const ls = pending.current;
+      pending.current = null;
+      start(ls);
+    }
+  }, [start]);
 
   const onMessage = useCallback((e: WebViewMessageEvent) => {
     let m: { t?: string; d?: string };
@@ -37,8 +79,7 @@ export default function CheckoutSheet({
     } catch {
       return;
     }
-    if (m.t === 'cart') setState('cart');
-    else if (m.t === 'opened') setState('opened');
+    if (m.t === 'opened') setState('opened');
     else if (m.t === 'error') {
       setState('error');
       setErr(String(m.d || '').slice(0, 160));
@@ -62,67 +103,86 @@ export default function CheckoutSheet({
     [onDone],
   );
 
-  const onLoadEnd = useCallback(() => {
-    if (injected.current || !lines) return;
-    injected.current = true;
-    ref.current?.injectJavaScript(checkoutScript(lines));
-  }, [lines]);
+  if (!warm && !lines) return null;
 
   return (
-    <Modal visible={!!lines} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
-      <View style={[s.root, { paddingTop: insets.top }]}>
-        <View style={s.head}>
-          <Text style={s.title}>Secure checkout</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close checkout" onPress={onClose} hitSlop={12} style={s.close}>
-            <Text style={s.closeT}>Close</Text>
-          </Pressable>
-        </View>
-        {lines && (
-          <WebView
-            ref={ref}
-            source={{ uri: startUrl }}
-            onLoadEnd={onLoadEnd}
-            onMessage={onMessage}
-            onShouldStartLoadWithRequest={onShouldStart}
-            javaScriptEnabled
-            domStorageEnabled
-            sharedCookiesEnabled
-            thirdPartyCookiesEnabled
-            setSupportMultipleWindows={false}
-            style={s.web}
-          />
-        )}
-        {state !== 'opened' && state !== 'error' && (
-          <View style={s.cover} pointerEvents="none">
-            <ActivityIndicator size="large" color="#ca0914" />
-            <Text style={s.coverT}>Opening checkout</Text>
+    <Animated.View
+      style={[s.root, { paddingTop: insets.top, transform: [{ translateX: x }] }]}
+      pointerEvents={lines ? 'auto' : 'none'}
+      accessibilityElementsHidden={!lines}
+      importantForAccessibility={lines ? 'auto' : 'no-hide-descendants'}
+    >
+      <View style={s.head}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onClose} hitSlop={14} style={s.back}>
+          <Text style={s.backT}>‹</Text>
+        </Pressable>
+        <Text style={s.title}>Checkout</Text>
+        <Text style={s.secure}>Secure payment</Text>
+      </View>
+      <WebView
+        key={key}
+        ref={ref}
+        source={{ uri: WARM_URL }}
+        onLoadEnd={onLoadEnd}
+        onMessage={onMessage}
+        onShouldStartLoadWithRequest={onShouldStart}
+        javaScriptEnabled
+        domStorageEnabled
+        sharedCookiesEnabled
+        thirdPartyCookiesEnabled
+        setSupportMultipleWindows={false}
+        cacheEnabled
+        style={s.web}
+      />
+      {lines && state !== 'opened' && state !== 'error' && (
+        <View style={s.cover} pointerEvents="none">
+          <View style={s.sk1} />
+          <View style={s.sk2} />
+          <View style={s.sk3} />
+          <View style={s.sk2} />
+          <View style={s.spin}>
+            <ActivityIndicator color="#18141d" />
+            <Text style={s.coverT}>Getting your order ready</Text>
           </View>
-        )}
-        {state === 'error' && (
-          <View style={s.cover}>
-            <Text style={s.errT}>Checkout couldn't open just now.</Text>
-            {!!err && <Text style={s.errD}>{err}</Text>}
-            <Pressable accessibilityRole="button" onPress={onClose} style={s.btn}>
-              <Text style={s.btnT}>Back to cart</Text>
+        </View>
+      )}
+      {lines && state === 'error' && (
+        <View style={s.cover}>
+          <View style={s.errBox}>
+            <Text style={s.errT}>Checkout didn't open</Text>
+            <Text style={s.errD}>Check your internet and try again.{err ? `\n${err}` : ''}</Text>
+            <Pressable accessibilityRole="button" onPress={() => lines && start(lines)} style={s.btn}>
+              <Text style={s.btnT}>Try again</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={onClose} style={s.btn2}>
+              <Text style={s.btn2T}>Back to cart</Text>
             </Pressable>
           </View>
-        )}
-      </View>
-    </Modal>
+        </View>
+      )}
+    </Animated.View>
   );
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#fff' },
-  head: { height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#e4dde0' },
-  title: { fontSize: 16, fontWeight: '700', color: '#18141d' },
-  close: { position: 'absolute', right: 14, top: 12 },
-  closeT: { fontSize: 15, color: '#ca0914', fontWeight: '600' },
-  web: { flex: 1 },
-  cover: { ...StyleSheet.absoluteFill, top: 96, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff', padding: 24 },
-  coverT: { marginTop: 12, fontSize: 15, color: '#5c5563' },
-  errT: { fontSize: 16, fontWeight: '700', color: '#18141d', textAlign: 'center' },
-  errD: { marginTop: 6, fontSize: 13, color: '#5c5563', textAlign: 'center' },
-  btn: { marginTop: 18, backgroundColor: '#ca0914', paddingHorizontal: 22, paddingVertical: 12, borderRadius: 10 },
+  root: { ...StyleSheet.absoluteFill, backgroundColor: '#fff' },
+  head: { height: 48, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#e4dde0' },
+  back: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  backT: { fontSize: 34, lineHeight: 36, color: '#18141d', marginTop: -4 },
+  title: { flex: 1, fontSize: 17, fontWeight: '700', color: '#18141d' },
+  secure: { fontSize: 12.5, fontWeight: '600', color: '#1f7a55', marginRight: 8 },
+  web: { flex: 1, backgroundColor: '#fff' },
+  cover: { position: 'absolute', left: 0, right: 0, bottom: 0, top: 96, backgroundColor: '#fff', padding: 20 },
+  sk1: { height: 22, width: '55%', borderRadius: 6, backgroundColor: '#f1ecef', marginBottom: 18 },
+  sk2: { height: 64, borderRadius: 12, backgroundColor: '#f6f2f4', marginBottom: 12 },
+  sk3: { height: 120, borderRadius: 12, backgroundColor: '#f6f2f4', marginBottom: 12 },
+  spin: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 18, gap: 10 },
+  coverT: { fontSize: 14, color: '#5c5563' },
+  errBox: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  errT: { fontSize: 17, fontWeight: '700', color: '#18141d', textAlign: 'center' },
+  errD: { marginTop: 6, fontSize: 13.5, color: '#5c5563', textAlign: 'center' },
+  btn: { marginTop: 20, backgroundColor: '#18141d', paddingHorizontal: 28, paddingVertical: 13, borderRadius: 12 },
   btnT: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  btn2: { marginTop: 10, paddingHorizontal: 22, paddingVertical: 10 },
+  btn2T: { color: '#18141d', fontSize: 14.5, fontWeight: '600' },
 });

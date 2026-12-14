@@ -70,6 +70,10 @@ jobs:
           run prod "/--/?start=wish"
           run cart "/--/?start=cart" 2 12
           run cats "/--/?start=cats" 2 12
+          run xmas "/--/?theme=christmas" 3 12
+          run diwali "/--/?theme=diwali" 2 12
+          run newyear "/--/?theme=newyear" 2 12
+          run holi "/--/?theme=holi" 2 12
       - name: Print small copies
         if: always()
         run: |

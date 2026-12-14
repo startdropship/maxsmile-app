@@ -1,3 +1,4 @@
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { StatusBar, type StatusBarStyle } from 'expo-status-bar';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Linking, Platform, Share, StyleSheet, View } from 'react-native';
@@ -10,6 +11,10 @@ import CheckoutSheet, { type CheckoutLine } from './CheckoutSheet';
 // The page runs inside a WebView loaded from a string. The base URL is the
 // store's own domain so embedded YouTube players get a proper referrer.
 const BASE_URL = 'https://maxsmile.in/';
+
+// In Expo Go (the preview you test with) a small theme switcher shows, so every
+// festival and season theme can be checked. Shoppers never see it.
+const PREVIEW = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
 // Pages that may load inside the app: the screens themselves and the
 // inline video players. Everything else opens outside (WhatsApp, the browser).
@@ -25,10 +30,16 @@ export default function AppWebView() {
   const ref = useRef<React.ComponentRef<typeof WebView>>(null);
   const [bar, setBar] = useState<StatusBarStyle>('light');
   const [ready, setReady] = useState(false);
-  const [co, setCo] = useState<{ lines: CheckoutLine[]; handle?: string } | null>(null);
+  const [co, setCo] = useState<{ lines: CheckoutLine[] } | null>(null);
+  const [warm, setWarm] = useState(false);
+  useEffect(() => {
+    if (!ready) return;
+    const t = setTimeout(() => setWarm(true), 2500);
+    return () => clearTimeout(t);
+  }, [ready]);
 
   const injected = useMemo(
-    () => `window.__INSETS=${JSON.stringify({ top: insets.top, bottom: insets.bottom })};true;`,
+    () => `window.__INSETS=${JSON.stringify({ top: insets.top, bottom: insets.bottom })};window.__PREVIEW=${PREVIEW ? 'true' : 'false'};true;`,
     [insets.top, insets.bottom],
   );
 
@@ -58,7 +69,7 @@ export default function AppWebView() {
     else if (m.t === 'share' && typeof m.text === 'string') Share.share({ message: m.text.slice(0, 500) }).catch(() => {});
     else if (m.t === 'open' && typeof m.url === 'string' && /^(https:\/\/|whatsapp:\/\/|tel:|mailto:)/.test(m.url)) Linking.openURL(m.url).catch(() => {});
     else if (m.t === 'backResult' && !m.handled) BackHandler.exitApp();
-    else if (m.t === 'checkout' && Array.isArray(m.lines) && m.lines.length) setCo({ lines: m.lines.slice(0, 50), handle: typeof m.handle === 'string' ? m.handle : undefined });
+    else if (m.t === 'checkout' && Array.isArray(m.lines) && m.lines.length) setCo({ lines: m.lines.slice(0, 50) });
   }, []);
 
   // Open on a given screen from a link, e.g. ...?start=videos or ?start=search&q=juicer
@@ -67,6 +78,8 @@ export default function AppWebView() {
     Linking.getInitialURL()
       .then((u) => {
         if (!u) return;
+        const th = /[?&]theme=([a-z]{3,14})\b/.exec(u);
+        if (th) ref.current?.injectJavaScript(`setTimeout(function(){try{if(TH[${JSON.stringify(th[1])}]||${JSON.stringify(th[1])}==='default'){S.theme=${JSON.stringify(th[1])};render(true)}}catch(e){}},900);true;`);
         const st = /[?&]start=([a-z]{2,12})\b/.exec(u);
         if (!st) return;
         const q = /[?&]q=([^&#]{1,40})/.exec(u);
@@ -120,7 +133,7 @@ export default function AppWebView() {
       />
       <CheckoutSheet
         lines={co ? co.lines : null}
-        handle={co?.handle}
+        warm={warm}
         onClose={() => setCo(null)}
         onDone={() => {
           setCo(null);
