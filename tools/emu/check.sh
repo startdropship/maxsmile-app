@@ -20,6 +20,8 @@ run(){ name=$1; q=$2
   sleep 12; cont
   for i in $(seq 1 ${3:-4}); do sleep ${4:-20}; timeout 40 adb exec-out screencap -p > "shots/and_${name}_$i.png"; done; }
 run home "" 6 20
+echo "==TOP"; timeout 20 adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | head -3
+echo "==APP LOG"; timeout 60 adb logcat -d | grep -E "ReactNativeJS|AndroidRuntime|FATAL|Fatal signal|lowmemorykiller|has died|exponent|chromium|cr_" | grep -vE "Choreographer|nativeloader|GraphicsEnvironment|AppLinksHosts|IntentFilter" | tail -120
 echo "==LOG start"
 timeout 60 adb logcat -d | grep -iE "ReactNativeJS|AndroidRuntime|FATAL|Exception|Error|webview|hermes|OutOfMemory|MountItem|FabricUI|Caused by" | grep -vE "Choreographer|AppHibernation|nativeloader|GraphicsEnvironment" | tail -150
 echo "==LOG end"
