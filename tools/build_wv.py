@@ -60,7 +60,13 @@ def data_uri(rel):
         svg = re.sub(rb' xmlns:c2pa="[^"]*"', b'', re.sub(rb'<metadata>.*?</metadata>', b'', open(f, 'rb').read(), flags=re.S))
         return 'data:image/svg+xml;base64,' + base64.b64encode(svg).decode()
     f = os.path.join(IMG, base + '.webp')
-    return 'data:image/webp;base64,' + base64.b64encode(open(f, 'rb').read()).decode()
+    raw = open(f, 'rb').read()
+    if len(raw) > 30000 and not p.startswith(('pay/', 'logo')):
+        import io
+        im = Image.open(io.BytesIO(raw)).convert('RGB')
+        if im.width > 480: im = im.resize((480, round(im.height * 480 / im.width)), Image.LANCZOS)
+        b = io.BytesIO(); im.save(b, 'WEBP', quality=74, method=6); raw = min(raw, b.getvalue(), key=len)
+    return 'data:image/webp;base64,' + base64.b64encode(raw).decode()
 
 
 # 1. image map: every original design image, keyed by its design path
@@ -81,6 +87,18 @@ for _k, _v in ({} if os.environ.get('LOCALIMG') else _PV).items():
         imgmap['img/' + _k + '.jpg'] = _u + ('&' if '?' in _u else '?') + 'width=600'
         _cdn += 1
 print('product photos from the store image server:', _cdn)
+# extra photos of those products come from the same image server (fetched read-only from the store)
+_SEC = json.load(open(os.path.join(HERE, 'sec-images.json')))
+for _k, _v in ({} if os.environ.get('LOCALIMG') else _PV).items():
+    _l = _SEC.get(_v.get('h'), [])
+    for _n in range(2, 8):
+        _key = 'img/%s%d.jpg' % (_k, _n)
+        if _key in imgmap and imgmap[_key].startswith('data:') and len(_l) >= _n:
+            _u = _l[_n - 1]
+            imgmap[_key] = _u + ('&' if '?' in _u else '?') + 'width=600'
+            _cdn += 1
+print('with extra photos:', _cdn)
+
 
 # 2. dynamic image paths go through __R
 must('<section class="rl">', '<section class="rl${v.src===\'mp4\'?\' mp4\':\'\'}">')
@@ -356,7 +374,7 @@ must("""<button class="btn o" data-add="${k}" data-n="${S.qb}">""", """${S.cart[
 # compact bundle tiles
 must("""<div class="qbH"><b>Buy more, save more</b><small>Offer applies automatically</small></div>""", """<div class="qbH"><b>Buy more, save more</b><small>Applied automatically</small></div>""")
 must("""<div class="qb">${[[1,0,"Buy 1","Standard price"],[2,15,"Buy 2","Save 15%"],[4,25,"Buy 4","Pay for 3, 1 free"]].map(([n,o,l,t])=>`<button data-qb="${n}" class="${S.qb===n?'on':''}"><span class="rad"></span><span class="ql"><span class="qlT"><b>${l}</b>${n===2?'<span class="pop">Most popular</span>':''}</span><em class="${o?'g':''}">${t}</em></span><span class="qp"><b>${r(Math.round(x.p*n*(100-o)/100))}</b>${o?`<s>${r(x.p*n)}</s>`:''}</span></button>`).join('')}</div>""",
- """<div class="qb qbT">${[[1,0,"Buy 1",""],[2,15,"Buy 2","15% off"],[4,25,"Buy 4","1 free"]].map(([n,o,l,t])=>`<button data-qb="${n}" class="${S.qb===n?'on':''}">${n===2?'<span class="pop">Popular</span>':''}<span class="qbL">${l}</span><b class="qbP">${r(Math.round(x.p*n*(100-o)/100))}</b>${o?`<span class="qbS"><s>${r(x.p*n)}</s><em>${t}</em></span>`:`<span class="qbS"><em class="n">Single item</em></span>`}</button>`).join('')}</div>""")
+ """<div class="qb qbT">${[[1,0,"Buy 1",""],[2,15,"Buy 2","15% off"],[4,25,"Buy 4","25% off"]].map(([n,o,l,t])=>`<button data-qb="${n}" class="${S.qb===n?'on':''}">${n===2?'<span class="pop">Popular</span>':''}${n===4?'<span class="pop deal">Buy 3 get 4</span>':''}<span class="qbL">${l}</span><b class="qbP">${r(Math.round(x.p*n*(100-o)/100))}</b>${o?`<span class="qbS"><s>${r(x.p*n)}</s><em>${t}</em></span>`:`<span class="qbS"><em class="n">Single item</em></span>`}</button>`).join('')}</div>""")
 # delivery box
 a=s.find("""<div class="box"><h5>${ic('pin','style="width:17px;height:17px;vertical-align:-3px"')} ${EDD.head}</h5>""")
 e="""COD orders need extra time for verification</small></div></div></div>"""
@@ -753,6 +771,8 @@ button:active,.fab:active,[data-go]:active{transform:scale(.96);opacity:.85}
 .qb.qbT .qbL{font-size:12px;font-weight:700;color:#5f5866}
 .qb.qbT .qbP{font-size:16px;font-weight:800;color:var(--ink)}
 .qb.qbT .qbS{display:flex;gap:5px;align-items:baseline;flex-wrap:wrap;font-size:11px}.qb.qbT .qbS s{color:#8a828d}.qb.qbT .qbS em{color:#0c831f;font-style:normal;font-weight:800}.qb.qbT .qbS em.n{color:#8a828d;font-weight:600}
+.qb.qbT .pop.deal{margin:0!important;transform:none!important;position:absolute!important;top:-9px!important;left:auto!important;right:6px!important;background:linear-gradient(90deg,#0c831f,#14a83a)!important;color:#fff!important;box-shadow:0 2px 6px rgba(12,131,31,.3)!important;font-size:9.5px!important;font-weight:800!important;padding:2px 7px!important;border-radius:6px!important}
+.qb.qbT button[data-qb="4"]{border-color:#0c831f66!important}.qb.qbT button[data-qb="4"].on{border-color:#0c831f!important;background:#effaf1!important}
 .qb.qbT .pop{position:absolute;top:-8px;left:8px;background:var(--brand);color:#fff;font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:6px;letter-spacing:.02em}
 .eddB .eddH{display:flex;gap:10px;align-items:center;margin-bottom:10px}
 .eddI{width:36px;height:36px;border-radius:10px;background:#e9f6ec;display:flex;align-items:center;justify-content:center;flex:none}.eddI svg{width:20px;height:20px;color:#0c831f}

@@ -54,8 +54,10 @@ export default function CheckoutSheet({
     } else {
       Animated.timing(x, { toValue: W, duration: 220, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => {
         active.current = null;
-        // keep the warm page loaded so the next Buy now opens at once; reload it only after a failure
-        if (state === 'error') {
+        // A checkout that was opened (or failed) leaves its window and hidden page behind,
+        // so a second Buy now could show nothing. Load a fresh page in the background now;
+        // it is ready again long before the next tap, and a tap before then waits for it.
+        if (state === 'error' || state === 'opened' || state === 'loading') {
           setPageReady(false);
           setKey((k) => k + 1);
         }
