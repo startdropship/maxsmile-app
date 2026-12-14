@@ -8,6 +8,21 @@ jobs:
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The emulator died the moment Expo Go drew its first screen with the
+          # default Vulkan SwiftShader path. Each row avoids Vulkan another way.
+          - name: angle
+            api: 33
+            gpu: -gpu swangle_indirect -feature -Vulkan
+          - name: guest
+            api: 33
+            gpu: -gpu guest -feature -Vulkan
+          - name: api34
+            api: 34
+            gpu: -gpu swiftshader_indirect -feature -Vulkan
     permissions:
       contents: read
     steps:
@@ -45,14 +60,16 @@ jobs:
       - name: Expo Go on the Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 33
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
-          ram-size: 2048M
+          profile: pixel_3a
+          ram-size: 3072M
+          heap-size: 512M
           cores: 2
           disk-size: 4096M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          emulator-options: -no-window ${{ matrix.gpu }} -noaudio -no-boot-anim -no-snapshot -no-metrics
           script: bash tools/emu/check.sh
       - name: Host memory and emulator crash notes
         if: always()
@@ -70,11 +87,11 @@ jobs:
           for f in sorted(glob.glob('shots/*.png')):
               try:
                   im=Image.open(f).convert('RGB');im.thumbnail((540,1200));b=io.BytesIO();im.save(b,'JPEG',quality=60)
-                  print('==SHOT',f.split('/')[-1].replace('.png','.jpg'),base64.b64encode(b.getvalue()).decode())
+                  print('==SHOT',('${{ matrix.name }}_'+f.split('/')[-1]).replace('.png','.jpg'),base64.b64encode(b.getvalue()).decode())
               except Exception as e: print('bad',f,e)
           PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-shots
+          name: android-shots-${{ matrix.name }}
           path: shots/

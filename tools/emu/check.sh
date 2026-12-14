@@ -18,7 +18,7 @@ run(){ name=$1; q=$2
   adb shell am force-stop host.exp.exponent || true; sleep 2
   adb shell am start -a android.intent.action.VIEW -d "exp://u.expo.dev/$PID/group/$GROUP$q" host.exp.exponent || true
   sleep 12; cont
-  for i in $(seq 1 ${3:-4}); do sleep ${4:-20}; timeout 40 adb exec-out screencap -p > "shots/and_${name}_$i.png"; done; }
+  for i in $(seq 1 ${3:-4}); do sleep ${4:-20}; timeout 40 adb exec-out screencap -p > "shots/and_${name}_$i.png"; [ -s "shots/and_${name}_$i.png" ] || echo "no picture for $name $i"; done; }
 run home "" 6 20
 echo "==TOP"; timeout 20 adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | head -3
 echo "==APP LOG"; timeout 60 adb logcat -d | grep -E "ReactNativeJS|AndroidRuntime|FATAL|Fatal signal|lowmemorykiller|has died|exponent|chromium|cr_" | grep -vE "Choreographer|nativeloader|GraphicsEnvironment|AppLinksHosts|IntentFilter" | tail -120
@@ -26,6 +26,9 @@ echo "==LOG start"
 timeout 60 adb logcat -d | grep -iE "ReactNativeJS|AndroidRuntime|FATAL|Exception|Error|webview|hermes|OutOfMemory|MountItem|FabricUI|Caused by" | grep -vE "Choreographer|AppHibernation|nativeloader|GraphicsEnvironment" | tail -150
 echo "==LOG end"
 run p99 "/--/?start=pstore&pv=99" 2 20
-run prod "/--/?start=prod&p=juicer" 2 20
+run prod "/--/?start=home&ph=electric-usb-rechargeable-citrus-juicer" 3 20
 run winter "/--/?start=home&htab=winter" 1 20
 run cart "/--/?start=cart" 1 20
+run orders "/--/?start=orders" 1 20
+run cats "/--/?start=cats" 1 20
+echo "==ALIVE"; adb shell getprop sys.boot_completed || echo "emulator gone"
