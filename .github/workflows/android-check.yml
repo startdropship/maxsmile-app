@@ -1,0 +1,66 @@
+# Opens the published update in Expo Go on an Android emulator and takes
+# screenshots, with the startup log.
+name: Android screen check
+on:
+  workflow_dispatch:
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Find the published update and Expo Go
+        run: |
+          npm ci --ignore-scripts >/dev/null 2>&1 || true
+          eas init --non-interactive --force >/dev/null
+          eas update:list --branch preview --json --non-interactive > /tmp/ul.json
+          python3 -c "import json;d=json.load(open('/tmp/ul.json'));u=d.get('currentPage',d);print(json.dumps(u[:2],indent=1)[:3000])"
+          GROUP=$(python3 -c "import json;d=json.load(open('/tmp/ul.json'));u=d.get('currentPage',d);print(u[0]['group'])")
+          echo "GROUP=$GROUP" >> $GITHUB_ENV
+          URL=$(curl -s https://api.expo.dev/v2/versions | python3 -c "import json,sys;j=json.load(sys.stdin);d=j.get('data',j)['sdkVersions'];k=sorted(d,key=lambda s:[int(x) for x in s.split('.')])[-1];print(d.get('58.0.0',d[k])['androidClientUrl'])")
+          echo "expo go $URL"
+          curl -sL "$URL" -o /tmp/expogo.apk && ls -la /tmp/expogo.apk
+          curl -s -H 'expo-platform: android' -H 'expo-runtime-version: exposdk:58.0.0' -H 'accept: application/expo+json' "https://u.expo.dev/4090caf9-cc3c-4862-a766-e607e544b798/group/$GROUP" | head -c 1500; echo
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Expo Go on the Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash tools/emu/check.sh
+      - name: Print small copies
+        if: always()
+        run: |
+          python3 -m pip install -q pillow >/dev/null 2>&1 || true
+          python3 - <<'PY'
+          import glob,base64,io
+          from PIL import Image
+          for f in sorted(glob.glob('shots/*.png')):
+              try:
+                  im=Image.open(f).convert('RGB');im.thumbnail((540,1200));b=io.BytesIO();im.save(b,'JPEG',quality=60)
+                  print('==SHOT',f.split('/')[-1].replace('.png','.jpg'),base64.b64encode(b.getvalue()).decode())
+              except Exception as e: print('bad',f,e)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-shots
+          path: shots/
