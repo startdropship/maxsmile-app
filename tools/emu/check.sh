@@ -11,7 +11,7 @@ echo "installing expo go"
 adb install -r -g /tmp/expogo.apk || { echo "install failed"; exit 0; }
 adb logcat -c || true
 # 1. Chrome on a plain page, then the app page itself, to tell the emulator apart from the app
-python3 -m http.server 8090 --directory tools/out >/dev/null 2>&1 &
+python3 -m http.server 8090 --directory site >/dev/null 2>&1 &
 adb reverse tcp:8090 tcp:8090 || true
 adb shell am start -a android.intent.action.VIEW -d "https://example.com" com.android.chrome || true
 sleep 25; timeout 40 adb exec-out screencap -p > shots/and_chrome_plain.png
