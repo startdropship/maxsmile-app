@@ -24,6 +24,10 @@ jobs:
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];c=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].endswith('Pro')];print(sorted(c,key=lambda x:x['name'])[-1]['udid'])")
           echo "UDID=$UDID" >> $GITHUB_ENV
           xcrun simctl list devices | grep "$UDID"
+          # Let links from the test open Expo Go without the "Open in Expo Go?" question
+          PREF="$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/Library/Preferences"
+          mkdir -p "$PREF"
+          python3 -c "import plistlib,sys,os;f=sys.argv[1];d=plistlib.load(open(f,'rb')) if os.path.exists(f) else {};d['com.apple.CoreSimulator.CoreSimulatorBridge-->exp']='host.exp.Exponent';d['com.apple.CoreSimulator.CoreSimulatorBridge-->exps']='host.exp.Exponent';plistlib.dump(d,open(f,'wb'));print(d)" "$PREF/com.apple.launchservices.schemeapproval.plist"
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
           mkdir -p shots
