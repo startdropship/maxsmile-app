@@ -102,20 +102,25 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#f6f1ec;-web
 body>.wrap{display:block!important;max-width:none!important;padding:0!important;margin:0!important;gap:0!important}
 .wrap>.info{display:none!important}
 .stageBox{position:static!important;display:block!important}
-.phone{width:390px!important;border-radius:0!important;padding:0!important;box-shadow:none!important;transform:none!important;margin:0!important;background:transparent!important}
-.screen{width:390px!important;height:100%!important;border-radius:0!important}
+.phone{width:var(--lw,390px)!important;border-radius:0!important;padding:0!important;box-shadow:none!important;transform:none!important;margin:0!important;background:transparent!important}
+.screen{width:var(--lw,390px)!important;height:100%!important;border-radius:0!important}
 .status{height:var(--sat,47px)!important;padding:0!important;min-height:0!important}
 .status>*{display:none!important}
 .tabs{padding-bottom:var(--sab,22px)!important}
-.rlFrame{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:3;background:#000}
-.rlClose{position:absolute;right:12px;top:calc(var(--sat,47px) + 56px);z-index:4;width:36px;height:36px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font:700 18px/36px 'Plus Jakarta Sans',sans-serif}
+.rl{overflow:hidden}
+.rlFrame{position:absolute;left:50%;top:50%;width:calc(100% + 2px);height:calc(100% + 150px);transform:translate(-50%,-50%);border:0;z-index:1;background:#000;pointer-events:none;opacity:0;transition:opacity .35s}
+.rlFrame.on{opacity:1}
+.rl.playing .rlPlay{display:none}
+.rlSnd{position:absolute;right:12px;top:calc(var(--sat,47px) + 58px);z-index:4;height:32px;padding:0 12px;border-radius:16px;border:0;background:rgba(0,0,0,.55);color:#fff;font:600 12px/32px 'Plus Jakarta Sans',sans-serif;display:none}
+.rl.playing .rlSnd{display:block}
+.rlTop,.rlRail,.rlCap,.rlCard{z-index:3}
 *{-webkit-user-select:none;user-select:none}input,textarea{-webkit-user-select:text;user-select:text}
 </style>"""
 must('</head>', APPCSS + '\n</head>')
 
 # 6. scale the 390px design to the screen, real safe areas
 must("function fit(){const ph=document.getElementById('phone');const box=ph.parentElement;const w=Math.min(box.clientWidth||410,innerWidth-24);const sc=Math.min(1,w/410,(innerHeight-32)/864>0.55?(innerHeight-32)/864:1);ph.style.transform=`scale(${sc})`;ph.style.marginBottom=`${(sc-1)*864}px`;ph.style.marginLeft=ph.style.marginRight=`${(sc-1)*205}px`}",
-     "function fit(){const ph=document.getElementById('phone');const z=(innerWidth||390)/390;ph.style.zoom=z;ph.style.height=((innerHeight||844)/z)+'px';const st=document.documentElement.style;const ins=window.__INSETS||{top:47,bottom:22};st.setProperty('--sat',(ins.top/z)+'px');st.setProperty('--sab',Math.max(8,ins.bottom/z)+'px')}")
+     "function fit(){const ph=document.getElementById('phone');const W=innerWidth||390;const z=window.__ZOOMF||0.9;ph.style.zoom=z;ph.style.height=((innerHeight||844)/z)+'px';const st=document.documentElement.style;st.setProperty('--lw',(W/z)+'px');const ins=window.__INSETS||{top:47,bottom:22};st.setProperty('--sat',(ins.top/z)+'px');st.setProperty('--sab',Math.max(8,ins.bottom/z)+'px')}")
 
 # 7. inline video play
 must('<button class="rlPlay" data-toastmsg="In the app this plays the YouTube Short right here">',
@@ -126,25 +131,55 @@ window.__R=function(p){return (window.__IMG&&window.__IMG[p])||p};
 window.__post=function(m){try{if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify(m));else if(window.parent&&window.parent!==window)window.parent.postMessage(JSON.stringify(m),'*')}catch(e){}};
 window.addEventListener('error',function(e){__post({t:'error',m:String(e.message),l:e.lineno})});
 (function(){
- function stopAll(){document.querySelectorAll('.rlFrame,.rlClose').forEach(function(x){x.remove()})}
+ var muted=true;
+ function ytUrl(id){return 'https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&mute=1&controls=0&playsinline=1&loop=1&playlist='+id+'&rel=0&iv_load_policy=3&disablekb=1&fs=0&cc_load_policy=0&enablejsapi=1&vq=hd1080&origin=https://maxsmile.in'}
+ function cmd(f,func){try{f.contentWindow.postMessage(JSON.stringify({event:'command',func:func,args:[]}),'*')}catch(e){}}
+ function stopSec(sec){var f=sec.querySelector('.rlFrame');if(f)f.remove();sec.classList.remove('playing')}
+ function stopAll(){document.querySelectorAll('.rl.playing,.rl .rlFrame').forEach(function(x){var s=x.closest('.rl');if(s)stopSec(s)})}
+ function playSec(sec){if(!sec||sec.classList.contains('playing'))return;document.querySelectorAll('.rl.playing').forEach(function(o){if(o!==sec)stopSec(o)});
+  var pb=sec.querySelector('[data-play]');if(!pb)return;var id=pb.getAttribute('data-play'),src=pb.getAttribute('data-psrc');
+  var f=document.createElement('iframe');f.className='rlFrame';f.src=src==='ig'?'https://www.instagram.com/reel/'+id+'/embed/':ytUrl(id);
+  f.setAttribute('allow','autoplay; encrypted-media; picture-in-picture');f.setAttribute('playsinline','');f.setAttribute('referrerpolicy','strict-origin-when-cross-origin');f.setAttribute('title','Product video');
+  f.onload=function(){setTimeout(function(){f.classList.add('on');cmd(f,'playVideo');if(!muted)cmd(f,'unMute')},400)};
+  var bgI=sec.querySelector('.rlBg');if(bgI)bgI.after(f);else sec.insertBefore(f,sec.firstChild);sec.classList.add('playing');
+  if(!sec.querySelector('.rlSnd')){var b=document.createElement('button');b.className='rlSnd';sec.appendChild(b)}
+  sec.querySelector('.rlSnd').textContent=muted?'Tap for sound':'Sound on';__post({t:'video',id:id})}
  window.__stopVideo=stopAll;
+ var io=null;
+ function watchReel(){var r=document.getElementById('reel');if(!r||r.__w)return;r.__w=1;
+  io=new IntersectionObserver(function(es){es.forEach(function(en){if(en.isIntersecting&&en.intersectionRatio>0.6)playSec(en.target);else if(en.intersectionRatio<0.4)stopSec(en.target)})},{root:r,threshold:[0,0.4,0.6,1]});
+  r.querySelectorAll('.rl').forEach(function(x){io.observe(x)})}
+ new MutationObserver(function(){if(!document.getElementById('reel')&&io){io.disconnect();io=null}watchReel()}).observe(document.documentElement,{childList:true,subtree:true});
  document.addEventListener('click',function(e){
-  var pb=e.target.closest&&e.target.closest('[data-play]');
-  if(pb){e.preventDefault();e.stopImmediatePropagation();stopAll();
-   var id=pb.getAttribute('data-play'),src=pb.getAttribute('data-psrc'),sec=pb.closest('.rl');
-   var u=src==='ig'?'https://www.instagram.com/reel/'+id+'/embed/':'https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&playsinline=1&rel=0&modestbranding=1&controls=1&loop=1&playlist='+id;
-   var f=document.createElement('iframe');f.className='rlFrame';f.src=u;f.setAttribute('allow','autoplay; encrypted-media; picture-in-picture; fullscreen');f.setAttribute('allowfullscreen','');f.setAttribute('playsinline','');f.setAttribute('referrerpolicy','strict-origin-when-cross-origin');
-   var c=document.createElement('button');c.className='rlClose';c.setAttribute('aria-label','Close video');c.textContent='×';c.onclick=function(ev){ev.stopPropagation();stopAll()};
-   sec.appendChild(f);sec.appendChild(c);__post({t:'video',id:id});return}
+  var pb=e.target.closest&&(e.target.closest('[data-play]')||e.target.closest('.rlSnd'));
+  var bg=!pb&&e.target.closest&&e.target.closest('.rl')&&!e.target.closest('button,a,[data-p],.rlCard,.rlRail,.rlTop');
+  if(pb||bg){e.preventDefault();e.stopImmediatePropagation();var sec=(pb||e.target).closest('.rl');
+   if(!sec.classList.contains('playing')){playSec(sec);return}
+   muted=!muted;var f=sec.querySelector('.rlFrame');if(f)cmd(f,muted?'mute':'unMute');var b=sec.querySelector('.rlSnd');if(b)b.textContent=muted?'Tap for sound':'Sound on';return}
   var wa=e.target.closest&&e.target.closest('[data-wa]');
   if(wa){e.preventDefault();e.stopImmediatePropagation();var k=wa.getAttribute('data-wa'),p=(window.P||{})[k];
    __post({t:'share',text:(p?p.n+' at MaxSmile: ':'MaxSmile: ')+'https://maxsmile.in/search?q='+encodeURIComponent(p?p.n:'')});return}
  },true);
- document.addEventListener('scroll',function(e){if(e.target&&e.target.id==='reel'){var f=document.querySelector('.rlFrame');if(f){var s=f.closest('.rl');var r=document.getElementById('reel');if(Math.abs(s.offsetTop-r.scrollTop)>r.clientHeight/2)stopAll()}}},true);
+})();
+(function(){
+ /* Live catalogue: the store's public product list, same origin as the app page (maxsmile.in). Adds every product the bundle doesn't have, so search and product pages cover the whole store. */
+ function norm(t){return String(t||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
+ function load(){if(typeof P==='undefined'||location.protocol!=='https:')return;var have={};Object.keys(P).forEach(function(k){have[norm(P[k].n)]=1});
+  window.__IMG=window.__IMG||{};var added=0,page=1;
+  function next(){fetch('/products.json?limit=250&page='+page,{credentials:'omit'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){var ps=(j&&j.products)||[];
+    ps.forEach(function(x){if(!x||!x.title||have[norm(x.title)])return;var v=(x.variants||[])[0]||{};var pr=Math.round(+v.price||0);if(!pr)return;
+     var k='s'+x.id;var im=(x.images||[])[0];if(!im)return;have[norm(x.title)]=1;
+     P[k]={n:x.title,p:pr,m:Math.max(pr,Math.round(+v.compare_at_price||pr)),c:'',t:'',h:x.handle,vid:v.id,oos:!(x.variants||[]).some(function(z){return z.available})};
+     var u=im.src;window.__IMG['img/'+k+'.jpg']=u+(u.indexOf('?')<0?'?':'&')+'width=600';added++});
+    window.__LIVE={count:Object.keys(P).length,added:added,pages:page};__post({t:'catalog',count:Object.keys(P).length,added:added});
+    if(ps.length===250&&page<20){page++;setTimeout(next,150)}else if(typeof S!=='undefined'&&S.scr==='search'){var l=document.getElementById('sRes');if(l&&typeof sResults==='function')l.innerHTML=sResults()}
+   }).catch(function(){window.__LIVE={count:Object.keys(P).length,added:added,pages:page,error:1};__post({t:'catalog',error:1,added:added})})}
+  next()}
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(load,800)});else setTimeout(load,800);
 })();
 (function(){var last='';function bar(){var st=document.querySelector('#app .status');var c=st?getComputedStyle(st).backgroundColor:'rgb(255,255,255)';var m=c.match(/\d+(\.\d+)?/g)||[255,255,255];var L=(0.2126*m[0]+0.7152*m[1]+0.0722*m[2])/255;var v=L<0.6?'light':'dark';if(v+c!==last){last=v+c;__post({t:'bar',style:v,color:c})}}
  document.addEventListener('DOMContentLoaded',function(){var a=document.getElementById('app');if(a){new MutationObserver(function(){requestAnimationFrame(bar)}).observe(a,{childList:true});bar()}});})();
-window.__back=function(){if(document.querySelector('.rlFrame')){__stopVideo();return true}
+window.__back=function(){
  if(typeof S!=='undefined'&&S.scr==='home'&&!(window.hist&&hist.length))return false;
  var b=document.querySelector('[data-go="back"]');if(b){b.click();return true}
  if(typeof go==='function'){go('home',false);return true}return false};

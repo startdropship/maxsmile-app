@@ -17,6 +17,8 @@ jobs:
           node-version: 22
       - name: Build the page
         run: node tools/ios/mkpage.cjs
+      - name: Store product list reachable
+        run: curl -s -o /tmp/pj.json -w '%{http_code}\n' 'https://maxsmile.in/products.json?limit=250&page=1' && python3 -c "import json;print('products on page 1:',len(json.load(open('/tmp/pj.json'))['products']))" || true
       - name: Start the simulator
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];c=[x for k,v in d.items() if 'iOS' in k for x in v if x['name'].endswith('Pro')];print(sorted(c,key=lambda x:x['name'])[-1]['udid'])")
@@ -44,7 +46,7 @@ jobs:
           eas init --non-interactive --force >/dev/null
           GROUP=$(eas update:list --branch preview --json --non-interactive | python3 -c "import json,sys;d=json.load(sys.stdin);u=d.get('currentPage',d);print(u[0]['group'])")
           echo "group $GROUP"
-          URL=$(curl -s https://api.expo.dev/v2/versions | python3 -c "import json,sys;d=json.load(sys.stdin)['data']['sdkVersions'];k=sorted(d,key=lambda s:[int(x) for x in s.split('.')])[-1];print(d.get('58.0.0',d[k])['iosClientUrl'])")
+          URL=$(curl -s https://api.expo.dev/v2/versions | python3 -c "import json,sys;j=json.load(sys.stdin);d=j.get('data',j)['sdkVersions'];k=sorted(d,key=lambda s:[int(x) for x in s.split('.')])[-1];print(d.get('58.0.0',d[k])['iosClientUrl'])")
           echo "expo go $URL"
           mkdir -p ExpoGo.app && curl -sL "$URL" | tar xz -C ExpoGo.app
           xcrun simctl install $UDID ExpoGo.app
