@@ -18,5 +18,6 @@ if (a.slug) app.expo.slug = a.slug;
 if (a.scheme) app.expo.scheme = a.scheme;
 if (a.bundleId) { app.expo.ios.bundleIdentifier = a.bundleId; app.expo.android.package = a.bundleId; }
 if (a.expoOwner) app.expo.owner = a.expoOwner;
+if (cfg.brand && cfg.brand.primary) app.expo.android.adaptiveIcon.backgroundColor = cfg.brand.primary;
 fs.writeFileSync(appPath, JSON.stringify(app, null, 2) + '\n');
-console.log(`Now building for ${cfg.name} (${cfg.domain}). Next: STORE=${id} python3 tools/build_wv.py`);
+console.log(`Now building for ${cfg.name} (${cfg.domain}). Next: python3 tools/make-icons.py ${id} && STORE=${id} python3 tools/build_wv.py`);

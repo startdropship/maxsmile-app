@@ -211,6 +211,7 @@ function catsAll(){const L=Object.keys(COLS).filter(h=>COLS[h].n>2&&!COLSKIP.tes
  </div></div></div>`+tabs("cats")}
 function cats(){colsLoad();""")
 must("""${o.tag&&hasM(k)?`<span class="tag">${off(k)}% off</span>`:''}""", """${o.tag&&hasM(k)?`<span class="tag">${off(k)}% off</span>`:''}${hasM(k)&&off(k)>=5?`<span class="dOff"><b>${off(k)}%</b>OFF</span>`:''}""")
+must("function startVoice(){", "if(!(window.SpeechRecognition||window.webkitSpeechRecognition))document.documentElement.classList.add('noVoice');\nfunction startVoice(){")
 must("t.dataset.tier){S.tier=Number(t.dataset.tier);render();return}", "t.dataset.tier){S.pv=TIERS[Number(t.dataset.tier)][0];S.pty='';S.pn=24;go('pstore');return}")
 must("${S.rv.slice(0,8).map(", "${S.rv.filter(k=>P[k]).slice(0,8).map(", 2)
 must("""<div class="tierRow">${TIERS[S.tier][1].map(k=>card(k,{tag:1})).join('')}</div>""", "")
@@ -767,6 +768,7 @@ button:active,.fab:active,[data-go]:active{transform:scale(.96);opacity:.85}
 .tSp{animation:twk 2.4s ease-in-out infinite}
 /* Blinkit-style ADD on every product card */
 .pc{position:relative;container-type:inline-size}
+.noVoice [data-voice],.noVoice [data-voicego]{display:none!important}
 .pc .dOff{position:absolute;top:0;left:10px;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;width:34px;padding:4px 0 7px;background:#256fef;color:#fff;font-size:8.5px;font-weight:800;letter-spacing:.3px;line-height:1.05;clip-path:polygon(0 0,100% 0,100% 100%,50% 86%,0 100%);box-shadow:0 2px 4px rgba(0,0,0,.12)}
 .pc .dOff b{font-size:11.5px;font-weight:900;letter-spacing:0}
 .pc .pr .off{display:none!important}.pc .pr{flex-wrap:nowrap!important;white-space:nowrap;overflow:hidden}
