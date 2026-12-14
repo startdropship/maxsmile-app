@@ -52,6 +52,12 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -cores 4
           script: bash tools/emu/check.sh
+      - name: Host memory and emulator crash notes
+        if: always()
+        run: |
+          free -m || true
+          sudo dmesg | grep -iE "oom|killed process|qemu|emulator" | tail -20 || true
+          ls -la /tmp/android-runner 2>/dev/null | tail -5 || true
       - name: Print small copies
         if: always()
         run: |

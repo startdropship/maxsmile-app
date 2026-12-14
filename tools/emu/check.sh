@@ -10,6 +10,16 @@ adb shell settings put global animator_duration_scale 0 || true
 echo "installing expo go"
 adb install -r -g /tmp/expogo.apk || { echo "install failed"; exit 0; }
 adb logcat -c || true
+# 1. Chrome on a plain page, then the app page itself, to tell the emulator apart from the app
+python3 -m http.server 8090 --directory tools/out >/dev/null 2>&1 &
+adb reverse tcp:8090 tcp:8090 || true
+adb shell am start -a android.intent.action.VIEW -d "https://example.com" com.android.chrome || true
+sleep 25; timeout 40 adb exec-out screencap -p > shots/and_chrome_plain.png
+adb shell am start -a android.intent.action.VIEW -d "http://localhost:8090/app.html" com.android.chrome || true
+sleep 40; timeout 40 adb exec-out screencap -p > shots/and_chrome_app.png
+sleep 20; timeout 40 adb exec-out screencap -p > shots/and_chrome_app2.png
+echo "==DEVICE after chrome: $(adb get-state 2>&1)"
+adb shell am force-stop com.android.chrome || true
 PID=4090caf9-cc3c-4862-a766-e607e544b798
 SZ=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${SZ%x*}; H=${SZ#*x}
 # Close Expo Go's one-time developer menu introduction (its Continue button)
