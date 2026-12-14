@@ -6,11 +6,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 import APP_HTML from '../web/appHtml';
+import store from '../../stores/active';
 import CheckoutSheet, { type CheckoutLine } from './CheckoutSheet';
 
 // The page runs inside a WebView loaded from a string. The base URL is the
 // store's own domain so embedded YouTube players get a proper referrer.
-const BASE_URL = 'https://maxsmile.in/';
+const BASE_URL = `https://${store.domain}/`;
 
 // In Expo Go (the preview you test with) a small theme switcher shows, so every
 // festival and season theme can be checked. Shoppers never see it.
@@ -88,7 +89,9 @@ export default function AppWebView() {
         const pk = /[?&]p=([a-z0-9]{2,30})\b/.exec(u);
         const yv = /[?&]y=([0-9]{1,4})\b/.exec(u);
         const of = /[?&]o=1\b/.test(u);
-        const pre = pk ? `S.prod=${JSON.stringify(pk[1])};` : '';
+        const ht = /[?&]htab=([a-z]{2,14})\b/.exec(u);
+        const pv = /[?&]pv=([0-9]{2,4})\b/.exec(u);
+        const pre = (pk ? `S.prod=${JSON.stringify(pk[1])};` : '') + (ht ? `S.htab=${JSON.stringify(ht[1])};` : '') + (pv ? `S.pv=${Number(pv[1])};S.pty='';S.pn=24;` : '');
         const after = (yv ? `setTimeout(function(){var b=document.querySelector('.screen .body');if(b)b.scrollTop=${Number(yv[1])}},1200);` : '') + (of ? `setTimeout(function(){var o=document.querySelector('[data-ofall]');if(o)o.click()},1600);` : '');
         const jump = after + (vi ? `setTimeout(function(){var r=document.getElementById('reel');var x=r&&r.querySelectorAll('.rl')[${vi[1]}];if(x)r.scrollTop=x.offsetTop},1500);` : '');
         ref.current?.injectJavaScript(

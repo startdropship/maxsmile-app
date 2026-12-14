@@ -1,0 +1,22 @@
+// Point the app at another store: node tools/use-store.mjs <id>
+// Reads stores/<id>/store.json, rewrites stores/active.ts and the app identity in app.json.
+import fs from 'fs'; import path from 'path';
+const id = process.argv[2];
+if (!id || !/^[a-z0-9-]+$/.test(id)) { console.error('usage: node tools/use-store.mjs <store-id>'); process.exit(1); }
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const cfgPath = path.join(root, 'stores', id, 'store.json');
+if (!fs.existsSync(cfgPath)) { console.error('missing ' + cfgPath); process.exit(1); }
+const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+for (const k of ['id', 'name', 'domain']) if (!cfg[k]) { console.error('store.json needs ' + k); process.exit(1); }
+fs.writeFileSync(path.join(root, 'stores', 'active.ts'),
+  `// The one line to change when the app is built for another store (or run: node tools/use-store.mjs <id>).\nimport store from './${id}/store.json';\nexport default store;\n`);
+const appPath = path.join(root, 'app.json');
+const app = JSON.parse(fs.readFileSync(appPath, 'utf8'));
+const a = cfg.app || {};
+app.expo.name = a.name || cfg.name;
+if (a.slug) app.expo.slug = a.slug;
+if (a.scheme) app.expo.scheme = a.scheme;
+if (a.bundleId) { app.expo.ios.bundleIdentifier = a.bundleId; app.expo.android.package = a.bundleId; }
+if (a.expoOwner) app.expo.owner = a.expoOwner;
+fs.writeFileSync(appPath, JSON.stringify(app, null, 2) + '\n');
+console.log(`Now building for ${cfg.name} (${cfg.domain}). Next: STORE=${id} python3 tools/build_wv.py`);

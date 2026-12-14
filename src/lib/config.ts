@@ -6,7 +6,9 @@
 export const SHOP_DOMAIN = process.env.EXPO_PUBLIC_SHOPIFY_DOMAIN ?? '';
 export const STOREFRONT_TOKEN = process.env.EXPO_PUBLIC_STOREFRONT_TOKEN ?? '';
 export const STOREFRONT_API_VERSION = '2026-10';
-export const SITE_URL = 'https://maxsmile.in';
+import store from '../../stores/active';
+
+export const SITE_URL = `https://${store.domain}`;
 
 /** Without a Storefront token the app runs on the bundled catalog (real store products and photos). */
 export const PREVIEW_MODE = !SHOP_DOMAIN || !STOREFRONT_TOKEN;

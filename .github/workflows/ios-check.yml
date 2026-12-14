@@ -65,17 +65,19 @@ jobs:
             for i in $(seq 1 ${3:-3}); do sleep ${4:-15}; xcrun simctl io $UDID screenshot "shots/expogo_${name}_$i.png"; done; }
           run home ""
           run videos "/--/?start=videos" 6 10
-          run vidstore "/--/?start=videos&v=1" 5 8
-          run search "/--/?start=search&q=back+stretcher"
+          run winter "/--/?start=home&htab=winter" 2 14
+          run winterrows "/--/?start=home&htab=winter&y=700" 1 16
+          run megatab "/--/?start=home&htab=mega" 1 16
+          run xmasrows "/--/?theme=christmas&start=home&y=760" 1 16
+          run p99 "/--/?start=pstore&pv=99" 2 14
+          run p499 "/--/?start=pstore&pv=499&y=640" 1 16
           run prod "/--/?start=prod&p=juicer" 2 12
           run prodbuy "/--/?start=prod&p=juicer&y=520" 1 14
           run offers "/--/?start=prod&p=juicer&o=1" 1 14
           run cart "/--/?start=cart" 2 12
           run cats "/--/?start=cats" 2 12
           run xmas "/--/?theme=christmas" 3 12
-          run diwali "/--/?theme=diwali" 2 12
           run newyear "/--/?theme=newyear" 2 12
-          run holi "/--/?theme=holi" 2 12
       - name: Print small copies
         if: always()
         run: |

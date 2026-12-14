@@ -37,6 +37,9 @@ for r, _, fs in os.walk(DESIGN_IMG):
             Image.open(src).convert('RGB').save(dst, 'WEBP', quality=80, method=6, exif=b'', xmp=b'', icc_profile=None)
 
 s = open(SRC, encoding='utf-8').read()
+STORE_ID = os.environ.get('STORE', 'maxsmile')
+STORE_CFG = json.load(open(os.path.join(ROOT, 'stores', STORE_ID, 'store.json'), encoding='utf-8'))
+STORE_JS = json.dumps(STORE_CFG, ensure_ascii=False).replace('</', '<\\/')
 n0 = len(s)
 
 
@@ -130,6 +133,94 @@ must("""<div class="appOff">${ic('phone2')}<div><b>₹${APPFIRST} off your first
 must("""<div>${ic('shield')}<b>Secure payment</b><small>UPI and cards</small></div>
   <div data-go="retpol">""", """<div>${ic('card')}<b>Cash on delivery</b><small>Or pay online and save</small></div>
   <div data-go="retpol">""")
+
+# home tabs 14 Dec: Blinkit-style tabs under search; each tab is its own home page
+must('const curTheme=()=>S.megaLive?', 'const curTheme=()=>(S.htab&&S.scr==="home"&&TH[S.htab])?S.htab:S.megaLive?')
+must("""<i class="sMic" data-voicego="1" aria-label="Search by voice">${ic('mic')}</i></button></div>""",
+     """<i class="sMic" data-voicego="1" aria-label="Search by voice">${ic('mic')}</i></button>${window.htabs?window.htabs():''}</div>""")
+must("${megaLive()?megaBand('big'):''}", "${megaLive()||d==='mega'?megaBand('big'):''}")
+must('\nconst fzFx=k=>', """
+const htabsL=()=>{const now=simNow(),t=new Date(now.getFullYear(),now.getMonth(),now.getDate());const base=S.megaLive?'mega':S.theme==='auto'?autoTheme(now):S.theme;const L=[['default','All']];
+ if(TH[base]&&base!=='default'&&base!=='mega'&&!TH[base].season)L.push([base,TH[base].n]);
+ const se=seasonOf(t);if(se&&TH[se]&&se!==base)L.push([se,TH[se].n]);else if(TH[base]&&TH[base].season)L.push([base,TH[base].n]);
+ if(!SCHED.length)buildSched();const nx=SCHED.filter(x=>x.s>t&&x.k!==base&&TH[x.k]).sort((a,b)=>a.s-b.s)[0];if(nx)L.push([nx.k,TH[nx.k].n]);
+ L.push(['mega','Mega deals']);return {L,base}};
+window.htabs=()=>{const o=htabsL(),cur=S.htab||o.base;return '<div class="htabs" role="tablist">'+o.L.map(([k,n])=>'<button role="tab" aria-selected="'+(k===cur)+'" class="ht'+(k===cur?' on':'')+'" data-htab="'+k+'"><span class="htI">'+(k==='default'?ic('grid'):k==='mega'?ic('bolt'):motif(k,24))+'</span><span class="htN">'+n+'</span></button>').join('')+'</div>'};
+window.__htab=k=>{if(!TH[k])return;S.htab=k;render(true);const b=document.querySelector('.screen .body');if(b){b.classList.remove('htIn');void b.offsetWidth;b.classList.add('htIn')}const a=document.querySelector('.ht.on');if(a&&a.scrollIntoView)a.scrollIntoView({inline:'center',block:'nearest'})};
+const fzFx=k=>""")
+
+# live store data 14 Dec: categories, tabs and price stores read the store's public collections
+must("const img=k=>__R('img/'+k+'.jpg');", "const img=(k,w)=>{const a=String(k).split('~'),x=P[a[0]];if(x&&x.u){const u=a[1]?(x.ims[+a[1]]||x.u):x.u;return u+(u.indexOf('?')<0?'?':'&')+'width='+(w||500)}return __R('img/'+k+'.jpg')};")
+must("${c.items.filter(k=>P[k]).slice(0,8).map(k=>card(k,{tag:1})).join('')}", "${live(LCOL[c.id],c.items,24,c.id).filter(k=>P[k]&&!P[k].oos).slice(0,10).map(k=>card(k,{tag:1})).join('')}")
+must("""<div class="list">${c.items.map(k=>`<button class="li" data-p="${k}">""", """<div class="list">${live(LCOL[c.id],c.items,120,c.id).filter(k=>P[k]).map(k=>`<button class="li" data-p="${k}">""")
+must("t.dataset.tier){S.tier=Number(t.dataset.tier);render();return}", "t.dataset.tier){S.pv=TIERS[Number(t.dataset.tier)][0];S.pty='';S.pn=24;go('pstore');return}")
+must("${S.rv.slice(0,8).map(", "${S.rv.filter(k=>P[k]).slice(0,8).map(", 2)
+must("""<div class="tierRow">${TIERS[S.tier][1].map(k=>card(k,{tag:1})).join('')}</div>""", "")
+must("""<small>Under</small><b>₹${v}</b><img src="${img(ks[0])}" alt="">""", """<small>Under</small><b>₹${v}</b><img src="${img(tierImg(v,ks[0]))}" alt=""><i class="tGo">Shop ${ic('chev')}</i>""")
+must("\n\nconst SCR={co,po", r"""
+/* ---- live store data ---- */
+const STORE=window.STORE||{collections:{categories:{},priceStores:[],tabs:{default:{rows:[]}}}};const SC=STORE.collections;const LCOL=SC.categories||{};
+const LIVE={},LIVEP={};let LNEED=new Set(),liveT=0;
+const liveReg=(p,cid)=>{if(/^(services?|gift ?cards?)$/i.test((p.product_type||'').trim())||/packing box|product packing/i.test(p.title||''))return null;const all=p.variants||[],vs=all.filter(v=>v.available!==false),v=vs[0]||all[0];if(!v||!p.images||!p.images.length)return null;const k='s'+p.id;
+ if(!P[k]){const pr=Math.round(+v.price),m=Math.round(+(v.compare_at_price||0));
+  P[k]={n:String(p.title||'').replace(/^\d{3,5}[a-z]?\s+/i,'').replace(/\s+/g,' ').trim(),p:pr,m:m>pr?m:pr,c:cid||'home',t:'',ty:(p.product_type||'').trim(),u:p.images[0].src,ims:p.images.slice(0,8).map(i=>i.src),h:p.handle,vid:v.id,live:1,oos:!vs.length};
+  window.__VID=window.__VID||{};window.__VID[k]={v:v.id,h:p.handle,i:p.images[0].src};
+  GAL[k]=P[k].ims.map((_,i)=>i?k+'~'+i:k);
+  try{const d=new DOMParser().parseFromString(p.body_html||'','text/html').body;const li=[...d.querySelectorAll('li')].map(e=>e.textContent.replace(/\s+/g,' ').trim()).filter(t=>t.length>3&&t.length<90).slice(0,4);const tx=d.textContent.replace(/\s+/g,' ').trim();
+   DX[k]={hl:li.length?li:tx.split(/(?<=[.!])\s+/).filter(x=>x.length>12&&x.length<90).slice(0,4),ov:tx.length>460?tx.slice(0,460).replace(/\s\S*$/,'')+'...':tx,spec:[]}}catch(e){}}
+ else if(cid&&P[k].live&&P[k].c==='home')P[k].c=cid;
+ return k};
+const liveGet=(h,n,cid)=>{const key=h+':'+n;if(LIVEP[key])return LIVEP[key];const pg=Math.ceil(n/250),lim=Math.min(n,250);
+ return LIVEP[key]=Promise.all(Array.from({length:pg},(_,i)=>fetch('/collections/'+h+'/products.json?limit='+lim+'&page='+(i+1),{credentials:'omit'}).then(r=>r.ok?r.json():{products:[]}).then(d=>d.products||[]).catch(()=>[]))).then(a=>{const ks=[].concat(...a).map(p=>liveReg(p,cid)).filter(Boolean);LIVE[key]=ks;
+  if(LNEED.has(key)){clearTimeout(liveT);liveT=setTimeout(()=>{if(['home','cats','pstore','lcol','mega'].includes(S.scr))render(false)},80)}return ks})};
+const liveBest=(h,n)=>{let b=null;Object.keys(LIVE).forEach(x=>{const [hh,nn]=x.split(':');if(hh===h&&+nn>=n&&LIVE[x].length&&(!b||+nn<+b.split(':')[1]))b=x});return b};
+const live=(h,fb,n,cid)=>{if(!h)return fb||[];n=n||24;const key=h+':'+n,b=liveBest(h,n);if(b)return LIVE[b];LNEED.add(key);liveGet(h,n,cid);return fb||[]};
+const liveWait=(h,n)=>!liveBest(h,n||24)&&LIVEP[h+':'+(n||24)]&&!LIVE[h+':'+(n||24)];
+const skel=n=>`<div class="row">${Array.from({length:n||4},()=>'<div class="pc skel"><i></i><b></b><b></b></div>').join('')}</div>`;
+window.__live={LIVE,live,liveGet};
+/* price stores */
+const PST=(SC.priceStores||[]).map(x=>[x.under,x.collection,x.bg,x.ink,x.accent]);
+const tierImg=(v,fb)=>{const t=PST.find(x=>x[0]===v);const ks=t?live(t[1],[],250).filter(k=>P[k].p<=v&&!P[k].oos):[];return ks[0]||fb};
+const pst=v=>{const t=PST.find(x=>x[0]===v)||PST[1];const loc=Object.keys(P).filter(k=>!P[k].live&&P[k].p<=v);const ks=live(t[1],[],250).filter(k=>P[k]&&P[k].p<=v&&!P[k].oos);return {t,ks:ks.length?ks:loc,wait:!ks.length&&liveWait(t[1],250)}};
+function pstore(){const v=S.pv||199,{t,ks,wait}=pst(v),[,,bg,ink,acc]=t;S.pn=S.pn||24;
+ const byOff=ks.filter(hasM).slice().sort((a,b)=>off(b)-off(a)).slice(0,10);
+ const best=live(SC.bestsellers||'best-seller',[],250).filter(k=>P[k].p<=v&&!P[k].oos).slice(0,10);
+ const ty={};ks.forEach(k=>{const y=P[k].ty;if(y)(ty[y]=ty[y]||[]).push(k)});const TY=Object.keys(ty).filter(y=>ty[y].length>=2).sort((a,b)=>ty[b].length-ty[a].length).slice(0,8);
+ const shown=(S.pty&&ty[S.pty]?ty[S.pty]:ks);
+ const mx=byOff.length?off(byOff[0]):0;
+ return status(1)+`<div class="body pst" style="--pb:${bg};--pi:${ink};--pa:${acc}">
+ <div class="pstHead"><div class="pstBar"><button class="fab" data-go="back" aria-label="Back">${ic('back')}</button><b>₹${v} Store</b><span data-go="search">${ic('search')}</span><span data-go="cart">${ic('bag')}</span></div>
+ <div class="pstHero"><div class="pstT"><small>Everything under</small><b class="pstV">₹${v}</b><span>${wait?'Loading the store...':ks.length+' products'+(mx?' · up to '+mx+'% off':'')}</span></div>
+ <div class="pstPh">${ks.slice(0,3).map((k,i)=>`<img class="p${i}" src="${img(k,360)}" alt="">`).join('')}</div></div>
+ <div class="pstChips">${PST.map(([x])=>`<button data-pv="${x}" class="${x===v?'on':''}">Under ₹${x}</button>`).join('')}</div></div>
+ ${TY.length?`<div class="sec"><div class="secH"><h4>Shop by type</h4>${S.pty?'<button data-pty="">Show all</button>':''}</div><div class="pstTy">${TY.map(y=>`<button data-pty="${y.replace(/"/g,'&quot;')}" class="${S.pty===y?'on':''}"><img src="${img(ty[y][0],240)}" alt=""><span>${y}</span></button>`).join('')}</div></div>`:''}
+ ${!S.pty&&byOff.length?`<div class="sec"><div class="secH"><h4>${ic('bolt')}Biggest discounts</h4></div><div class="row">${byOff.map(k=>card(k,{tag:1})).join('')}</div></div>`:''}
+ ${!S.pty?`<div class="sec"><div class="pstOff"><b>Buy 2, get 15% off</b><span>Buy 4 and pay for 3. Mix any products under ₹${v}.</span></div></div>`:''}
+ ${!S.pty&&best.length?`<div class="sec"><div class="secH"><h4>Bestsellers under ₹${v}</h4></div><div class="row">${best.map(k=>card(k,{tag:1})).join('')}</div></div>`:''}
+ <div class="sec"><div class="secH"><h4>${S.pty||'All under ₹'+v}</h4><span class="pstN">${shown.length} items</span></div>${wait?skel(4):`<div class="grid">${shown.slice(0,S.pn).map(k=>card(k,{tag:1})).join('')}</div>${shown.length>S.pn?'<button class="pstMore" data-pmore>Show more</button>':''}`}</div>
+ </div>`+tabs('home')}
+function lcol(){const c=S.lc||{h:SC.bestsellers||'best-seller',n:'Bestsellers'};const ks=live(c.h,[],250).filter(k=>P[k]);const w=liveWait(c.h,250);
+ return status()+`<div class="bar"><span class="ib" data-go="back">${ic('back')}</span><h2>${c.n}</h2><span class="ib" data-go="search">${ic('search')}</span><span class="ib" data-go="cart">${ic('bag')}</span></div>
+ <div class="body"><div class="sec">${w?skel(4):ks.length?`<div class="grid">${ks.filter(k=>!P[k].oos).concat(ks.filter(k=>P[k].oos)).slice(0,S.pn||40).map(k=>card(k,{tag:1})).join('')}</div>${ks.length>(S.pn||40)?'<button class="pstMore" data-pmore>Show more</button>':''}`:'<p class="lEmpty">These products will show here when the app is online.</p>'}</div></div>`+tabs('home')}
+/* each home tab gets its own tiles and rows */
+const TABX={};Object.keys(SC.tabs||{}).forEach(k=>{const t=SC.tabs[k];TABX[k]={tiles:t.tiles,secs:t.rows||[]}});if(!TABX.default)TABX.default={secs:[[ 'Bestsellers',SC.bestsellers||'best-seller']]};
+const tabKey=d=>d?d:(S.htab&&S.htab!=='default'?S.htab:'default');
+const tabKs=(h,n,srt)=>{let ks;if(h[0]==='#'){const v=+h.slice(1);ks=pst(v).ks}else ks=live(h,[],n||24).filter(k=>P[k]&&!P[k].oos);if(srt)ks=ks.filter(hasM).slice().sort((a,b)=>off(b)-off(a));return ks};
+const tabTiles=k=>{const X=TABX[k];if(!X||!X.tiles)return '';const used=new Set();return `<div class="tTiles">${X.tiles.map(([n,h])=>{const ks=tabKs(h,24).filter(x=>!used.has(x));if(ks[0])used.add(ks[0]);const a=h[0]==='#'?`data-pv="${h.slice(1)}"`:`data-lcol="${h}" data-ln="${n}"`;return `<button ${a}><span class="tI">${ks[0]?`<img src="${img(ks[0],240)}" alt="">`:`<i class="tSk"></i>`}</span><b>${n}</b></button>`}).join('')}</div>`};
+const tabSecs=k=>{const X=TABX[k]||TABX.default;return X.secs.map(([n,h,srt])=>{const ks=tabKs(h,24,srt).slice(0,12);const w=h[0]!=='#'&&liveWait(h,24);const a=h[0]==='#'?`data-pv="${h.slice(1)}"`:`data-lcol="${h}" data-ln="${n}"`;
+ return (ks.length||w)?`<div class="sec tSec"><div class="secH"><h4>${n}</h4><button ${a}>See all</button></div>${w&&!ks.length?skel(4):`<div class="row">${ks.map(x=>card(x,{tag:1})).join('')}</div>`}</div>`:''}).join('')};
+{const _c=HS.cats,_h=HS.hero;const gen=['catA','catB','catC','split','newin','wide','best'];
+ HS.cats=d=>{const k=tabKey(d);return k!=='default'&&TABX[k]&&TABX[k].tiles?tabTiles(k):_c(d)};
+ HS.hero=d=>_h(d)+tabSecs(tabKey(d));
+ gen.forEach(g=>{if(HS[g]){const f=HS[g];HS[g]=d=>tabKey(d)==='default'?f(d):''}})}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-pv],[data-lcol],[data-pty],[data-pmore]');if(!t||!document.getElementById('app').contains(t))return;e.preventDefault();e.stopPropagation();const d=t.dataset;
+ if(d.pv){const same=S.scr==='pstore';S.pv=+d.pv;S.pty='';S.pn=24;same?render(true):go('pstore');return}
+ if(d.lcol){S.lc={h:d.lcol,n:d.ln||''};S.pn=40;go('lcol');return}
+ if(d.pty!==undefined){S.pty=d.pty;S.pn=24;render(false);return}
+ if(d.pmore!==undefined){S.pn=(S.pn||24)+24;render(false);return}},true);
+setTimeout(()=>{[SC.bestsellers,SC.deals].filter(Boolean).forEach(h=>liveGet(h,24));if(PST[0])liveGet(PST[0][1],250)},400);
+
+const SCR={co,pstore,lcol,po""")
 
 # 3. static image paths are inlined
 def repl(m):
@@ -317,6 +408,89 @@ button:active,.fab:active,[data-go]:active{transform:scale(.96);opacity:.85}
 .ofx,.ofxRow{min-width:0!important;max-width:100%}
 .pdp .ofxRow{margin:0!important;padding:2px 0 6px!important;overflow-x:auto}
 .cpn-ink .cpnI,.cpn-ink .cpnI .ic{color:#ffe08a!important;stroke:#ffe08a!important}
+.htabs{display:flex;gap:2px;overflow-x:auto;margin:12px -16px -12px;padding:0 10px;scrollbar-width:none;color:#18141d}
+.htabs::-webkit-scrollbar{display:none}
+.hHead .htabs{color:inherit}
+.ht{flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:2px 11px 9px;font-size:12px;font-weight:600;color:inherit;opacity:.8;position:relative;background:none;border:0;font-family:inherit;white-space:nowrap;transition:opacity .2s}
+.htI{width:28px;height:28px;display:grid;place-items:center;transition:transform .25s}
+.htI .ic{width:21px;height:21px;stroke:currentColor}
+.htI svg.mo{width:26px;height:26px}
+.ht.on{opacity:1;font-weight:800}
+.ht.on .htI{transform:translateY(-1px) scale(1.08)}
+.ht.on::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:currentColor;animation:htU .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes htU{from{transform:scaleX(0)}}
+.fz .hHead{background:transparent!important}
+.skel{width:140px;flex:none;background:#fff;border-radius:16px;padding:0 0 10px;overflow:hidden}
+.skel i{display:block;aspect-ratio:1;background:linear-gradient(90deg,#efeaee 0,#f8f5f7 40%,#efeaee 80%);background-size:300% 100%;animation:skS 1.2s linear infinite}
+.skel b{display:block;height:10px;margin:9px 10px 0;border-radius:6px;background:#efeaee}.skel b+b{width:50%}
+@keyframes skS{from{background-position:100% 0}to{background-position:-200% 0}}
+.tiers button{position:relative}.tiers .tGo{position:absolute;left:50%;bottom:4px;transform:translateX(-50%);font-style:normal;font-size:9.5px;font-weight:800;background:#18141d;color:#fff;border-radius:99px;padding:2px 7px 2px 8px;display:flex;align-items:center;gap:1px;white-space:nowrap}
+.tiers .tGo .ic{width:10px;height:10px;stroke-width:3}
+.tTiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px;padding:14px 16px 4px}
+.tTiles button{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:inherit;font:inherit}
+.tTiles .tI{width:100%;aspect-ratio:1;border-radius:20px;overflow:hidden;background:var(--soft,#f4eef1);box-shadow:0 4px 14px rgba(0,0,0,.08);display:block}
+.tTiles .tI img{width:100%;height:100%;object-fit:cover;display:block}
+.tTiles .tSk{display:block;width:100%;height:100%;background:linear-gradient(90deg,rgba(255,255,255,.25) 0,rgba(255,255,255,.55) 40%,rgba(255,255,255,.25) 80%);background-size:300% 100%;animation:skS 1.2s linear infinite}
+.tTiles b{font-size:11.5px;font-weight:700;line-height:1.2;text-align:center}
+.tSec .secH button{white-space:nowrap}
+.fz .tSec .secH button,.fest .tSec .secH button{background:#fff;color:var(--brand)!important;border-radius:99px;padding:5px 11px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.pst{background:#f7f5f6}
+.pstHead{background:linear-gradient(180deg,var(--pa) 0,var(--pa) 34%,var(--pb) 100%);padding:0 0 14px;color:#fff;position:relative;overflow:hidden}
+.pstHead::before{content:"";position:absolute;inset:0;background:radial-gradient(120px 120px at 85% 18%,rgba(255,255,255,.28),transparent 70%),radial-gradient(90px 90px at 10% 70%,rgba(255,255,255,.18),transparent 70%);animation:pstG 6s ease-in-out infinite alternate;pointer-events:none}
+@keyframes pstG{to{transform:translateX(-18px)}}
+.pstBar{display:flex;align-items:center;gap:14px;padding:8px 14px 4px;position:relative}
+.pstBar b{flex:1;font-size:18px;font-weight:800}.pstBar .fab{background:rgba(255,255,255,.2);color:#fff;width:36px;height:36px;border-radius:12px;display:grid;place-items:center}
+.pstBar .ic{stroke:#fff}
+.pstHero{display:flex;align-items:center;gap:8px;padding:6px 16px 4px;position:relative;min-height:150px}
+.pstT{flex:1;display:flex;flex-direction:column;color:var(--pi);text-shadow:none}
+.pstT small{font-size:13px;font-weight:700;color:#fff;opacity:.95}
+.pstV{font-size:64px;line-height:.95;font-weight:900;letter-spacing:-2px;color:#fff;text-shadow:0 4px 16px rgba(0,0,0,.18);animation:pstP 2.4s ease-in-out infinite}
+@keyframes pstP{50%{transform:scale(1.04)}}
+.pstT span{margin-top:8px;align-self:flex-start;background:#fff;color:var(--pi);font-weight:800;font-size:12px;border-radius:99px;padding:5px 11px;box-shadow:0 3px 10px rgba(0,0,0,.08)}
+.pstPh{position:relative;width:150px;height:140px;flex:none}
+.pstPh img{position:absolute;width:86px;height:86px;object-fit:cover;border-radius:18px;border:3px solid #fff;box-shadow:0 8px 20px rgba(0,0,0,.18);background:#fff}
+.pstPh .p0{right:6px;top:0;transform:rotate(7deg);animation:bnBob 3.2s ease-in-out infinite}
+.pstPh .p1{left:0;top:30px;transform:rotate(-8deg);animation:bnBob 3.6s ease-in-out .4s infinite}
+.pstPh .p2{right:30px;bottom:0;width:74px;height:74px;transform:rotate(3deg);animation:bnBob 3s ease-in-out .8s infinite}
+.pstChips{display:flex;gap:8px;overflow-x:auto;padding:10px 16px 0;scrollbar-width:none;position:relative}
+.pstChips button{flex:none;border-radius:99px;padding:8px 14px;font-size:12.5px;font-weight:800;background:rgba(255,255,255,.7);color:var(--pi);border:0}
+.pstChips button.on{background:var(--pi);color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+.pstTy{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 8px}
+.pstTy button{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;font:inherit;color:var(--ink)}
+.pstTy img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:18px;background:var(--pb);box-shadow:0 3px 10px rgba(0,0,0,.07)}
+.pstTy span{font-size:11px;font-weight:700;text-align:center;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pstTy button.on img{outline:3px solid var(--pa);outline-offset:2px}
+.pstOff{border-radius:18px;padding:14px 16px;background:linear-gradient(120deg,var(--pi),var(--pa));color:#fff;display:flex;flex-direction:column;gap:3px;box-shadow:0 8px 20px rgba(0,0,0,.12)}
+.pstOff b{font-size:17px;font-weight:900}.pstOff span{font-size:12.5px;opacity:.95}
+.pstN{font-size:12px;font-weight:700;color:var(--mute,#6b6470)}
+.pstMore{display:block;margin:14px auto 4px;border-radius:99px;padding:11px 22px;font-weight:800;background:#fff;color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.08);border:0}
+.lEmpty{padding:30px 10px;text-align:center;color:#6b6470}
+@media (prefers-reduced-motion:reduce){.pstV,.pstPh img,.pstHead::before,.skel i{animation:none!important}}
+
+.htIn>*{animation:htIn .5s cubic-bezier(.2,.8,.2,1) both}
+.htIn>*:nth-child(2){animation-delay:.04s}.htIn>*:nth-child(3){animation-delay:.08s}.htIn>*:nth-child(4){animation-delay:.12s}.htIn>*:nth-child(5){animation-delay:.16s}.htIn>*:nth-child(n+6){animation-delay:.2s}
+@keyframes htIn{from{opacity:0;transform:translateY(14px)}}
+.fz .hHead .htabs{animation:none}
+.bn{position:relative;overflow:hidden}
+.bn .ph{animation:bnBob 5s ease-in-out infinite;box-shadow:0 10px 24px rgba(0,0,0,.22)}
+.bn .ph:nth-of-type(2){animation-delay:-2.4s}
+.bn .ph:nth-of-type(3){animation-delay:-1.2s}
+@keyframes bnBob{0%,100%{translate:0 0}50%{translate:0 -7px}}
+.bn::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 38%,rgba(255,255,255,.42) 50%,transparent 62%);transform:translateX(-110%);animation:bnSheen 6s ease-in-out infinite;pointer-events:none}
+@keyframes bnSheen{0%,55%{transform:translateX(-110%)}100%{transform:translateX(110%)}}
+.bn .cta{animation:bnCta 2.6s ease-in-out infinite}
+@keyframes bnCta{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.bnMo svg{animation:bnSpin 14s linear infinite}
+@keyframes bnSpin{to{transform:rotate(360deg)}}
+.fz::after{content:"";position:absolute;width:260px;height:260px;left:-80px;top:-90px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.22),transparent 65%);animation:fzGlow 9s ease-in-out infinite alternate;pointer-events:none;z-index:0}
+@keyframes fzGlow{to{transform:translate(220px,120px)}}
+.fest .tcTiles img,.fest .themeCats img{transition:transform .3s}
+.fest .themeCats .tzT{background:linear-gradient(90deg,#f6c445,#fff3c4,#f6c445);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;animation:tzShine 4s linear infinite}
+@keyframes tzShine{to{background-position:-200% 0}}
+.mega.big{animation:megaP 2.8s ease-in-out infinite}
+@keyframes megaP{0%,100%{box-shadow:0 6px 18px rgba(0,0,0,.15)}50%{box-shadow:0 10px 28px rgba(255,214,77,.55)}}
+@media (prefers-reduced-motion:reduce){.bn .ph,.bn::after,.bn .cta,.bnMo svg,.fz::after,.tzT,.mega.big,.htIn>*{animation:none!important}}
+
 .offers{display:none!important}
 .ofSheetBg{position:fixed;inset:0;z-index:10000;background:rgba(15,10,18,.45);animation:fadeIn .2s ease}
 .ofSheet{position:fixed;left:0;right:0;bottom:0;z-index:10001;background:#fff;border-radius:22px 22px 0 0;padding:10px 16px calc(var(--sab,22px) + 16px);max-height:78%;overflow:auto;animation:sheetUp .28s cubic-bezier(.2,.8,.2,1)}
@@ -423,6 +597,7 @@ window.addEventListener('error',function(e){__post({t:'error',m:String(e.message
  document.addEventListener('DOMContentLoaded',function(){setTimeout(pv,800)});setTimeout(pv,2500);
 
  /* see-all-offers sheet */
+ document.addEventListener('click',function(e){var f=e.target.closest&&e.target.closest('[data-fest]');if(f&&window.S)S.htab=null;var b=e.target.closest&&e.target.closest('[data-htab]');if(!b||!window.__htab)return;e.preventDefault();e.stopPropagation();window.__htab(b.getAttribute('data-htab'))},true);
  new MutationObserver(function(){requestAnimationFrame(function(){document.querySelectorAll('.ofxRow').forEach(function(r){if(!r.__z){r.__z=1;r.scrollLeft=0}})})}).observe(document.documentElement,{childList:true,subtree:true});
  document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-ofall]');if(!b||typeof OFR!=='function')return;e.preventDefault();e.stopPropagation();
   var bg=document.createElement('div');bg.className='ofSheetBg';var sh=document.createElement('div');sh.className='ofSheet';
@@ -449,6 +624,7 @@ _m = re.search(r'const VID=\[[^\n]*\n', s)
 assert _m, 'VID line not found'
 s = s[:_m.end()] + _sv + '\n' + s[_m.end():]
 VIDS = json.load(open(os.path.join(HERE, 'variant-ids.json')))
+s = s.replace(BRIDGE, '<script>window.STORE=' + STORE_JS + ';</script>\n' + BRIDGE, 1)
 s = s.replace(BRIDGE, '<script>window.__VID=' + json.dumps(VIDS, sort_keys=True) + ';</script>\n' + BRIDGE, 1)
 s = s.replace(BRIDGE, '<script>window.__IMG=' + json.dumps(imgmap, sort_keys=True) + ';</script>\n' + BRIDGE, 1)
 

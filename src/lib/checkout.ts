@@ -2,7 +2,11 @@
 // Holds the checkout script's web address only; none of it is shown to shoppers.
 export type CheckoutLine = { id: number; quantity: number };
 
-export const STORE = 'https://maxsmile.in';
+import store from '../../stores/active';
+
+const DOMAIN = store.domain;
+const SELLER = store.checkout.sellerDomain;
+export const STORE = `https://${DOMAIN}`;
 
 // Hosts the checkout may load as full pages: the store itself and the hosted
 // checkout (Shiprocket Fastrr, served from pickrr.com and shiprocket.in) with
@@ -10,7 +14,7 @@ export const STORE = 'https://maxsmile.in';
 // card and bank pages vary; app links (UPI apps, WhatsApp) open outside.
 export const APP_SCHEMES = /^(upi|phonepe|paytmmp|tez|gpay|credpay|bhim|whatsapp|intent|tel|mailto):/i;
 
-export const WARM_HANDLE = 'electric-usb-rechargeable-citrus-juicer';
+export const WARM_HANDLE = store.checkout.warmProduct;
 
 export function checkoutScript(lines: CheckoutLine[], run = 1): string {
   const safe = lines
@@ -20,10 +24,10 @@ export function checkoutScript(lines: CheckoutLine[], run = 1): string {
   const rid = Number.isSafeInteger(run) ? run : 1;
   return `(function(){if(window.__msco===${rid})return;window.__msco=${rid};
 var post=function(t,d){try{window.ReactNativeWebView.postMessage(JSON.stringify({t:t,d:d||''}))}catch(e){}};
-if(location.hostname!=='maxsmile.in'){return}
+if(location.hostname!==${JSON.stringify(DOMAIN)}){return}
 var items=${JSON.stringify(safe)};
 function ensure(){if(window.HeadlessCheckout&&window.HeadlessCheckout.checkout)return;
- if(!document.getElementById('sellerDomain')){var a=document.createElement('input');a.type='hidden';a.id='sellerDomain';a.value='maxsmile.in';document.body.appendChild(a);
+ if(!document.getElementById('sellerDomain')){var a=document.createElement('input');a.type='hidden';a.id='sellerDomain';a.value=${JSON.stringify(SELLER)};document.body.appendChild(a);
   var b=document.createElement('input');b.type='hidden';b.id='template';b.value='rz';document.body.appendChild(b)}
  window.checkoutBuyer=window.checkoutBuyer||'https://fastrr-boost-ui.pickrr.com/';
  if(!document.querySelector('script[src*="fastrr-boost-ui.pickrr.com"]')){var l=document.createElement('link');l.rel='stylesheet';l.href='https://fastrr-boost-ui.pickrr.com/assets/styles/shopify.css';document.head.appendChild(l);
@@ -49,8 +53,8 @@ export function isOrderDone(url: string): boolean {
 
 // Runs once the warm page has loaded: makes sure the checkout script is there,
 // so a later tap on Buy now opens it straight away.
-export const WARM_SCRIPT = `(function(){if(location.hostname!=='maxsmile.in')return;setTimeout(function(){if(window.HeadlessCheckout)return;
-if(!document.getElementById('sellerDomain')){var a=document.createElement('input');a.type='hidden';a.id='sellerDomain';a.value='maxsmile.in';document.body.appendChild(a);
+export const WARM_SCRIPT = `(function(){if(location.hostname!==${JSON.stringify(DOMAIN)})return;setTimeout(function(){if(window.HeadlessCheckout)return;
+if(!document.getElementById('sellerDomain')){var a=document.createElement('input');a.type='hidden';a.id='sellerDomain';a.value=${JSON.stringify(SELLER)};document.body.appendChild(a);
 var b=document.createElement('input');b.type='hidden';b.id='template';b.value='rz';document.body.appendChild(b)}
 window.checkoutBuyer=window.checkoutBuyer||'https://fastrr-boost-ui.pickrr.com/';
 if(!document.querySelector('script[src*="fastrr-boost-ui.pickrr.com"]')){var l=document.createElement('link');l.rel='stylesheet';l.href='https://fastrr-boost-ui.pickrr.com/assets/styles/shopify.css';document.head.appendChild(l);

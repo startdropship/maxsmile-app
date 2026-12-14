@@ -13,7 +13,7 @@ describe('checkout hand-off', () => {
     expect(js).toContain('{"id":5,"quantity":10}');
     expect(js).not.toContain('alert');
     expect(js).not.toContain('"id":-1');
-    expect(js).toContain("location.hostname!=='maxsmile.in'");
+    expect(js).toContain(`location.hostname!=="maxsmile.in"`);
   });
   it('spots the order confirmation page', () => {
     expect(isOrderDone('https://maxsmile.in/12345/checkouts/abc/thank_you')).toBe(true);
