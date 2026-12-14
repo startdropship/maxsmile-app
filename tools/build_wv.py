@@ -183,7 +183,7 @@ button:active,.fab:active,[data-go]:active{transform:scale(.96);opacity:.85}
 .fz .search .ic,.fz .search svg{color:var(--brand)!important}
 .fz .garland{height:20px;margin-top:2px}
 .fz .appStrip{background:rgba(255,255,255,.14)!important;color:#fff!important;border:1px solid rgba(255,255,255,.22);margin:6px 16px 0!important}
-.fz .appStrip b{color:var(--gold)!important}
+.fz .appStrip b{color:#ffe08a!important}
 .fz .loc{color:#fff!important}.fz .loc b{color:#fff!important}
 .fz .cats{padding-top:12px!important}
 .fz .cats button{color:#fff;width:70px;font-size:11px}
@@ -197,7 +197,7 @@ button:active,.fab:active,[data-go]:active{transform:scale(.96);opacity:.85}
 .fzFx{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
 .fz>*:not(.fzFx){position:relative;z-index:1}
 .fzFx i{position:absolute;top:-10px;width:var(--sz,4px);height:var(--sz,4px);border-radius:50%;background:#fff;opacity:.75;animation:fzSnow linear infinite}
-.fzFx.spark i{top:auto;bottom:-10px;background:var(--gold);opacity:.6;animation-name:fzRise}
+.fzFx.spark i{top:auto;bottom:-10px;background:#ffe08a;opacity:.6;animation-name:fzRise}
 @keyframes fzSnow{from{transform:translate3d(0,-10px,0)}to{transform:translate3d(18px,560px,0)}}
 @keyframes fzRise{from{transform:translate3d(0,0,0);opacity:0}20%{opacity:.7}to{transform:translate3d(-14px,-560px,0);opacity:0}}
 @media (prefers-reduced-motion:reduce){.fzFx{display:none}}
