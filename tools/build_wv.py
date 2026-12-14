@@ -109,6 +109,10 @@ must('return status(d)+`<div class="body">\n <div class="hHead">', 'return statu
 must('  ${HL().map(id=>HS[id]?HS[id](d):"").join("")}',
      '  ${(()=>{const L=HL(),top=[];if(d){for(const x of L){if(x===\'cats\'||x===\'hero\')top.push(x);else break}}return (d?top.map(id=>HS[id](d)).join(\'\')+\'</div>\':\'\')+L.filter(x=>!top.includes(x)).map(id=>HS[id]?HS[id](d):"").join("")})()}')
 
+# Blinkit-style festive block: ornate themed card with a big title and a tile grid
+must("""return `<div class="sec themeCats"><div class="secH"><h4>${motif(d,22)}${t.season?'Shop the '+t.n.toLowerCase()+' season':'Shop for '+t.n}</h4></div>""",
+     """return `<div class="sec themeCats"><div class="tzHead"><span class="tzK">${t.season?'Made for the season':'It is the season for'}</span><b class="tzT">${t.n}</b><span class="tzS">${t.so||''}</span></div>""")
+
 # 3. static image paths are inlined
 def repl(m):
     rel = m.group(0)
@@ -225,6 +229,24 @@ button:active,.fab:active,[data-go]:active{transform:scale(.96);opacity:.85}
 .pvSheet .g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pvSheet button{border:1px solid #e7dfe2;background:#faf7f5;border-radius:12px;padding:11px 10px;text-align:left;font:600 13px/1.2 'Plus Jakarta Sans',sans-serif;color:#18141d;display:flex;gap:8px;align-items:center}
 .pvSheet button i{width:14px;height:14px;border-radius:50%;flex:none}
+
+/* festive block, after Blinkit's Christmas store: deep themed card, big title, tile grid */
+.fest .themeCats{margin:14px 12px 6px;border-radius:24px;padding:22px 0 14px;background:radial-gradient(120% 70% at 50% 0%,var(--brand) 0%,var(--brandD) 70%);color:#fff;position:relative;overflow:hidden;box-shadow:0 12px 28px rgba(0,0,0,.18)}
+.fest .themeCats::before{content:"";position:absolute;inset:8px;border-radius:18px;border:1.5px solid rgba(255,224,138,.55);pointer-events:none}
+.tzHead{display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 20px 14px}
+.tzK{font:700 11px/1.2 'Plus Jakarta Sans',sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#ffe08a}
+.tzT{font:italic 800 38px/1.05 Georgia,'Times New Roman',serif;color:#ffe08a;text-shadow:0 2px 0 rgba(0,0,0,.25);margin:4px 0 2px}
+.tzS{font:500 12.5px/1.3 'Plus Jakarta Sans',sans-serif;color:rgba(255,255,255,.85)}
+.fest .tcTiles{display:grid!important;grid-template-columns:repeat(3,1fr);gap:9px;padding:0 16px 14px!important;overflow:visible}
+.fest .tcTiles button{flex:none;flex-direction:column-reverse;justify-content:flex-end;background:rgba(255,255,255,.1);border:1.5px solid rgba(255,224,138,.5);color:#fff;border-radius:16px;padding:10px 6px 0;font-size:12px;min-height:128px;overflow:hidden}
+.fest .tcTiles button.on{background:rgba(255,255,255,.22);border-color:#ffe08a}
+.fest .tcTiles img{width:100%;height:76px;border-radius:12px 12px 0 0;object-fit:cover;margin-top:auto}
+.fest .tcSec{background:#fff;margin:0 10px;border-radius:18px;padding:14px 0 4px}
+.fest .tcSec h5{color:#18141d}
+/* floating tab bar, like Blinkit's */
+.tabs{margin:0 12px 14px;border:0!important;border-radius:30px;background:rgba(255,255,255,.92)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 8px 24px rgba(0,0,0,.14),0 0 0 1px rgba(0,0,0,.04);padding:6px 4px!important}
+.tabs button.on{color:var(--brand)}
+.tabs button.on svg{background:var(--soft);border-radius:12px;padding:3px 10px;box-sizing:content-box}
 </style>"""
 must('</head>', APPCSS + '\n</head>')
 
