@@ -380,6 +380,19 @@ function orders(){return status()+`<div class="bar"><h2>${T("My orders")}</h2><s
  <div class="ordL"><button data-acct="/orders">${ic('truck')}<span><b>Track an order</b><small>Order status and courier details</small></span>${ic('chev')}</button><button data-go="retpol">${ic('rotate')}<span><b>Returns and replacement</b><small>Within 5 days for a damaged or wrong item</small></span>${ic('chev')}</button></div></div>${tabs('orders')}`}
 function ordersDemo(){""")
 
+
+# 14 Dec: no sample points, referrals or names anywhere a shopper can see
+must("const PHIST=()=>{", "const PHIST=()=>[];const PHIST0=()=>{")
+must("""<div class="box"><h5>History</h5>${h.map(""", """<div class="box"><h5>History</h5>${h.length?'':'<p class="eTxt">Your points show here once you place your first order in the app.</p>'}${h.map(""")
+must("""<b>PRIYA${ra}</b><button data-toastmsg="Code copied">Copy</button>""", """<b class="refSoon">Ready after your first order</b>""")
+a=s.find(""" <div class="box"><h5>Your referrals</h5>""");e="""<span class="st ${t}">${b}</span></div>`).join('')}</div>"""
+b=s.find(e,a);assert a>0 and 0<b-a<900,(a,b)
+s=s[:a]+""" <div class="box"><h5>Your referrals</h5><p class="eTxt">Friends who join with your code show here, with what you have earned.</p></div>"""+s[b+len(e):]
+must("const homeT=()=>", r"""window.__openH=h=>{if(!/^[a-z0-9-]{2,120}$/.test(h))return;fetch('/products/'+h+'.json',{credentials:'omit'}).then(r=>r.ok?r.json():null).then(d=>{const k=d&&d.product&&liveReg(d.product);if(k){S.prod=k;go('prod')}}).catch(()=>{})};
+const homeT=()=>""")
+
+must('"They get ₹${ra} off their first app order"', '"They get ₹"+ra+" off their first app order"')
+must('"You earn ₹${ra}"', '"You earn ₹"+ra')
 must('<meta name="viewport" content="width=device-width,initial-scale=1">',
      '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">')
 must('<title>MaxSmile app screen designs</title>', '<title>MaxSmile</title>')
@@ -764,6 +777,11 @@ button:active,.fab:active,[data-go]:active{transform:scale(.96);opacity:.85}
 .ordL button{width:100%;display:flex;align-items:center;gap:12px;padding:14px;text-align:left;border-top:1px solid var(--line)}.ordL button:first-child{border-top:0}
 .ordL button>svg:first-child{width:22px;height:22px;color:var(--brand);flex:none}.ordL button>svg:last-child{width:16px;height:16px;color:#8a828d}
 .ordL span{flex:1;display:flex;flex-direction:column}.ordL b{font-size:14px;color:var(--ink)}.ordL small{font-size:12px;color:var(--mute)}
+.refSoon{font-size:13px!important;letter-spacing:0!important}
+.tiers{display:flex!important;overflow-x:auto;scrollbar-width:none;margin-right:-16px!important;padding-right:16px;scroll-snap-type:x proximity}.tiers::-webkit-scrollbar{display:none}
+.tiers button{flex:0 0 104px;scroll-snap-align:start}
+.tiers button>b{font-size:24px!important}.tiers button>small{font-size:9px!important}
+.qb.qbT .qbS s,.priceBox s,.pdp .big s{color:#6f6874!important}.qb.qbT .qbS em.n{color:#6f6874!important}
 </style>"""
 must('</head>', APPCSS + '\n</head>')
 

@@ -75,6 +75,10 @@ jobs:
           run prodbuy "/--/?start=prod&p=juicer&y=520" 1 14
           run offers "/--/?start=prod&p=juicer&o=1" 1 14
           run cart "/--/?start=cart" 2 12
+          run plive "/--/?start=home&ph=electric-usb-rechargeable-citrus-juicer" 1 16
+          run plive2 "/--/?start=home&ph=electric-usb-rechargeable-citrus-juicer&y=760" 1 18
+          run plive3 "/--/?start=home&ph=electric-usb-rechargeable-citrus-juicer&y=1500" 1 18
+          run orders "/--/?start=orders" 1 12
           run cats "/--/?start=cats" 2 12
           run xmas "/--/?theme=christmas" 3 12
           run newyear "/--/?theme=newyear" 2 12
