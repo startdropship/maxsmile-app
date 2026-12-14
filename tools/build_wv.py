@@ -210,6 +210,7 @@ function catsAll(){const L=Object.keys(COLS).filter(h=>COLS[h].n>2&&!COLSKIP.tes
  ${tot?`<div class="allG">${L.map(h=>{const c=COLS[h];return `<button data-lcol="${h}" data-ln="${c.t.replace(/"/g,'&quot;')}">${(()=>{const u=c.img||CIMG[h];return u?`<span class="allI hasI"><img src="${u}${u.indexOf('?')<0?'?':'&'}width=220" alt="" loading="lazy"></span>`:`<span class="allI" data-ci="${h}"><i class="ciSk"></i></span>`})()}<span class="allT">${c.t}</span><small>${nIN(c.n)}</small></button>`}).join('')}</div>`:skel(2)}
  </div></div></div>`+tabs("cats")}
 function cats(){colsLoad();""")
+must("""${o.tag&&hasM(k)?`<span class="tag">${off(k)}% off</span>`:''}""", """${o.tag&&hasM(k)?`<span class="tag">${off(k)}% off</span>`:''}${hasM(k)&&off(k)>=5?`<span class="dOff"><b>${off(k)}%</b>OFF</span>`:''}""")
 must("t.dataset.tier){S.tier=Number(t.dataset.tier);render();return}", "t.dataset.tier){S.pv=TIERS[Number(t.dataset.tier)][0];S.pty='';S.pn=24;go('pstore');return}")
 must("${S.rv.slice(0,8).map(", "${S.rv.filter(k=>P[k]).slice(0,8).map(", 2)
 must("""<div class="tierRow">${TIERS[S.tier][1].map(k=>card(k,{tag:1})).join('')}</div>""", "")
@@ -766,6 +767,10 @@ button:active,.fab:active,[data-go]:active{transform:scale(.96);opacity:.85}
 .tSp{animation:twk 2.4s ease-in-out infinite}
 /* Blinkit-style ADD on every product card */
 .pc{position:relative;container-type:inline-size}
+.pc .dOff{position:absolute;top:0;left:10px;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;width:34px;padding:4px 0 7px;background:#256fef;color:#fff;font-size:8.5px;font-weight:800;letter-spacing:.3px;line-height:1.05;clip-path:polygon(0 0,100% 0,100% 100%,50% 86%,0 100%);box-shadow:0 2px 4px rgba(0,0,0,.12)}
+.pc .dOff b{font-size:11.5px;font-weight:900;letter-spacing:0}
+.pc .pr .off{display:none!important}.pc .pr{flex-wrap:nowrap!important;white-space:nowrap;overflow:hidden}
+.pc .fdM{display:none!important}
 .pcAdd{position:absolute;right:6px;top:calc(100cqw - 38px);z-index:2;min-width:58px;height:30px;padding:0 10px;display:flex;align-items:center;justify-content:center;border:1.5px solid #0c831f;color:#0c831f;background:#fff;border-radius:9px;font-size:12.5px;font-weight:800;letter-spacing:.02em;box-shadow:0 2px 6px rgba(0,0,0,.08)}
 .pcAdd.in{background:#0c831f;color:#fff;font-size:11px}
 
