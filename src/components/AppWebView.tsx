@@ -136,7 +136,8 @@ export default function AppWebView() {
         textZoom={100}
         hideKeyboardAccessoryView
         keyboardDisplayRequiresUserAction={false}
-        decelerationRate="normal"
+        // iOS only: on Android this prop is a number, and the word 'normal' stops the page from opening
+        {...(Platform.OS === 'ios' ? { decelerationRate: 'normal' as const } : {})}
         webviewDebuggingEnabled={__DEV__}
       />
       <CheckoutSheet

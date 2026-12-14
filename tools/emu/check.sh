@@ -11,13 +11,19 @@ echo "installing expo go"
 adb install -r -g /tmp/expogo.apk || { echo "install failed"; exit 0; }
 adb logcat -c || true
 PID=4090caf9-cc3c-4862-a766-e607e544b798
+SZ=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${SZ%x*}; H=${SZ#*x}
+# Close Expo Go's one-time developer menu introduction (its Continue button)
+cont(){ adb shell input tap $((W/2)) $((H*90/100)) || true; }
 run(){ name=$1; q=$2
   adb shell am force-stop host.exp.exponent || true; sleep 2
   adb shell am start -a android.intent.action.VIEW -d "exp://u.expo.dev/$PID/group/$GROUP$q" host.exp.exponent || true
+  sleep 12; cont
   for i in $(seq 1 ${3:-4}); do sleep ${4:-20}; adb exec-out screencap -p > "shots/and_${name}_$i.png"; done; }
 run home "" 6 20
 echo "==LOG start"
-adb logcat -d | grep -iE "ReactNativeJS|chromium|AndroidRuntime|FATAL|Exponent|expo|webview|hermes|OutOfMemory|TransactionTooLarge" | grep -v "Choreographer" | tail -250
+adb logcat -d | grep -iE "ReactNativeJS|AndroidRuntime|FATAL|Exception|Error|webview|hermes|OutOfMemory|MountItem|FabricUI|Caused by" | grep -vE "Choreographer|AppHibernation|nativeloader|GraphicsEnvironment" | tail -150
 echo "==LOG end"
 run p99 "/--/?start=pstore&pv=99" 2 20
 run prod "/--/?start=prod&p=juicer" 2 20
+run winter "/--/?start=home&htab=winter" 1 20
+run cart "/--/?start=cart" 1 20
