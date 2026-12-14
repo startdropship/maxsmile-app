@@ -198,12 +198,16 @@ must("""<div class="chips">${c.sub.map(s=>`<span>${s}</span>`).join('')}</div>""
 must("""<div class="list">${c.items.map(k=>`<button class="li" data-p="${k}"><img src="${img(k)}" alt=""><div><div class="nm">${P[k].n}</div><div class="pr"><b>${r(P[k].p)}</b>${mrpH(k)}</div></div></button>`).join('')}</div>""",
      """<div class="list" data-gl="c${c.id}">${shownOf('c'+c.id,cks,30).map(liT).join('')}</div>${more('c'+c.id,cks,30,liT,ch)}""")
 must("""function cats(){colsLoad();""", """const liT=k=>`<button class="li" data-p="${k}"><img src="${img(k,240)}" alt="" loading="lazy"><div><div class="nm">${P[k].n}</div><div class="pr"><b>${r(P[k].p)}</b>${mrpH(k)}</div></div></button>`;
-const COLSKIP=/^(all|frontpage|ms-under-\\d+)$/;
-function catsAll(){const L=Object.keys(COLS).filter(h=>COLS[h].n>0&&!COLSKIP.test(h)).sort((a,b)=>COLS[b].n-COLS[a].n);const tot=L.length;
+const COLSKIP=/^(all|frontpage|ms-under-\\d+|all-products.*|prepaid|cod-disabled|bundle-builder-products|.*-\\d+)$/;
+const CIMG={},CIQ=[];let ciN=0;
+const ciRun=()=>{while(ciN<4&&CIQ.length){const h=CIQ.shift();if(CIMG[h]!==undefined)continue;CIMG[h]='';ciN++;fetch('/collections/'+h+'/products.json?limit=1',{credentials:'omit'}).then(r=>r.ok?r.json():{}).then(d=>{const p=d&&d.products&&d.products[0];const u=p&&p.images&&p.images[0]&&p.images[0].src||'';CIMG[h]=u;if(u)document.querySelectorAll('[data-ci="'+h+'"]').forEach(x=>{x.innerHTML='<img src="'+u+(u.indexOf('?')<0?'?':'&')+'width=220" alt="">';x.classList.add('hasI')})}).catch(()=>{}).finally(()=>{ciN--;ciRun()})}};
+const CIIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){CIIO.unobserve(e.target);CIQ.push(e.target.dataset.ci);ciRun()}}),{rootMargin:'400px 0px'});
+new MutationObserver(()=>document.querySelectorAll('[data-ci]:not([data-io])').forEach(x=>{x.dataset.io=1;CIIO.observe(x)})).observe(document.getElementById('app'),{childList:true,subtree:true});
+function catsAll(){const L=Object.keys(COLS).filter(h=>COLS[h].n>2&&!COLSKIP.test(h)).sort((a,b)=>COLS[b].n-COLS[a].n);const tot=L.length;
  return status()+`<div class="bar"><h2>Categories</h2><span class="ib" data-go="search">${ic('search')}</span><span class="ib" data-go="cart">${ic('bag')}</span></div>
  <div class="body"><div class="catWrap"><div class="rail"><button data-cat2="_all" class="on rAll"><span class="rAllI">${ic('grid')}</span>All</button>${CATS.map(x=>`<button data-cat2="${x.id}"><img src="${img(x.img)}" alt="">${x.n}</button>`).join('')}</div>
  <div class="catMain"><div class="allH"><h3>Every category</h3><p>${tot?tot+' categories from the store':'Loading the store...'}</p></div>
- ${tot?`<div class="allG">${L.map(h=>{const c=COLS[h];return `<button data-lcol="${h}" data-ln="${c.t.replace(/"/g,'&quot;')}"><span class="allI">${c.img?`<img src="${c.img}${c.img.indexOf('?')<0?'?':'&'}width=200" alt="" loading="lazy">`:`<b>${c.t.trim()[0]||''}</b>`}</span><span class="allT">${c.t}</span><small>${nIN(c.n)}</small></button>`}).join('')}</div>`:skel(2)}
+ ${tot?`<div class="allG">${L.map(h=>{const c=COLS[h];return `<button data-lcol="${h}" data-ln="${c.t.replace(/"/g,'&quot;')}">${(()=>{const u=c.img||CIMG[h];return u?`<span class="allI hasI"><img src="${u}${u.indexOf('?')<0?'?':'&'}width=220" alt="" loading="lazy"></span>`:`<span class="allI" data-ci="${h}"><i class="ciSk"></i></span>`})()}<span class="allT">${c.t}</span><small>${nIN(c.n)}</small></button>`}).join('')}</div>`:skel(2)}
  </div></div></div>`+tabs("cats")}
 function cats(){colsLoad();""")
 must("t.dataset.tier){S.tier=Number(t.dataset.tier);render();return}", "t.dataset.tier){S.pv=TIERS[Number(t.dataset.tier)][0];S.pty='';S.pn=24;go('pstore');return}")
@@ -359,6 +363,17 @@ s = re.sub(r'<link href="https://fonts.googleapis.com/css2[^>]*>', '<style>' + f
 
 # 5. viewport and app-only styles
 
+# 14 Dec evening: designed category banners and a two-column product grid, like Blinkit and Zepto
+must("""<div class="list" data-gl="c${c.id}">${shownOf('c'+c.id,cks,30).map(liT).join('')}</div>${more('c'+c.id,cks,30,liT,ch)}""",
+     """<div class="grid cGrid" data-gl="c${c.id}">${shownOf('c'+c.id,cks,30).map(cgT).join('')}</div>${more('c'+c.id,cks,30,cgT,ch)}""")
+must("""<div class="catHero"><h3>${c.n}</h3>""", """<div class="catHero cH2" style="--c1:${catTone(c.id)[0]};--c2:${catTone(c.id)[1]}"><i class="cHo1"></i><i class="cHo2"></i><span class="cHk">Shop by category</span><h3>${c.n}</h3>""")
+must("""<img src="${img(c.items[0])}" alt=""></div>""", """<span class="cHc">${cks.slice(0,3).map((k,i)=>`<img class="cHi${i}" src="${img(k,300)}" alt="" loading="lazy">`).join('')}</span></div>""")
+must("""const liT=k=>`<button class="li" data-p""", """const cgT=k=>card(k,{tag:1});
+const CTONE={home:['#ff7a1a','#c43c00'],kitchen:['#f5a524','#b45f06'],household:['#0fa3a3','#08676b'],lights:['#7c4dff','#3d1f9c'],car:['#2563eb','#123a8c'],health:['#e0457b','#9c1747'],decor:['#c0841a','#7a4c06'],gifts:['#d62d5a','#8a1033'],pets:['#2f9e5b','#176238'],grooming:['#b04ad6','#6a1f8c'],toys:['#ff5c39','#b0270d'],winter:['#2f7fd1','#164a86']};
+const CPAL=[['#ff7a1a','#c43c00'],['#2563eb','#123a8c'],['#0fa3a3','#08676b'],['#7c4dff','#3d1f9c'],['#e0457b','#9c1747'],['#2f9e5b','#176238']];
+const catTone=id=>CTONE[id]||CPAL[Math.abs([...String(id)].reduce((a,ch)=>a*31+ch.charCodeAt(0),7))%CPAL.length];
+const liT=k=>`<button class="li" data-p""")
+must(">Open the ${c.n} store ${ic('chev')}</button>", ">Shop all ${ic('chev')}</button>")
 # 14 Dec, Blinkit-style cart feedback, cleaner product page, real orders
 must("function toast(t){const e=", "function toast(t){if(/^(Added|Saved to wishlist|Removed from (wishlist|liked)|Recently viewed cleared|Signed in|Delivery estimate updated|Language|भाषा|Buy now takes)/.test(String(t)))return;const e=")
 must("if(t.dataset.add){const k=t.dataset.add;S.cart[k]=(S.cart[k]||0)+Number(t.dataset.n||1);if(S.scr==='wish')S.wish.delete(k);render();toast('Added to cart');return}",
@@ -650,7 +665,11 @@ button:active,.fab:active,[data-go]:active{transform:scale(.96);opacity:.85}
 .allH{padding:4px 2px 10px}.allH h3{font-size:18px;font-weight:800;margin:0}.allH p{font-size:12.5px;color:#6b6470;margin:2px 0 0}
 .allG{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 8px}
 .allG button{background:none;border:0;padding:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px}
-.allI{width:100%;aspect-ratio:1;border-radius:16px;overflow:hidden;background:linear-gradient(140deg,#fff0f0,#ffe0e2);display:grid;place-items:center}
+.allI{width:100%;aspect-ratio:1;border-radius:16px;overflow:hidden;background:linear-gradient(160deg,#f3f6fb,#e8eef7);display:grid;place-items:center;border:1px solid #e6ebf3;position:relative}
+.allI.hasI{background:#fff}.allI.hasI img{object-fit:cover}
+.allI .ciSk{position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.75) 50%,transparent 70%);background-size:220% 100%;animation:ciSh 1.2s linear infinite}
+@keyframes ciSh{from{background-position:120% 0}to{background-position:-120% 0}}
+.allG .allT{font-size:12px;font-weight:700;line-height:1.2;color:#1c1b22;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:3px}
 .allI img{width:100%;height:100%;object-fit:cover}.allI b{font-size:26px;font-weight:900;color:var(--brand,#ca0914)}
 .allT{font-size:11.5px;font-weight:700;line-height:1.2;color:var(--ink,#18141d);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .allG small{font-size:10.5px;color:#6b6470;font-weight:600}
@@ -771,6 +790,22 @@ button:active,.fab:active,[data-go]:active{transform:scale(.96);opacity:.85}
 .qb.qbT .qbL{font-size:12px;font-weight:700;color:#5f5866}
 .qb.qbT .qbP{font-size:16px;font-weight:800;color:var(--ink)}
 .qb.qbT .qbS{display:flex;gap:5px;align-items:baseline;flex-wrap:wrap;font-size:11px}.qb.qbT .qbS s{color:#8a828d}.qb.qbT .qbS em{color:#0c831f;font-style:normal;font-weight:800}.qb.qbT .qbS em.n{color:#8a828d;font-weight:600}
+.catHero.cH2{background:linear-gradient(135deg,var(--c1),var(--c2))!important;border-radius:20px;min-height:150px;padding:16px 16px 16px;box-shadow:0 8px 22px -10px var(--c2);isolation:isolate}
+.catHero.cH2 *{color:#fff!important}
+.catHero.cH2 .cHo1,.catHero.cH2 .cHo2{position:absolute;border-radius:50%;background:rgba(255,255,255,.12);z-index:-1}
+.catHero.cH2 .cHo1{width:170px;height:170px;right:-50px;top:-60px}.catHero.cH2 .cHo2{width:90px;height:90px;right:70px;bottom:-45px;background:rgba(255,255,255,.08)}
+.catHero.cH2 .cHk{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;background:rgba(255,255,255,.2);padding:3px 8px;border-radius:99px;margin-bottom:6px}
+.catHero.cH2 h3{font-size:21px;max-width:58%;text-shadow:0 1px 2px rgba(0,0,0,.15)}
+.catHero.cH2 p{max-width:56%}
+.catHero.cH2 .catOpen{background:#fff!important;color:var(--c2)!important;box-shadow:0 3px 10px rgba(0,0,0,.15)}.catHero.cH2 .catOpen,.catHero.cH2 .catOpen *{color:var(--c2)!important}.catHero.cH2 .catOpen .ic{stroke:var(--c2)!important}
+.catHero.cH2 .cHc{position:absolute;right:8px;top:14px;width:42%;height:128px}
+.catHero.cH2 .cHc img{position:absolute;border-radius:14px;object-fit:cover;border:2.5px solid #fff;box-shadow:0 6px 14px rgba(0,0,0,.22);background:#fff;transform:none}
+.catHero.cH2 .cHi0{width:78px;height:78px;right:4px;top:0;transform:rotate(6deg)!important;z-index:3}
+.catHero.cH2 .cHi1{width:66px;height:66px;right:52px;top:46px;transform:rotate(-7deg)!important;z-index:2}
+.catHero.cH2 .cHi2{width:54px;height:54px;right:6px;top:78px;transform:rotate(3deg)!important;z-index:1}
+.grid.cGrid{display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px!important;padding:0!important}
+.grid.cGrid .pc{min-width:0}.grid.cGrid .fdM,.grid.cGrid .pi>small,.grid.cGrid .pi>.fd{display:none!important}.grid.cGrid .nm{font-size:12.5px!important;line-height:1.3!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:32px}
+.catHero.cH2 .catOpen{margin-top:12px}
 .qb.qbT .pop.deal{margin:0!important;transform:none!important;position:absolute!important;top:-9px!important;left:auto!important;right:6px!important;background:linear-gradient(90deg,#0c831f,#14a83a)!important;color:#fff!important;box-shadow:0 2px 6px rgba(12,131,31,.3)!important;font-size:9.5px!important;font-weight:800!important;padding:2px 7px!important;border-radius:6px!important}
 .qb.qbT button[data-qb="4"]{border-color:#0c831f66!important}.qb.qbT button[data-qb="4"].on{border-color:#0c831f!important;background:#effaf1!important}
 .qb.qbT .pop{position:absolute;top:-8px;left:8px;background:var(--brand);color:#fff;font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:6px;letter-spacing:.02em}
