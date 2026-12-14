@@ -40,8 +40,8 @@ fetch('/cart/clear.js',{method:'POST',credentials:'same-origin',headers:{'Accept
 .then(function(){return fetch('/cart/add.js',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({items:items})})})
 .then(function(r){if(!r.ok)return r.json().then(function(j){throw new Error((j&&(j.description||j.message))||('add '+r.status))});return fetch('/cart.js',{credentials:'same-origin',headers:{'Accept':'application/json'}})})
 .then(function(r){return r.json()}).then(function(c){if(!c||!c.item_count)throw new Error('The items did not reach the cart');post('cart',String(c.item_count));
- /* reload so the store's checkout starts from the cart that now holds the items, not the empty one it saw when the page first loaded */
- sessionStorage.setItem('msGo','${rid}');location.replace('/cart')})
+ /* open straight away on this page, the same way the store's own Buy now does (add to cart, then open the checkout); no page reload */
+ open()})
 .catch(function(e){post('error',String(e&&e.message||e))});
 })();true;`;
 }

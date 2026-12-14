@@ -7,6 +7,7 @@ import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 import APP_HTML from '../web/appHtml';
 import store from '../../stores/active';
+import AccountSheet from './AccountSheet';
 import CheckoutSheet, { type CheckoutLine } from './CheckoutSheet';
 
 // The page runs inside a WebView loaded from a string. The base URL is the
@@ -33,6 +34,7 @@ export default function AppWebView() {
   const [ready, setReady] = useState(false);
   const [co, setCo] = useState<{ lines: CheckoutLine[] } | null>(null);
   const [warm, setWarm] = useState(false);
+  const [acct, setAcct] = useState<string | null>(null);
   useEffect(() => {
     if (!ready) return;
     const t = setTimeout(() => setWarm(true), 2500);
@@ -60,7 +62,7 @@ export default function AppWebView() {
   }, []);
 
   const onMessage = useCallback((e: WebViewMessageEvent) => {
-    let m: { t?: string; style?: string; text?: string; url?: string; handled?: boolean; lines?: CheckoutLine[]; handle?: string };
+    let m: { t?: string; style?: string; text?: string; url?: string; handled?: boolean; lines?: CheckoutLine[]; handle?: string; path?: string };
     try {
       m = JSON.parse(e.nativeEvent.data);
     } catch {
@@ -70,6 +72,7 @@ export default function AppWebView() {
     else if (m.t === 'share' && typeof m.text === 'string') Share.share({ message: m.text.slice(0, 500) }).catch(() => {});
     else if (m.t === 'open' && typeof m.url === 'string' && /^(https:\/\/|whatsapp:\/\/|tel:|mailto:)/.test(m.url)) Linking.openURL(m.url).catch(() => {});
     else if (m.t === 'backResult' && !m.handled) BackHandler.exitApp();
+    else if (m.t === 'account') setAcct(typeof m.path === 'string' ? m.path : '/orders');
     else if (m.t === 'checkout' && Array.isArray(m.lines) && m.lines.length) setCo({ lines: m.lines.slice(0, 50) });
   }, []);
 
@@ -149,6 +152,7 @@ export default function AppWebView() {
           ref.current?.injectJavaScript('window.__orderDone&&window.__orderDone();true;');
         }}
       />
+      <AccountSheet path={acct} onClose={() => setAcct(null)} />
       {!ready && (
         <View style={s.loading} pointerEvents="none">
           <ActivityIndicator size="large" color="#ca0914" />

@@ -2,44 +2,325 @@
   "id": "maxsmile",
   "name": "MaxSmile",
   "domain": "maxsmile.in",
-  "app": { "name": "MaxSmile", "slug": "maxsmile", "scheme": "maxsmile", "bundleId": "in.maxsmile.app", "expoOwner": "maxsmile" },
-  "brand": { "primary": "#ca0914", "ink": "#18141d", "logo": "img/logo.png", "logoWhite": "img/logo-w.png" },
-  "checkout": { "provider": "shiprocket-fastrr", "sellerDomain": "maxsmile.in", "warmProduct": "electric-usb-rechargeable-citrus-juicer" },
-  "offers": { "firstAppOrder": 50, "freeDeliveryFrom": 300, "deliveryFee": 50, "bundle": "Buy 2, get 15% off. Buy 4 and pay for 3." },
+  "app": {
+    "name": "MaxSmile",
+    "slug": "maxsmile",
+    "scheme": "maxsmile",
+    "bundleId": "in.maxsmile.app",
+    "expoOwner": "maxsmile"
+  },
+  "brand": {
+    "primary": "#ca0914",
+    "ink": "#18141d",
+    "logo": "img/logo.png",
+    "logoWhite": "img/logo-w.png"
+  },
+  "checkout": {
+    "provider": "shiprocket-fastrr",
+    "sellerDomain": "maxsmile.in",
+    "warmProduct": "electric-usb-rechargeable-citrus-juicer"
+  },
+  "offers": {
+    "firstAppOrder": 50,
+    "freeDeliveryFrom": 300,
+    "deliveryFee": 50,
+    "bundle": "Buy 2, get 15% off. Buy 4 and pay for 3."
+  },
   "collections": {
     "bestsellers": "best-seller",
     "deals": "best-deal",
     "categories": {
-      "home": "home-kitchen", "kitchen": "kitchen-1", "household": "household", "lights": "lights-lamps", "car": "car-accessories",
-      "health": "health", "clothing": "clothing", "decor": "home-decor", "grooming": "personal-care", "kids": "ms-kids-activities",
-      "baby": "baby-care", "gadgets": "gadgets", "garden": "garden", "jewelry": "jewelry", "perfume": "perfume",
-      "pets": "animals-pet-supplies", "fashion": "fashion"
+      "home": "home-kitchen",
+      "kitchen": "kitchen-1",
+      "household": "household",
+      "lights": "lights-lamps",
+      "car": "car-accessories",
+      "health": "health",
+      "clothing": "clothing",
+      "decor": "home-decor",
+      "grooming": "personal-care",
+      "kids": "ms-kids-activities",
+      "baby": "baby-care",
+      "gadgets": "gadgets",
+      "garden": "garden",
+      "jewelry": "jewelry",
+      "perfume": "perfume",
+      "pets": "animals-pet-supplies",
+      "fashion": "fashion"
     },
     "priceStores": [
-      { "under": 99, "collection": "ms-under-199", "bg": "#fff1c9", "ink": "#7a4b00", "accent": "#f5a30a" },
-      { "under": 199, "collection": "ms-under-199", "bg": "#ffe1dc", "ink": "#9b1c1c", "accent": "#e53935" },
-      { "under": 299, "collection": "ms-under-299", "bg": "#e3f0ff", "ink": "#123e7a", "accent": "#2f6fb3" },
-      { "under": 399, "collection": "ms-under-499", "bg": "#e4f5ea", "ink": "#14532d", "accent": "#1f9d55" },
-      { "under": 499, "collection": "ms-under-499", "bg": "#efe5fb", "ink": "#4c1d95", "accent": "#7c3aed" }
+      {
+        "under": 99,
+        "collection": "ms-under-199",
+        "bg": "#fff1c9",
+        "ink": "#7a4b00",
+        "accent": "#f5a30a"
+      },
+      {
+        "under": 199,
+        "collection": "ms-under-199",
+        "bg": "#ffe1dc",
+        "ink": "#9b1c1c",
+        "accent": "#e53935"
+      },
+      {
+        "under": 299,
+        "collection": "ms-under-299",
+        "bg": "#e3f0ff",
+        "ink": "#123e7a",
+        "accent": "#2f6fb3"
+      },
+      {
+        "under": 399,
+        "collection": "ms-under-499",
+        "bg": "#e4f5ea",
+        "ink": "#14532d",
+        "accent": "#1f9d55"
+      },
+      {
+        "under": 499,
+        "collection": "ms-under-499",
+        "bg": "#efe5fb",
+        "ink": "#4c1d95",
+        "accent": "#7c3aed"
+      }
     ],
     "tabs": {
-      "default": { "rows": [["Bestsellers", "best-seller"], ["Best deals right now", "best-deal", 1]] },
+      "default": {
+        "rows": [
+          [
+            "Bestsellers",
+            "best-seller"
+          ],
+          [
+            "Best deals right now",
+            "best-deal",
+            1
+          ]
+        ]
+      },
       "christmas": {
-        "tiles": [["Lights", "lights-lamps"], ["Decor", "home-decor"], ["Gadgets", "gadgets"], ["Kids", "ms-kids-activities"], ["Perfume", "perfume"], ["Jewellery", "jewelry"], ["Grooming", "personal-care"], ["Under ₹499", "#499"]],
-        "rows": [["Light up Christmas", "lights-lamps"], ["Gifts they will love", "gadgets"], ["Decor for the season", "home-decor"], ["Gifts under ₹499", "#499"]]
+        "tiles": [
+          [
+            "Lights",
+            "lights-lamps"
+          ],
+          [
+            "Decor",
+            "home-decor"
+          ],
+          [
+            "Gadgets",
+            "gadgets"
+          ],
+          [
+            "Kids",
+            "ms-kids-activities"
+          ],
+          [
+            "Perfume",
+            "perfume"
+          ],
+          [
+            "Jewellery",
+            "jewelry"
+          ],
+          [
+            "Grooming",
+            "personal-care"
+          ],
+          [
+            "Under ₹499",
+            "#499"
+          ]
+        ],
+        "rows": [
+          [
+            "Light up Christmas",
+            "lights-lamps"
+          ],
+          [
+            "Gifts they will love",
+            "gadgets"
+          ],
+          [
+            "Decor for the season",
+            "home-decor"
+          ],
+          [
+            "Gifts under ₹499",
+            "#499"
+          ]
+        ]
       },
       "winter": {
-        "tiles": [["Room heaters", "winter-room-heaters"], ["Hot water bags", "winter-hot-water-bags"], ["Knee warmers", "winter-knee-warmers"], ["Warm socks", "winter-warm-socks"], ["Heel socks", "winter-silicone-heel-socks"], ["Health", "health"], ["Clothing", "clothing"], ["Under ₹299", "#299"]],
-        "rows": [["Room heaters", "winter-room-heaters"], ["Hot water bags", "winter-hot-water-bags"], ["Knee warmers", "winter-knee-warmers"], ["Warm socks", "winter-warm-socks"], ["Soft heel socks", "winter-silicone-heel-socks"]]
+        "tiles": [
+          [
+            "Room heaters",
+            "winter-room-heaters"
+          ],
+          [
+            "Hot water bags",
+            "winter-hot-water-bags"
+          ],
+          [
+            "Knee warmers",
+            "winter-knee-warmers"
+          ],
+          [
+            "Warm socks",
+            "winter-warm-socks"
+          ],
+          [
+            "Heel socks",
+            "winter-silicone-heel-socks"
+          ],
+          [
+            "Health",
+            "health"
+          ],
+          [
+            "Clothing",
+            "clothing"
+          ],
+          [
+            "Under ₹299",
+            "#299"
+          ]
+        ],
+        "rows": [
+          [
+            "Room heaters",
+            "winter-room-heaters"
+          ],
+          [
+            "Hot water bags",
+            "winter-hot-water-bags"
+          ],
+          [
+            "Knee warmers",
+            "winter-knee-warmers"
+          ],
+          [
+            "Warm socks",
+            "winter-warm-socks"
+          ],
+          [
+            "Soft heel socks",
+            "winter-silicone-heel-socks"
+          ]
+        ]
       },
       "newyear": {
-        "tiles": [["Gadgets", "gadgets"], ["Decor", "home-decor"], ["Grooming", "personal-care"], ["Fashion", "fashion"], ["Lights", "lights-lamps"], ["Health", "health"], ["Kitchen", "kitchen-1"], ["Under ₹199", "#199"]],
-        "rows": [["New year, new gadgets", "gadgets"], ["Look your best", "personal-care"], ["Fresh fashion", "fashion"], ["Kitchen upgrades", "kitchen-1"]]
+        "tiles": [
+          [
+            "Gadgets",
+            "gadgets"
+          ],
+          [
+            "Decor",
+            "home-decor"
+          ],
+          [
+            "Grooming",
+            "personal-care"
+          ],
+          [
+            "Fashion",
+            "fashion"
+          ],
+          [
+            "Lights",
+            "lights-lamps"
+          ],
+          [
+            "Health",
+            "health"
+          ],
+          [
+            "Kitchen",
+            "kitchen-1"
+          ],
+          [
+            "Under ₹199",
+            "#199"
+          ]
+        ],
+        "rows": [
+          [
+            "New year, new gadgets",
+            "gadgets"
+          ],
+          [
+            "Look your best",
+            "personal-care"
+          ],
+          [
+            "Fresh fashion",
+            "fashion"
+          ],
+          [
+            "Kitchen upgrades",
+            "kitchen-1"
+          ]
+        ]
       },
       "mega": {
-        "tiles": [["Under ₹99", "#99"], ["Under ₹199", "#199"], ["Under ₹299", "#299"], ["Under ₹499", "#499"], ["Best deals", "best-deal"], ["Bestsellers", "best-seller"], ["Kitchen", "kitchen-1"], ["Gadgets", "gadgets"]],
-        "rows": [["Biggest discounts", "best-deal", 1], ["Bestsellers on sale", "best-seller", 1], ["Steals under ₹199", "#199", 1]]
+        "tiles": [
+          [
+            "Under ₹99",
+            "#99"
+          ],
+          [
+            "Under ₹199",
+            "#199"
+          ],
+          [
+            "Under ₹299",
+            "#299"
+          ],
+          [
+            "Under ₹499",
+            "#499"
+          ],
+          [
+            "Best deals",
+            "best-deal"
+          ],
+          [
+            "Bestsellers",
+            "best-seller"
+          ],
+          [
+            "Kitchen",
+            "kitchen-1"
+          ],
+          [
+            "Gadgets",
+            "gadgets"
+          ]
+        ],
+        "rows": [
+          [
+            "Biggest discounts",
+            "best-deal",
+            1
+          ],
+          [
+            "Bestsellers on sale",
+            "best-seller",
+            1
+          ],
+          [
+            "Steals under ₹199",
+            "#199",
+            1
+          ]
+        ]
       }
     }
+  },
+  "account": {
+    "url": "https://account.maxsmile.in"
   }
 }

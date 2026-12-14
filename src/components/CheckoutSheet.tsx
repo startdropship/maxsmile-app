@@ -54,12 +54,12 @@ export default function CheckoutSheet({
     } else {
       Animated.timing(x, { toValue: W, duration: 220, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => {
         active.current = null;
-        if (state !== 'idle') {
-          // reset the warm page for the next purchase
-          setState('idle');
+        // keep the warm page loaded so the next Buy now opens at once; reload it only after a failure
+        if (state === 'error') {
           setPageReady(false);
           setKey((k) => k + 1);
         }
+        if (state !== 'idle') setState('idle');
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
