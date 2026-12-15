@@ -28,6 +28,10 @@ echo "==LOG end"
 run p99 "/--/?start=pstore&pv=99" 2 20
 run prod "/--/?start=home&ph=electric-usb-rechargeable-citrus-juicer" 3 20
 run winter "/--/?start=home&htab=winter" 1 20
+sw(){ name=$1; n=$2; for i in $(seq 1 $n); do adb shell input swipe $((W/2)) $((H*78/100)) $((W/2)) $((H*30/100)) 600 || true; sleep 4; timeout 40 adb exec-out screencap -p > "shots/and_${name}_s$i.png"; done; }
+run all "/--/?start=home&htab=default" 1 20; sw all 3
+run xmas "/--/?start=home&htab=christmas" 1 20; sw xmas 2
+run pdp "/--/?start=home&ph=electric-usb-rechargeable-citrus-juicer" 1 20; sw pdp 3
 run cart "/--/?start=cart" 1 20
 run orders "/--/?start=orders" 1 20
 run cats "/--/?start=cats" 1 20
