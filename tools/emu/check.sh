@@ -13,7 +13,11 @@ adb logcat -c || true
 PID=4090caf9-cc3c-4862-a766-e607e544b798
 SZ=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${SZ%x*}; H=${SZ#*x}
 # Close Expo Go's one-time developer menu introduction (its Continue button)
-cont(){ adb shell input tap $((W/2)) $((H*90/100)) || true; }
+# Tap only a button that is really there (a blind tap can hit the Videos tab)
+tapText(){ timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 || return 1
+  b=$(timeout 20 adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -E "text=\"$1\"" | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1 | grep -o '[0-9]*')
+  [ -n "$b" ] || return 1; set -- $b; adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 )); echo "tapped"; }
+cont(){ tapText Continue || true; sleep 2; timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; if timeout 20 adb shell cat /sdcard/u.xml | grep -q "Toggle performance monitor"; then adb shell input keyevent KEYCODE_BACK; echo "closed dev menu"; fi; }
 run(){ name=$1; q=$2
   adb shell am force-stop host.exp.exponent || true; sleep 2
   adb shell am start -a android.intent.action.VIEW -d "exp://u.expo.dev/$PID/group/$GROUP$q" host.exp.exponent || true
@@ -28,6 +32,7 @@ echo "==LOG end"
 run p99 "/--/?start=pstore&pv=99" 2 20
 run prod "/--/?start=home&ph=electric-usb-rechargeable-citrus-juicer" 3 20
 run winter "/--/?start=home&htab=winter" 1 20
+echo "==MEM"; timeout 30 adb shell dumpsys meminfo host.exp.exponent | grep -E "TOTAL PSS|TOTAL RSS|Graphics|WebViews" | head -6
 sw(){ name=$1; n=$2; for i in $(seq 1 $n); do adb shell input swipe $((W/2)) $((H*78/100)) $((W/2)) $((H*30/100)) 600 || true; sleep 4; timeout 40 adb exec-out screencap -p > "shots/and_${name}_s$i.png"; done; }
 run all "/--/?start=home&htab=default" 1 20; sw all 3
 run xmas "/--/?start=home&htab=christmas" 1 20; sw xmas 2
@@ -35,4 +40,5 @@ run pdp "/--/?start=home&ph=electric-usb-rechargeable-citrus-juicer" 1 20; sw pd
 run cart "/--/?start=cart" 1 20
 run orders "/--/?start=orders" 1 20
 run cats "/--/?start=cats" 1 20
+echo "==DIED"; timeout 30 adb logcat -d | grep -E "exponent.*(app died|has died)" | tail -5
 echo "==ALIVE"; adb shell getprop sys.boot_completed || echo "emulator gone"
