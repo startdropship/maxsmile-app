@@ -38,9 +38,16 @@ jobs:
         run: |
           npm ci --ignore-scripts >/dev/null 2>&1 || true
           eas init --non-interactive --force >/dev/null
-          eas update:list --branch preview --json --non-interactive > /tmp/ul.json
+          # wait for the update built from this exact commit, so the check never tests an older one
+          GROUP=""
+          for i in $(seq 1 30); do
+            eas update:list --branch preview --json --non-interactive > /tmp/ul.json || true
+            GROUP=$(python3 -c "import json,os;d=json.load(open('/tmp/ul.json'));u=d.get('currentPage',d);m=[x for x in u if os.environ['GITHUB_SHA'] in (x.get('message') or '')];print(m[0]['group'] if m else '')" 2>/dev/null || true)
+            [ -n "$GROUP" ] && break
+            echo "waiting for the update of $GITHUB_SHA"; sleep 20
+          done
           python3 -c "import json;d=json.load(open('/tmp/ul.json'));u=d.get('currentPage',d);print(json.dumps(u[:2],indent=1)[:3000])"
-          GROUP=$(python3 -c "import json;d=json.load(open('/tmp/ul.json'));u=d.get('currentPage',d);print(u[0]['group'])")
+          [ -n "$GROUP" ] || { echo "no update published for $GITHUB_SHA"; exit 1; }
           echo "GROUP=$GROUP" >> $GITHUB_ENV
           URL=$(curl -s https://api.expo.dev/v2/versions | python3 -c "import json,sys;j=json.load(sys.stdin);d=j.get('data',j)['sdkVersions'];k=sorted(d,key=lambda s:[int(x) for x in s.split('.')])[-1];print(d.get('58.0.0',d[k])['androidClientUrl'])")
           echo "expo go $URL"
