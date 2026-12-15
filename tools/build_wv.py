@@ -39,7 +39,8 @@ for r, _, fs in os.walk(DESIGN_IMG):
 s = open(SRC, encoding='utf-8').read()
 STORE_ID = os.environ.get('STORE', 'maxsmile')
 STORE_CFG = json.load(open(os.path.join(ROOT, 'stores', STORE_ID, 'store.json'), encoding='utf-8'))
-STORE_JS = json.dumps(STORE_CFG, ensure_ascii=False).replace('</', '<\\/')
+_SC_WEB = json.loads(json.dumps(STORE_CFG)); (_SC_WEB.get('checkout') or {}).pop('provider', None)  # internal only, never in the page
+STORE_JS = json.dumps(_SC_WEB, ensure_ascii=False).replace('</', '<\\/')
 n0 = len(s)
 
 
@@ -150,7 +151,7 @@ must("""<span class="heart ${S.wish.has(k)?'on':''}" data-w="${k}">${ic('heart')
 must("""function prod(){""", """const OFR=()=>[
  {i:'bag',a:'\\u20b9'+APPFIRST+' off',t:'Your first app order',d:'Only in the MaxSmile app. Taken off at checkout.',tone:'ink'},
  {i:'tag',a:'15% off',t:'When you buy 2',d:'Add any 2 items. The discount is applied automatically.',tone:'brand'},
- {i:'tag',a:'1 free',t:'When you buy 4',d:'Add 4 items and pay for 3. Applied automatically.',tone:'brand'}
+ {i:'tag',a:'1 free',t:'Buy 3 Get 4',d:'Add 4 items and pay for 3. Applied automatically.',tone:'brand'}
 ].concat(PAYOFF.map(([a,b])=>({pl:a,a:b,t:a==='Credit card'?'On credit cards':'Pay with '+a,d:'Taken off when you pay on the secure checkout.',tone:'pay'})))
  .concat([{i:'tag',a:'\\u20b920 off',t:'Code FIRSTORDER',d:'Extra off your first order. Enter the code at checkout.',tone:'code'}]);
 const cpnIc=o=>o.pl?(o.pl==="UPI"?PL("upi"):o.pl==="CRED"?PL("cred"):o.pl==="Credit card"?PL("visa"):ic("bank")):ic(o.i);
@@ -212,6 +213,8 @@ function catsAll(){const L=Object.keys(COLS).filter(h=>COLS[h].n>2&&!COLSKIP.tes
 function cats(){colsLoad();""")
 must("""${o.tag&&hasM(k)?`<span class="tag">${off(k)}% off</span>`:''}""", """${o.tag&&hasM(k)?`<span class="tag">${off(k)}% off</span>`:''}${hasM(k)&&off(k)>=5?`<span class="dOff"><b>${off(k)}%</b>OFF</span>`:''}""")
 must("function startVoice(){", "if(!(window.SpeechRecognition||window.webkitSpeechRecognition))document.documentElement.classList.add('noVoice');\nfunction startVoice(){")
+must("""${S.lang==='hi'?T('Add to cart'):'Add '+(S.qb>1?S.qb+' to cart':'to cart')}""", "${T('Add to cart')}")
+must('["Buy 3, get 1 free","Add 4 items, pay for 3",', '["Buy 3 Get 4","Add 4 items, the 4th is free",')
 must("t.dataset.tier){S.tier=Number(t.dataset.tier);render();return}", "t.dataset.tier){S.pv=TIERS[Number(t.dataset.tier)][0];S.pty='';S.pn=24;go('pstore');return}")
 must("${S.rv.slice(0,8).map(", "${S.rv.filter(k=>P[k]).slice(0,8).map(", 2)
 must("""<div class="tierRow">${TIERS[S.tier][1].map(k=>card(k,{tag:1})).join('')}</div>""", "")
@@ -302,7 +305,7 @@ function pstore(){const v=S.pv||199,{t,ks,wait,g}=pst(v),[,,bg,ink,acc]=t;S.pn=S
  <div class="pstChips">${PST.map(([x])=>`<button data-pv="${x}" class="${x===v?'on':''}">Under ₹${x}</button>`).join('')}</div></div>
  ${TY.length?`<div class="sec"><div class="secH"><h4>Shop by type</h4>${S.pty?'<button data-pty="">Show all</button>':''}</div><div class="pstTy">${TY.map(y=>`<button data-pty="${y.replace(/"/g,'&quot;')}" class="${S.pty===y?'on':''}"><img src="${img(ty[y][0],240)}" alt=""><span>${y}</span></button>`).join('')}</div></div>`:''}
  ${!S.pty&&byOff.length?`<div class="sec"><div class="secH"><h4>${ic('bolt')}Biggest discounts</h4></div><div class="row">${byOff.map(k=>card(k,{tag:1})).join('')}</div></div>`:''}
- ${!S.pty?`<div class="sec"><div class="pstOff"><b>Buy 2, get 15% off</b><span>Buy 4 and pay for 3. Mix any products under ₹${v}.</span></div></div>`:''}
+ ${!S.pty?`<div class="sec"><div class="pstOff"><b>Buy 2, get 15% off</b><span>Buy 3 Get 4: the 4th is free. Mix any products under ₹${v}.</span></div></div>`:''}
  ${!S.pty&&best.length?`<div class="sec"><div class="secH"><h4>Bestsellers under ₹${v}</h4></div><div class="row">${best.map(k=>card(k,{tag:1})).join('')}</div></div>`:''}
  <div class="sec"><div class="secH"><h4>${S.pty||'All under ₹'+v}</h4><span class="pstN">${nIN(shown.length)}${g&&!g.done?'+':''} items</span></div>${wait?skel(4):`<div class="grid" data-gl="p${v}${S.pty||''}">${shownOf('p'+v+(S.pty||''),shown,24).map(cardT).join('')}</div>${more('p'+v+(S.pty||''),shown,24,cardT,t[1])}`}</div>
  </div>`+tabs('home')}
@@ -320,7 +323,7 @@ function lcol(){const c=S.lc||{h:SC.bestsellers||'best-seller',n:'Bestsellers'};
  <div class="pstChips">${[[0,'All prices'],[199,'Under ₹199'],[299,'Under ₹299'],[499,'Under ₹499'],[999,'Under ₹999']].map(([x,n])=>`<button data-lmax="${x}" class="${(S.lmax||0)===x?'on':''}">${n}</button>`).join('')}</div></div>
  ${TY.length>1?`<div class="sec"><div class="secH"><h4>Shop by type</h4>${S.lty?'<button data-lty="">Show all</button>':''}</div><div class="pstTy">${TY.map(y=>`<button data-lty="${y.replace(/"/g,'&quot;')}" class="${S.lty===y?'on':''}"><img src="${img(ty[y][0],240)}" alt=""><span>${y}</span></button>`).join('')}</div></div>`:''}
  ${!S.lty&&!S.lmax&&byOff.length>=4?`<div class="sec"><div class="secH"><h4>${ic('bolt')}Biggest discounts</h4></div><div class="row">${byOff.map(cardT).join('')}</div></div>`:''}
- ${!S.lty&&!S.lmax&&inS.length>=2?`<div class="sec"><div class="pstOff"><b>Buy 2, get 15% off</b><span>Buy 4 and pay for 3. Mix anything from ${name}.</span></div></div>`:''}
+ ${!S.lty&&!S.lmax&&inS.length>=2?`<div class="sec"><div class="pstOff"><b>Buy 2, get 15% off</b><span>Buy 3 Get 4: the 4th is free. Mix anything from ${name}.</span></div></div>`:''}
  <div class="sec"><div class="secH"><h4>${S.lty||(S.lmax?'Under ₹'+S.lmax:'All products')}</h4><span class="pstN">${nIN(shown.length)}${g.done?'':'+'} items</span></div>${wait?skel(4):shown.length?`<div class="grid" data-gl="${key}">${shownOf(key,shown,24).map(cardT).join('')}</div>${more(key,shown,24,cardT,h)}`:g.done?'<p class="lEmpty">Nothing here at this price yet. Try another price.</p>':skel(4)}</div>
  </div>`+tabs('home')}
 /* each home tab gets its own tiles and rows */
@@ -330,9 +333,52 @@ const tabKs=(h,n,srt)=>{let ks;if(h[0]==='#'){const v=+h.slice(1);ks=pst(v).ks}e
 const tabTiles=k=>{const X=TABX[k];if(!X||!X.tiles)return '';const used=new Set();const T=TH[k]||{};return `<div class="tzBox"><div class="tzBoxH">${motif(k,26)}<div><small>${T.season?'Made for the season':'Get ready to celebrate'}</small><b>${T.n||''}</b></div>${motif(k,26)}</div><div class="tTiles">${X.tiles.map(([n,h])=>{const ks=tabKs(h,24).filter(x=>!used.has(x));if(ks[0])used.add(ks[0]);const a=h[0]==='#'?`data-pv="${h.slice(1)}"`:`data-lcol="${h}" data-ln="${n}"`;return `<button ${a}><span class="tI${h[0]==='#'?' tIp':''}">${h[0]==='#'?`<small>Under</small><b>₹${h.slice(1)}</b>`:ks[0]?`<img src="${img(ks[0],240)}" alt="">`:`<i class="tSk"></i>`}</span><b>${n}</b></button>`}).join('')}</div></div>`};
 const tabSecs=k=>{const X=TABX[k]||TABX.default;return X.secs.map(([n,h,srt])=>{const ks=tabKs(h,24,srt).slice(0,12);const w=h[0]!=='#'&&liveWait(h,24);const a=h[0]==='#'?`data-pv="${h.slice(1)}"`:`data-lcol="${h}" data-ln="${n}"`;
  const mk=k!=='default'&&TH[k]?motif(k,22):'';return (ks.length||w)?`<div class="sec tSec"><div class="secH"><h4>${mk}${n}</h4><button ${a}>See all</button></div>${w&&!ks.length?skel(4):`<div class="row">${ks.map(x=>card(x,{tag:1})).join('')}</div>`}</div>`:''}).join('')};
+/* designed creatives: hero banners, themed sale blocks, category tiles (Blinkit-style, MaxSmile brand) */
+const CRP0=['#ca0914','#8f0b20','#fff8f3','#fde8e4','#f6c445','#8f0b20','#fff2d6','#b50f28','#6e0818'];
+const crPal=k=>(TH[k]&&TH[k].pal)||CRP0;
+let crN=0;
+const crPick=(ks,n,used)=>{const o=[];for(const k of ks){if(o.length>=n)break;if(P[k]&&!P[k].oos&&!(used&&used.has(k))){o.push(k);if(used)used.add(k)}}return o};
+const crMax=ks=>ks.reduce((m,k)=>Math.max(m,P[k]&&hasM(k)?off(k):0),0);
+const crStk=(ks,w)=>ks.map((k,i)=>`<img class="stk s${i}" src="${img(k,w||360)}" alt="" decoding="async">`).join('');
+const crUp=m=>m>=10?`<span class="crUp">Up to <b>${m}% OFF</b></span>`:'';
+/* lettering: bold curved title with a thick outline, drawn as SVG so it is always sharp */
+const crLetter=(t,fill,stroke,o)=>{o=o||{};const id='crA'+(++crN);const L=t.length;const fs=o.fs||Math.max(24,Math.min(46,620/L));const curve=o.flat?0:14;
+ return `<svg class="crL" viewBox="0 0 340 ${fs+30}" role="img" aria-label="${t}"><defs><path id="${id}" d="M10 ${fs+12} Q170 ${fs+12-curve*2} 330 ${fs+12}"/></defs><text font-size="${fs}" font-weight="800" letter-spacing="-.5" fill="${fill}" stroke="${stroke}" stroke-width="${Math.round(fs/5)}" stroke-linejoin="round" paint-order="stroke" text-anchor="middle"><textPath href="#${id}" startOffset="50%">${t}</textPath></text></svg>`};
+/* backgrounds */
+const crFlake=(x,y,s,o)=>`<g transform="translate(${x} ${y}) scale(${s/48})" opacity="${o}">${MO.snow('#fff','#fff')}</g>`;
+const crSnow=(w,h)=>`<svg class="crDeco" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${[[18,20,16,.55],[300,14,22,.5],[60,90,10,.4],[250,70,12,.45],[330,120,14,.35],[130,30,9,.4],[200,150,10,.3],[12,170,13,.35],[340,260,12,.3],[30,300,10,.3],[180,8,8,.45]].filter(f=>f[1]<h).map(f=>crFlake(...f)).join('')}${Array.from({length:26},(_,i)=>`<circle cx="${(i*53)%w}" cy="${(i*37)%h}" r="${1+(i%3)*.6}" fill="#fff" opacity=".55"/>`).join('')}</svg>`;
+const crOrn=(w,g1,g2)=>{const xs=[26,70,118,222,270,316].filter(x=>x<w);return `<svg class="crDeco crTop" viewBox="0 0 ${w} 70" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${xs.map((x,i)=>{const l=18+((i*13)%30);const c=i%2?g1:g2;return `<line x1="${x}" y1="0" x2="${x}" y2="${l}" stroke="${g1}" stroke-width="1.2"/><circle cx="${x}" cy="${l+8}" r="${7+(i%3)}" fill="${c}"/><rect x="${x-3}" y="${l-1}" width="6" height="4" rx="1" fill="${g1}"/><path d="M${x-4} ${l+5}a5 5 0 0 1 5-3" stroke="#fff" stroke-width="1.4" fill="none" opacity=".7"/>`}).join('')}<g transform="translate(0 0)"><path d="M0 0h${w}v6c-20 8-40 8-60 0s-40-8-60 0-40 8-60 0-40-8-60 0-40 8-60 0-40-8-60 0-40 8-60 0" fill="#1f6b3a"/></g></svg>`};
+const crHolly=c=>`<svg class="crHolly" viewBox="0 0 60 40" aria-hidden="true"><path d="M30 20C22 6 8 6 2 12c8 1 9 6 6 10 6-3 12 0 13 6 3-6 6-8 9-8z" fill="#1f7a43"/><path d="M30 20c8-14 22-14 28-8-8 1-9 6-6 10-6-3-12 0-13 6-3-6-6-8-9-8z" fill="#2a9152"/><circle cx="27" cy="22" r="4" fill="${c}"/><circle cx="33" cy="23" r="4" fill="${c}"/><circle cx="30" cy="17" r="4" fill="${c}"/></svg>`;
+const crPat=(k,w,h,op)=>{if(!TH[k]||!TH[k].mo)return '';const pos=[[14,12,26],[w-44,8,30],[w-30,h-48,22],[w*.45,h-30,18],[8,h-40,20]];return `<span class="crMot" aria-hidden="true">${pos.map(([x,y,s])=>`<i style="left:${x}px;top:${y}px;opacity:${op||.22}">${motif(k,s)}</i>`).join('')}</span>`};
+const crFringe=c=>`<svg class="crFr" viewBox="0 0 360 14" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H360V4${Array.from({length:30},(_,i)=>`L${360-i*12-6} 13L${360-i*12-12} 4`).join('')}Z" fill="${c}"/></svg>`;
+const crKind=k=>{const t=TH[k]||{};return k==='christmas'||(!t.season&&k!=='mega'&&k!=='default'&&t.pal)?'fest':'sale'};
+const crBg=(k,kind)=>{const p=crPal(k);if(k==='winter')return 'linear-gradient(180deg,#5d95ec 0%,#3f78dc 55%,#3569cc 100%)';if(k==='christmas')return 'radial-gradient(120% 70% at 50% 0%,#b3172b 0%,#8a0d1f 55%,#6a0816 100%)';return kind==='fest'?`radial-gradient(120% 70% at 50% 0%,${p[0]} 0%,${p[1]} 60%,${p[8]} 100%)`:`linear-gradient(180deg,${p[0]} 0%,${p[1]} 100%)`};
+/* the themed sale block */
+const crTile=([n,h],used,cls)=>{if(h[0]==='#'){const v=+h.slice(1);const ks=tabKs(h,24).filter(hasM).sort((a,b)=>off(b)-off(a));const pk=crPick(ks,2,used);const k0=pk[0];
+  return `<button class="crT crPv ${cls||''}" data-pv="${v}"><span class="crTH"><small>Everything</small><b>under ₹${v}</b></span>${k0?`<span class="crPP"><s>${r(P[k0].m)}</s><em>${r(P[k0].p)}</em></span><span class="crPN">${P[k0].n}</span>`:''}<span class="crSt">${pk.length?crStk(pk):'<i class="tSk"></i>'}</span></button>`}
+ const ks=tabKs(h,24);const pk=crPick(ks,cls==='crTall'?3:2,used);const mx=crMax(ks.slice(0,24));
+ return `<button class="crT ${cls||''}" data-lcol="${h}" data-ln="${n}">${crUp(mx)}<span class="crTH"><b>${n}</b></span>${cls==='crTall'&&pk[0]&&hasM(pk[0])?`<span class="crPP"><s>${r(P[pk[0]].m)}</s><em>${r(P[pk[0]].p)}</em></span>`:''}<span class="crSt">${pk.length?crStk(pk):'<i class="tSk"></i>'}</span></button>`};
+const crBlock=(k,head)=>{const X=TABX[k];if(!X||!X.tiles||!X.tiles.length)return '';const T=TH[k]||{n:'Mega deals'},p=crPal(k),kind=crKind(k);const used=new Set();
+ const pr=X.tiles.filter(t=>t[1][0]==='#'),cols=X.tiles.filter(t=>t[1][0]!=='#');
+ if(kind==='fest'){const L=cols.slice(0,8-pr.length).concat(pr);const gold=k==='christmas'?'#f2c14e':p[4];
+  return `<div class="crB crFest" style="--crBg:${crBg(k,kind)};--gold:${gold};--crSoft:${p[6]}">${k==='christmas'?crOrn(380,gold,'#e9384a'):crPat(k,380,200,.28)}<div class="crHd">${k==='christmas'?crHolly('#e01f35'):''}<small>${head||'Get ready to celebrate'}</small>${crLetter(T.n,'url(#crGold)',p[8],{fs:T.n.length>12?30:42})}${k==='christmas'?crHolly('#e01f35').replace('crHolly','crHolly r'):''}</div><div class="crG4">${L.map(t=>crTile(t,used,'crGt')).join('')}</div><p class="crNote">Buy 2, get 15% off. Buy 3 Get 4 free.</p></div>`}
+ const tall=pr[0]?crTile(pr[0],used,'crTall'):crTile(cols.shift(),used,'crTall');
+ const g=cols.slice(0,4),rest=cols.slice(4,7);const word=k==='mega'?'mega deals':(T.n||'').toLowerCase()+' sale';
+ return `<div class="crB crSale" style="--crBg:${crBg(k,kind)};--crSoft:${k==='winter'?'#e4efff':p[3]};--crInk:${p[1]}">${k==='winter'?crSnow(380,520):crPat(k,380,500,.18)}<div class="crHd">${crLetter(word,'#fff8e6',k==='winter'?'#2b5fc4':p[1])}</div><div class="crG5">${tall}${g.map(t=>crTile(t,used)).join('')}</div>${rest.length?`<div class="crG3">${rest.map(t=>crTile(t,used,'crSm')).join('')}</div>`:''}<button class="crStrip" data-ofall><b>₹${APPFIRST} off</b><span>your first app order, plus Buy 2 get 15% off</span>${ic('chev')}</button>${crFringe(k==='winter'?'#3569cc':p[1])}</div>`};
+/* pastel category tiles, like the big grocery apps */
+const CRPAS=['#e5f0fd','#e3f5ec','#fdebef','#fff1d8','#eee8fd','#dff3f5','#fdece0','#eaf1df'];
+const crCats=()=>`<div class="crCats">${CATS.map((c,i)=>{const im=P[c.img]?img(c.img,240):'';return `<button data-cat="${c.id}"><span class="crCI" style="background:${CRPAS[i%CRPAS.length]}">${im?`<img src="${im}" alt="" decoding="async">`:''}</span><b>${c.n}</b></button>`}).join('')}</div>`;
+/* hero banners as designed creatives */
+const CRBN=[['#ca0914','#8a0614'],['#1f6b4f','#0f3f2e'],['#6b2a8c','#41175a']];
+const crHero=d=>{const th=d||(S.htab&&S.htab!=='default'?S.htab:'');const L=banners(th&&TH[th]&&TH[th].pal?th:false);const p=th&&TH[th]&&TH[th].pal?TH[th].pal:null;
+ const BG=p?[[p[0],p[1]],[p[7],p[8]],[p[1],p[8]]]:CRBN;
+ return `<div class="banners" id="bns">${L.map((b,i)=>{const ks=b.ph.map(x=>x[0]).filter(k=>P[k]);const mx=crMax(ks);const mn=ks.length?Math.min(...ks.map(k=>P[k].p)):0;const [a,c]=BG[i%BG.length];
+  const deco=th==='winter'?crSnow(340,172):th==='christmas'?crOrn(340,'#f2c14e','#ffffff'):th?crPat(th,340,172,.2):`<span class="bxRing" aria-hidden="true"></span>`;
+  return `<div class="bn bnX" style="--bg:linear-gradient(125deg,${a} 0%,${c} 100%)">${deco}<div class="bxT">${crUp(mx)}<h3>${b.h}</h3><p>${b.p}</p><button class="cta" data-go="cats">${b.cta}${ic('chev')}</button></div><div class="bxS">${crStk(ks.slice(0,2),480)}${mn&&!/₹/.test(b.p)?`<span class="bxP">From <b>${r(mn)}</b></span>`:''}</div>${b.logo?`<span class="bnLogo"><img src="${__R('img/logo-w.png')}" alt="MaxSmile"></span>`:''}</div>`}).join('')}</div><div class="dots" id="dots">${L.map((x,i)=>`<i class="${i===0?'on':''}"></i>`).join('')}</div>`};
+const CRGOLD=`<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="crGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4c2"/><stop offset=".55" stop-color="#f2c14e"/><stop offset="1" stop-color="#d99a1e"/></linearGradient></defs></svg>`;
 {const _c=HS.cats,_h=HS.hero;const gen=['catA','catB','catC','split','newin','wide','best'];
- HS.cats=d=>{const k=tabKey(d);return k!=='default'&&TABX[k]&&TABX[k].tiles?tabTiles(k):_c(d)};
- HS.hero=d=>_h(d)+(d?'':tabSecs(tabKey(d)));
+ HS.cats=d=>{const k=tabKey(d);if(k!=='default'&&TABX[k]&&TABX[k].tiles)return CRGOLD+crBlock(k);if(d)return _c(d);const se=seasonOf(simNow());return CRGOLD+crCats()+(TABX[se]?crBlock(se):'')};
+ HS.hero=d=>crHero(d)+(d?'':tabSecs(tabKey(d)));
  gen.forEach(g=>{if(HS[g]){const f=HS[g];HS[g]=d=>tabKey(d)==='default'?f(d):''}})}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-pv],[data-lcol],[data-pty],[data-pmore],[data-lmax],[data-lty]');if(!t||!document.getElementById('app').contains(t))return;e.preventDefault();e.stopPropagation();const d=t.dataset;
  if(d.pv){const same=S.scr==='pstore';S.pv=+d.pv;S.pty='';S.pn=24;S.nn={};same?render(true):go('pstore');return}
@@ -391,7 +437,7 @@ must("""<button class="btn o" data-add="${k}" data-n="${S.qb}">""", """${S.cart[
 # compact bundle tiles
 must("""<div class="qbH"><b>Buy more, save more</b><small>Offer applies automatically</small></div>""", """<div class="qbH"><b>Buy more, save more</b><small>Applied automatically</small></div>""")
 must("""<div class="qb">${[[1,0,"Buy 1","Standard price"],[2,15,"Buy 2","Save 15%"],[4,25,"Buy 4","Pay for 3, 1 free"]].map(([n,o,l,t])=>`<button data-qb="${n}" class="${S.qb===n?'on':''}"><span class="rad"></span><span class="ql"><span class="qlT"><b>${l}</b>${n===2?'<span class="pop">Most popular</span>':''}</span><em class="${o?'g':''}">${t}</em></span><span class="qp"><b>${r(Math.round(x.p*n*(100-o)/100))}</b>${o?`<s>${r(x.p*n)}</s>`:''}</span></button>`).join('')}</div>""",
- """<div class="qb qbT">${[[1,0,"Buy 1",""],[2,15,"Buy 2","15% off"],[4,25,"Buy 4","25% off"]].map(([n,o,l,t])=>`<button data-qb="${n}" class="${S.qb===n?'on':''}">${n===2?'<span class="pop">Popular</span>':''}${n===4?'<span class="pop deal">Buy 3 get 4</span>':''}<span class="qbL">${l}</span><b class="qbP">${r(Math.round(x.p*n*(100-o)/100))}</b>${o?`<span class="qbS"><s>${r(x.p*n)}</s><em>${t}</em></span>`:`<span class="qbS"><em class="n">Single item</em></span>`}</button>`).join('')}</div>""")
+ """<div class="qb qbT">${[[1,0,"Buy 1",""],[2,15,"Buy 2","15% off"],[4,25,"Buy 3 Get 4","25% off"]].map(([n,o,l,t])=>`<button data-qb="${n}" class="${S.qb===n?'on':''}"${n===4?' aria-label="Buy 3 Get 4, a deal: 4 items for the price of 3"':''}>${n===2?'<span class="pop">Most popular</span>':''}${n===4?'<span class="pop deal">DEAL</span>':''}<span class="qbL">${l}</span><b class="qbP">${r(Math.round(x.p*n*(100-o)/100))}</b>${o?`<span class="qbS"><s>${r(x.p*n)}</s><em>${t}</em></span>`:`<span class="qbS"><em class="n">Single item</em></span>`}</button>`).join('')}</div>""")
 # delivery box
 a=s.find("""<div class="box"><h5>${ic('pin','style="width:17px;height:17px;vertical-align:-3px"')} ${EDD.head}</h5>""")
 e="""COD orders need extra time for verification</small></div></div></div>"""
@@ -773,6 +819,86 @@ button:active,.fab:active,[data-go]:active{transform:scale(.96);opacity:.85}
 .pc .dOff b{font-size:11.5px;font-weight:900;letter-spacing:0}
 .pc .pr .off{display:none!important}.pc .pr{flex-wrap:nowrap!important;white-space:nowrap;overflow:hidden}
 .pc .fdM{display:none!important}
+/* designed creatives */
+.crB{position:relative;margin:12px 12px 4px;border-radius:24px;overflow:hidden;background:var(--crBg);padding:6px 10px 14px;will-change:transform;transform:translateZ(0)}
+.crB>:not(.crDeco):not(.crMot):not(.crFr){position:relative;z-index:1}
+.crDeco{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.crDeco.crTop{height:70px;bottom:auto}
+.crMot{position:absolute;inset:0;z-index:0;pointer-events:none}.crMot i{position:absolute}
+.crHd{position:relative;text-align:center;padding:2px 0 0}
+.crL{display:block;width:100%;height:auto;max-height:78px;filter:drop-shadow(0 3px 0 rgba(0,0,0,.18))}
+.crL text{font-family:"Plus Jakarta Sans",system-ui,sans-serif}
+.crT{position:relative;display:flex;flex-direction:column;align-items:flex-start;text-align:left;border-radius:16px;background:linear-gradient(180deg,#fff 0%,var(--crSoft) 100%);overflow:hidden;padding:9px 8px 0;min-height:126px;box-shadow:0 2px 0 rgba(0,0,0,.12),inset 0 0 0 1.5px rgba(255,255,255,.7)}
+.crTH{display:block;line-height:1.12;color:var(--crInk,#1c1b1f);position:relative;z-index:2}
+.crTH b{display:block;font-size:13px;font-weight:800;letter-spacing:-.01em}
+.crTH small{display:block;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;opacity:.75}
+.crUp{position:relative;z-index:2;display:inline-flex;align-items:baseline;gap:3px;margin:-9px 0 5px -8px;padding:3px 8px 3px 8px;border-radius:0 0 10px 0;background:#ffd23f;color:#1c1b1f;font-size:8.5px;font-weight:700;line-height:1.1;white-space:nowrap}
+.crUp b{font-size:10px;font-weight:900}
+.crPP{position:relative;z-index:2;display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin-top:6px}
+.crPP s{font-size:11px;color:#5b5f6a;font-weight:600}
+.crPP em{font-style:normal;background:#ffd23f;color:#1c1b1f;font-size:16px;font-weight:900;padding:2px 8px;border-radius:7px;box-shadow:0 1px 0 rgba(0,0,0,.18)}
+.crSt{position:relative;display:block;width:100%;flex:1;min-height:64px;margin-top:auto}
+.crSt .stk{position:absolute;bottom:-4px;object-fit:cover;border-radius:12px;border:2.5px solid #fff;box-shadow:0 6px 14px rgba(20,25,45,.28);background:#fff}
+.crSt .s0{width:70%;aspect-ratio:1;right:-6px;transform:rotate(6deg);z-index:1}
+.crSt .s1{width:56%;aspect-ratio:1;left:0;bottom:0;transform:rotate(-7deg);z-index:2}
+.crSt .s2{width:44%;aspect-ratio:1;left:34%;bottom:30%;transform:rotate(3deg);z-index:0}
+.crSt .tSk{position:absolute;inset:8px 6px 6px;border-radius:12px}
+.crG5{display:grid;grid-template-columns:1.06fr 1fr 1fr;grid-template-rows:auto auto;gap:8px;margin-top:4px}
+.crG5 .crTall{grid-row:span 2;min-height:260px;padding-top:12px}
+.crTall .crTH b{font-size:15.5px}
+.crTall .crSt{min-height:120px}
+.crTall .crSt .s0{width:92%;right:-8px;bottom:10px}
+.crTall .crSt .s1{width:70%;left:-4px;bottom:-8px}
+.crG3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.crG3 .crT{min-height:112px}
+.crStrip{position:relative;z-index:2;display:flex;align-items:center;gap:8px;width:100%;margin-top:10px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.95);color:#1c1b1f;text-align:left;font-size:11.5px;line-height:1.25}
+.crStrip b{flex:none;font-size:15px;font-weight:900;color:var(--brand,#ca0914)}
+.crStrip span{flex:1;font-weight:600;color:#3a3d46}
+.crStrip svg{width:16px;height:16px;flex:none}
+.crFr{position:absolute;left:0;right:0;bottom:-1px;width:100%;height:12px;transform:scaleY(-1);transform-origin:center}
+.crSale{padding-bottom:22px}
+/* festival style: dark velvet, gold frames */
+.crFest{padding:58px 10px 14px}
+.crFest .crHd small{display:block;color:var(--gold);font-size:10.5px;font-weight:800;letter-spacing:.16em;text-transform:uppercase}
+.crFest .crHd .crL{max-height:64px;margin-top:-4px;filter:drop-shadow(0 3px 0 rgba(0,0,0,.35))}
+.crHolly{position:absolute;top:-8px;left:-2px;width:54px;height:36px}.crHolly.r{left:auto;right:-2px;transform:scaleX(-1)}
+.crG4{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:6px}
+.crG4 .crT{min-height:118px;padding:7px 5px 0;align-items:center;text-align:center;border-radius:13px;background:linear-gradient(180deg,#fff9ec 0%,var(--crSoft) 100%);box-shadow:0 0 0 2px var(--gold),0 4px 10px rgba(0,0,0,.3)}
+.crG4 .crTH{color:#5a0a14}.crG4 .crTH b{font-size:11px;line-height:1.15}
+.crG4 .crTH small{font-size:7.5px}
+.crG4 .crPP{display:none}
+.crG4 .crUp{margin:-7px 0 4px;border-radius:0 0 8px 8px;font-size:7.5px;padding:2px 5px}.crG4 .crUp b{font-size:8.5px}
+.crG4 .crSt{min-height:56px}
+.crG4 .crSt{min-height:66px}.crG4 .crSt .s0{width:84%;right:-6px;bottom:-6px}.crG4 .crSt .s1{width:64%;left:-4px;bottom:-2px}
+.crPN{position:relative;z-index:2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:6px;font-size:10.5px;font-weight:600;line-height:1.25;color:#3a3d46}
+.crG4 .crPN{display:none}
+.crNote{margin:12px 0 0;text-align:center;color:var(--gold);font-size:11.5px;font-weight:700;letter-spacing:.01em}
+/* pastel category tiles */
+.crCats{display:flex;gap:10px;overflow-x:auto;padding:12px 14px 4px;scrollbar-width:none}
+.crCats::-webkit-scrollbar{display:none}
+.crCats button{flex:none;width:76px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;font-weight:700;line-height:1.2;text-align:center;color:var(--ink,#1c1b1f)}
+.crCI{position:relative;display:block;width:76px;height:76px;border-radius:18px;overflow:hidden}
+.crCI img{position:absolute;width:62px;height:62px;right:-4px;bottom:-4px;object-fit:cover;border-radius:13px;border:2.5px solid #fff;transform:rotate(-6deg);box-shadow:0 5px 12px rgba(20,25,45,.22)}
+.crCats b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:700}
+/* hero banners */
+#bns .bn.bnX{background:var(--bg)!important;color:#fff!important;padding:16px 16px 14px;justify-content:flex-start}
+#bns .bn.bnX .bxT{position:relative;z-index:2;max-width:56%;display:flex;flex-direction:column;align-items:flex-start;height:100%}
+#bns .bn.bnX .crUp{margin:-16px 0 8px -16px;border-radius:0 0 12px 0;font-size:10px;padding:4px 10px}.bn.bnX .crUp b{font-size:12px}
+#bns .bn.bnX h3{font-size:23px;font-weight:900;line-height:1.02;max-width:none;margin:0;text-shadow:0 2px 0 rgba(0,0,0,.22);letter-spacing:-.02em}
+#bns .bn.bnX p{font-size:11.5px;line-height:1.3;margin:5px 0 0;max-width:none;opacity:.92;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#bns .bn.bnX .cta{margin-top:auto;display:inline-flex;align-items:center;gap:2px;background:#fff!important;color:#1c1b1f!important;font-weight:800;font-size:12px;padding:7px 10px 7px 13px;border-radius:999px;box-shadow:0 3px 0 rgba(0,0,0,.2)}
+#bns .bn.bnX .cta svg{width:14px;height:14px}
+#bns .bn.bnX .bxS{position:absolute;right:8px;top:12px;bottom:10px;width:44%;z-index:1}
+#bns .bn.bnX .bxS .stk{position:absolute;object-fit:cover;border-radius:16px;border:3px solid #fff;box-shadow:0 10px 22px rgba(0,0,0,.3);background:#fff;animation:none}
+#bns .bn.bnX .bxS .s0{width:76%;aspect-ratio:1;right:0;top:4px;transform:rotate(6deg)}
+#bns .bn.bnX .bxS .s1{width:58%;aspect-ratio:1;left:-4px;bottom:0;transform:rotate(-7deg)}
+#bns .bn.bnX .bxP{position:absolute;z-index:3;right:2px;bottom:4px;background:#ffd23f;color:#1c1b1f;font-size:9.5px;font-weight:700;padding:3px 8px;border-radius:8px;box-shadow:0 2px 0 rgba(0,0,0,.2)}
+#bns .bn.bnX .bxP b{font-size:13px;font-weight:900}
+#bns .bn.bnX .bnLogo{display:none}
+#bns .bn.bnX .crDeco{z-index:0;opacity:.9}
+#bns .bn.bnX .bxRing{position:absolute;z-index:0;right:-60px;top:-60px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.18) 0 40%,rgba(255,255,255,.08) 41% 62%,transparent 63%)}
+@media (prefers-reduced-motion:reduce){.crT,.bnX *{animation:none!important}}
+
 .pcAdd{position:absolute;right:6px;top:calc(100cqw - 38px);z-index:2;min-width:58px;height:30px;padding:0 10px;display:flex;align-items:center;justify-content:center;border:1.5px solid #0c831f;color:#0c831f;background:#fff;border-radius:9px;font-size:12.5px;font-weight:800;letter-spacing:.02em;box-shadow:0 2px 6px rgba(0,0,0,.08)}
 .pcAdd.in{background:#0c831f;color:#fff;font-size:11px}
 
@@ -813,9 +939,9 @@ button:active,.fab:active,[data-go]:active{transform:scale(.96);opacity:.85}
 .grid.cGrid{display:grid!important;grid-template-columns:1fr 1fr!important;gap:8px!important;padding:0!important}
 .grid.cGrid .pc{min-width:0}.grid.cGrid .fdM,.grid.cGrid .pi>small,.grid.cGrid .pi>.fd{display:none!important}.grid.cGrid .nm{font-size:12.5px!important;line-height:1.3!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:32px}
 .catHero.cH2 .catOpen{margin-top:12px}
-.qb.qbT .pop.deal{margin:0!important;transform:none!important;position:absolute!important;top:-9px!important;left:auto!important;right:6px!important;background:linear-gradient(90deg,#0c831f,#14a83a)!important;color:#fff!important;box-shadow:0 2px 6px rgba(12,131,31,.3)!important;font-size:9.5px!important;font-weight:800!important;padding:2px 7px!important;border-radius:6px!important}
+.qb.qbT .pop.deal{margin:0!important;position:absolute!important;top:-9px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;letter-spacing:.08em!important;background:linear-gradient(90deg,#0c831f,#14a83a)!important;color:#fff!important;box-shadow:0 2px 6px rgba(12,131,31,.3)!important;font-size:9.5px!important;font-weight:800!important;padding:2px 7px!important;border-radius:6px!important}
 .qb.qbT button[data-qb="4"]{border-color:#0c831f66!important}.qb.qbT button[data-qb="4"].on{border-color:#0c831f!important;background:#effaf1!important}
-.qb.qbT .pop{position:absolute;top:-8px;left:8px;background:var(--brand);color:#fff;font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:6px;letter-spacing:.02em}
+.qb.qbT .pop{position:absolute;top:-9px;left:50%!important;right:auto!important;transform:translateX(-50%)!important;max-width:calc(100% - 10px);overflow:hidden;text-overflow:ellipsis;background:var(--brand);color:#fff;font-size:9.5px;font-weight:800;padding:2px 7px;border-radius:6px;letter-spacing:.02em}
 .eddB .eddH{display:flex;gap:10px;align-items:center;margin-bottom:10px}
 .eddI{width:36px;height:36px;border-radius:10px;background:#e9f6ec;display:flex;align-items:center;justify-content:center;flex:none}.eddI svg{width:20px;height:20px;color:#0c831f}
 .eddH b{display:block;font-size:14.5px;color:var(--ink)}.eddH small{display:block;font-size:12px;color:var(--mute);margin-top:1px}
