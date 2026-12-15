@@ -1,0 +1,95 @@
+# MaxSmile app settings: four metaobject definitions for Shopify admin.
+# NOT RUN. Run once, only after the owner approves (see README.md in this folder).
+# Each mutation is separate, so they can be run one at a time. Running one twice fails with
+# "type has already been taken" and changes nothing.
+# Admin API (GraphQL) 2026-01 or later. Needs the write_metaobject_definitions permission.
+# Labels in "choices" must match src/lib/appSettings.ts (a test checks this).
+
+mutation CreateAppSettings {
+  metaobjectDefinitionCreate(definition: {
+    type: "app_settings"
+    name: "App settings"
+    description: "One entry only. The theme the app shows and the first-order strip."
+    displayNameKey: "name"
+    access: { storefront: PUBLIC_READ }
+    fieldDefinitions: [
+      { key: "name", name: "Name", type: "single_line_text_field", required: true, description: "Any name, for example Main settings.", validations: [{ name: "max", value: "40" }] }
+      { key: "theme_override", name: "Theme to show", type: "single_line_text_field", required: false, description: "Auto follows the festival and season calendar. Pick a theme to show it on every phone instead.", validations: [{ name: "choices", value: "[\"Auto (follow the calendar)\", \"Everyday (plain MaxSmile look)\", \"Lohri and Sankranti\", \"Republic Day\", \"Valentine's Day\", \"Eid\", \"Holi\", \"Independence Day\", \"Raksha Bandhan\", \"Ganesh Chaturthi\", \"Onam\", \"Navratri and Dussehra\", \"Diwali\", \"Christmas\", \"New Year\", \"Winter\", \"Spring\", \"Summer\", \"Monsoon\"]" }] }
+      { key: "override_until", name: "Show that theme until", type: "date", required: false, description: "Last day for the theme picked above. Empty means until you change it back to Auto." }
+      { key: "first_order_strip", name: "Show the first-order offer strip", type: "boolean", required: false, description: "The App exclusive strip on home. Off hides the strip only; it does not change the discount. Empty means on." }
+      { key: "own_banners_only", name: "Show only my banners", type: "boolean", required: false, description: "On: while one of your banners is live, the app's built-in banners are hidden. Empty means off." }
+    ]
+  }) {
+    metaobjectDefinition { id type name }
+    userErrors { field message code }
+  }
+}
+
+mutation CreateAppBanner {
+  metaobjectDefinitionCreate(definition: {
+    type: "app_banner"
+    name: "App banner"
+    description: "A banner at the top of the app home page. Status Active shows it, Draft hides it."
+    displayNameKey: "title"
+    access: { storefront: PUBLIC_READ }
+    capabilities: { publishable: { enabled: true } }
+    fieldDefinitions: [
+      { key: "title", name: "Headline", type: "single_line_text_field", required: false, description: "Up to 40 characters. Leave empty if the picture already has the words.", validations: [{ name: "max", value: "40" }] }
+      { key: "subtitle", name: "Line under the headline", type: "single_line_text_field", required: false, description: "Up to 90 characters.", validations: [{ name: "max", value: "90" }] }
+      { key: "image", name: "Picture", type: "file_reference", required: false, description: "Optional. A wide picture, about 1050 x 500 pixels. Keep words on the left half.", validations: [{ name: "file_type_options", value: "[\"Image\"]" }] }
+      { key: "button_text", name: "Button words", type: "single_line_text_field", required: false, description: "Up to 18 characters. Empty means Shop now. Shows only when the banner has a link.", validations: [{ name: "max", value: "18" }] }
+      { key: "link_product", name: "Opens this product", type: "product_reference", required: false, description: "Fill one of the four Opens fields. If several are filled, product wins, then collection, theme page, search." }
+      { key: "link_collection", name: "Opens this collection", type: "collection_reference", required: false, description: "The collection page in the app." }
+      { key: "link_theme", name: "Opens this theme page", type: "single_line_text_field", required: false, description: "A festival, season or category page in the app.", validations: [{ name: "choices", value: "[\"Lohri and Sankranti\", \"Republic Day\", \"Valentine's Day\", \"Eid\", \"Holi\", \"Independence Day\", \"Raksha Bandhan\", \"Ganesh Chaturthi\", \"Onam\", \"Navratri and Dussehra\", \"Diwali\", \"Christmas\", \"New Year\", \"Winter\", \"Spring\", \"Summer\", \"Monsoon\", \"Kids\", \"Electronics\", \"Car and bike\", \"Home decor\", \"Kitchen\", \"Cleaning\", \"Beauty\", \"Health\", \"Fashion\", \"Mega Deals\"]" }] }
+      { key: "link_search", name: "Opens a search for", type: "single_line_text_field", required: false, description: "Search words, letters and numbers only, up to 40 characters.", validations: [{ name: "max", value: "40" }] }
+      { key: "show_on", name: "Show on", type: "single_line_text_field", required: false, description: "All themes, or only while one theme is on screen. Empty means All themes.", validations: [{ name: "choices", value: "[\"All themes\", \"Everyday (plain MaxSmile look)\", \"Lohri and Sankranti\", \"Republic Day\", \"Valentine's Day\", \"Eid\", \"Holi\", \"Independence Day\", \"Raksha Bandhan\", \"Ganesh Chaturthi\", \"Onam\", \"Navratri and Dussehra\", \"Diwali\", \"Christmas\", \"New Year\", \"Winter\", \"Spring\", \"Summer\", \"Monsoon\", \"Kids\", \"Electronics\", \"Car and bike\", \"Home decor\", \"Kitchen\", \"Cleaning\", \"Beauty\", \"Health\", \"Fashion\"]" }] }
+      { key: "start_date", name: "Start date", type: "date", required: false, description: "First day it shows. Empty means from now." }
+      { key: "end_date", name: "End date", type: "date", required: false, description: "Last day it shows. Empty means no end." }
+      { key: "sort_order", name: "Order", type: "number_integer", required: false, description: "Smaller numbers come first. Empty means 100.", validations: [{ name: "min", value: "0" }, { name: "max", value: "9999" }] }
+    ]
+  }) {
+    metaobjectDefinition { id type name }
+    userErrors { field message code }
+  }
+}
+
+mutation CreateAppHomeSection {
+  metaobjectDefinitionCreate(definition: {
+    type: "app_home_section"
+    name: "App home section"
+    description: "One entry per home section you want to hide or move. Sections without an entry stay as they are."
+    displayNameKey: "section"
+    access: { storefront: PUBLIC_READ }
+    fieldDefinitions: [
+      { key: "section", name: "Section", type: "single_line_text_field", required: true, description: "Which part of the home page.", validations: [{ name: "choices", value: "[\"Category icons and theme tiles\", \"Big banners\", \"Recently viewed\", \"Offers for you\", \"Mega Deals (only while a sale is live)\", \"Festival or season picks\", \"Lightning deals\", \"Shop videos\", \"Shop by price\", \"Best sellers\", \"Split banner\", \"Category rows, part 1\", \"Deal of the day\", \"New arrivals\", \"Free delivery banner\", \"Category rows, part 2\", \"Watch and shop videos\", \"Combo offer\", \"Category rows, part 3\", \"Trending grid\"]" }] }
+      { key: "show", name: "Show on home", type: "boolean", required: false, description: "Off hides the section. Empty means on." }
+      { key: "sort_order", name: "Order", type: "number_integer", required: false, description: "Default places are 10, 20, 30 and so on, in the list order. 15 puts a section between the first and second. Empty keeps its place.", validations: [{ name: "min", value: "0" }, { name: "max", value: "9999" }] }
+    ]
+  }) {
+    metaobjectDefinition { id type name }
+    userErrors { field message code }
+  }
+}
+
+mutation CreateAppFestival {
+  metaobjectDefinitionCreate(definition: {
+    type: "app_festival"
+    name: "App festival"
+    description: "A festival date for the app calendar. Adds a year (for example 2028) or corrects a built-in date. Status Active uses it, Draft ignores it."
+    displayNameKey: "name"
+    access: { storefront: PUBLIC_READ }
+    capabilities: { publishable: { enabled: true } }
+    fieldDefinitions: [
+      { key: "name", name: "Name", type: "single_line_text_field", required: true, description: "For your team, for example Diwali 2028.", validations: [{ name: "max", value: "40" }] }
+      { key: "theme", name: "Festival look", type: "single_line_text_field", required: true, description: "The festival theme the app shows.", validations: [{ name: "choices", value: "[\"Lohri and Sankranti\", \"Republic Day\", \"Valentine's Day\", \"Eid\", \"Holi\", \"Independence Day\", \"Raksha Bandhan\", \"Ganesh Chaturthi\", \"Onam\", \"Navratri and Dussehra\", \"Diwali\", \"Christmas\", \"New Year\"]" }] }
+      { key: "festival_date", name: "Festival date", type: "date", required: true, description: "The festival day itself." }
+      { key: "start_date", name: "Theme starts on", type: "date", required: false, description: "Optional. Empty means 15 days before the festival. At most 60 days before." }
+      { key: "end_date", name: "Theme ends on", type: "date", required: false, description: "Optional. Empty means 2 days after the festival. At most 30 days after." }
+      { key: "app_icon", name: "App icon", type: "single_line_text_field", required: false, description: "The home-screen icon while this festival is on. Empty means Same as the theme.", validations: [{ name: "choices", value: "[\"Same as the theme\", \"Plain MaxSmile icon\", \"Christmas\", \"New Year\", \"Winter\", \"Valentine's Day\", \"Holi\", \"Summer\", \"Monsoon\", \"Independence Day\", \"Raksha Bandhan\", \"Onam\", \"Navratri\", \"Diwali\"]" }] }
+      { key: "show", name: "Show this festival", type: "boolean", required: false, description: "Off removes this festival in that year, including a built-in one. Empty means on." }
+    ]
+  }) {
+    metaobjectDefinition { id type name }
+    userErrors { field message code }
+  }
+}

@@ -12,7 +12,7 @@ same section names, data fields and theme tokens.
 - Without `EXPO_PUBLIC_STOREFRONT_TOKEN` the app runs in preview mode on `src/data/catalog.json`
   (real MaxSmile products, prices, photos and reviews, read on 13 Dec 2026).
 - With the token it reads live products through the Shopify Storefront API (`src/lib/shopify.ts`).
-- Theme, home section order, offers, loyalty rules and video matches come from App Manager metaobjects.
+- Theme override, home banners, home section order, the first-order strip and festival dates come from Shopify metaobjects (`app_settings`, `app_banner`, `app_home_section`, `app_festival`), read with the public Storefront token; see `tools/shopify/README.md` and `docs/dashboard-guide.md`. Without a token the app uses its built-in defaults.
 
 ## Checkout
 `src/app/checkout.tsx` opens the store's own checkout on maxsmile.in in a WebView and hands it the cart.

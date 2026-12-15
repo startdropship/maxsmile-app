@@ -49,3 +49,43 @@ adb logcat -c || true; run socks "/--/?start=home&ph=grip-yoga-moisturizing-sock
 for h in portable-mini-room-heater-cozy-comfort-anywhere-anytime-2 xank-wireless-earbuds-pro multicolor-plain-lcd-writing-screen-tablet-drawing-board portable-12v-tyre-inflator electric-kettle-silicone-foldable-electric-water-kettle-600-ml hyaluronic-acid-hydrating-lotion unisex-bamboo-charcoal-elastic-warm-knee-sleeves-2 7-in-1-vegetable-chopper 3-in-1-multifunctional-cleaning-brush electric-usb-rechargeable-citrus-juicer portable-air-activated-heating-patches; do fb "/--/?start=home&ph=$h"; done
 echo "==DIED"; timeout 30 adb logcat -d | grep -E "exponent.*(app died|has died)" | tail -5
 echo "==ALIVE"; adb shell getprop sys.boot_completed || echo "emulator gone"
+
+# Checkout look: with one item in the cart, open the checkout sheet, picture its first
+# screen (and its payment choices if they show without entering anything), then close it.
+# It types nothing (no phone, email, address or OTP) and never presses a pay or
+# place-order button: the only taps are Add to cart, In cart, Proceed to checkout and the
+# sheet's own Back. A failure here only ends this block; the screens above are saved.
+dumpui(){ for i in 1 2 3; do timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 && timeout 20 adb exec-out cat /sdcard/u.xml > /tmp/u.xml 2>/dev/null && [ -s /tmp/u.xml ] && return 0; sleep 3; done; return 1; }
+pick(){ dumpui || return 1; python3 tools/emu/uipick.py /tmp/u.xml "$W" "$H" "$@"; }
+tapPick(){ xy=$(pick tap "$1" "$2") || { echo "not found: $1"; return 1; }; adb shell input tap $xy; echo "tapped $1 at $xy"; }
+kbd(){ timeout 20 adb shell dumpsys input_method 2>/dev/null | grep -q "mInputShown=true"; }
+CO_OPEN=0
+cocheck(){
+  run co "/--/?start=home&ph=electric-usb-rechargeable-citrus-juicer" 0
+  sleep 20
+  tapPick '^Add( [0-9]+)? to cart$' page || return 1
+  sleep 4
+  tapPick '^In cart' page || return 1
+  sleep 6
+  timeout 40 adb exec-out screencap -p > shots/and_co_0cart.png
+  tapPick '^Proceed to checkout' page || return 1
+  sleep 30
+  timeout 40 adb exec-out screencap -p > shots/and_co_1.png
+  pick sheet || { echo "checkout sheet not seen"; return 1; }
+  CO_OPEN=1
+  if pick pay; then echo "payment choices on the first screen (and_co_1)"; return 0; fi
+  # one scroll down the sheet, only while no keyboard is up (a swipe on a keyboard could type)
+  if kbd; then echo "keyboard is up: no scroll, nothing typed"; return 0; fi
+  adb shell input swipe $((W/2)) $((H*60/100)) $((W/2)) $((H*30/100)) 700; sleep 4
+  if pick pay; then timeout 40 adb exec-out screencap -p > shots/and_co_2pay.png; else echo "no payment choices without entering details"; fi
+}
+coclose(){
+  [ "$CO_OPEN" = 1 ] || return 0
+  tapPick '^Back$' native && sleep 3
+  if pick sheet >/dev/null 2>&1; then echo "sheet still open"; else timeout 40 adb exec-out screencap -p > shots/and_co_3closed.png; echo "sheet closed"; fi
+}
+if [ "$(timeout 20 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then
+  echo "==CHECKOUT LOOK"; cocheck || echo "checkout look stopped early"; coclose || true
+  adb shell am force-stop host.exp.exponent || true
+fi
+true

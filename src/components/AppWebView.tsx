@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 import APP_HTML from '../web/appHtml';
+import { pageSettingsJson, useHomeSettings } from '../lib/appSettings';
 import store from '../../stores/active';
 import AccountSheet from './AccountSheet';
 import CheckoutSheet, { type CheckoutLine } from './CheckoutSheet';
@@ -35,9 +36,19 @@ export function hostOf(url: string): string {
   return m ? m[1].toLowerCase() : '';
 }
 
-// What the page may open outside the app: WhatsApp, phone, mail, or an https page on a known site.
+// The one address the page may open a new email to: the store's support inbox. A product
+// question falls back to this when the store's contact form refuses the post (its bot check).
+export const SUPPORT_EMAIL = `support@${store.domain}`;
+const SUPPORT_MAILTO = new RegExp(
+  `^mailto:${SUPPORT_EMAIL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\?(subject|body)=[^&#]*(&(subject|body)=[^&#]*)?)?$`,
+  'i',
+);
+
+// What the page may open outside the app: WhatsApp, phone, an email to the store's support
+// address only (subject and body, no other recipients), or an https page on a known site.
 export function canOpen(url: string): boolean {
-  if (/^(whatsapp:\/\/|tel:|mailto:)/i.test(url)) return true;
+  if (/^(whatsapp:\/\/|tel:)/i.test(url)) return true;
+  if (/^mailto:/i.test(url)) return url.length <= 4000 && SUPPORT_MAILTO.test(url);
   return /^https:\/\//i.test(url) && OPEN_HOSTS.includes(hostOf(url));
 }
 
@@ -69,10 +80,21 @@ export default function AppWebView() {
     return () => clearTimeout(t);
   }, [ready]);
 
+  // Settings from Shopify admin (checked and escaped in appSettings.ts, checked again by the
+  // page). The copy known at start goes in before the page runs; later copies are applied live.
+  // The page ignores a copy it already has, so sending it again is harmless.
+  const pageSet = pageSettingsJson(useHomeSettings());
+  const startSet = useRef(pageSet).current;
+  const latestSet = useRef(pageSet);
+  latestSet.current = pageSet;
+  const applySet = useCallback((json: string) => ref.current?.injectJavaScript(`window.__applySet&&window.__applySet(${json});true;`), []);
   const injected = useMemo(
-    () => `window.__INSETS=${JSON.stringify({ top: insets.top, bottom: insets.bottom })};window.__PREVIEW=${PREVIEW ? 'true' : 'false'};window.__BK=${JSON.stringify(BRIDGE_KEY)};true;`,
-    [insets.top, insets.bottom],
+    () => `window.__INSETS=${JSON.stringify({ top: insets.top, bottom: insets.bottom })};window.__PREVIEW=${PREVIEW ? 'true' : 'false'};window.__BK=${JSON.stringify(BRIDGE_KEY)};window.__APPSET=${startSet};true;`,
+    [insets.top, insets.bottom, startSet],
   );
+  useEffect(() => {
+    if (ready) applySet(pageSet);
+  }, [ready, pageSet, applySet]);
 
   // Keep the page's safe areas in step if they change (rotation, etc.)
   useEffect(() => {
@@ -157,7 +179,10 @@ export default function AppWebView() {
         injectedJavaScriptBeforeContentLoaded={injected}
         onMessage={onMessage}
         onShouldStartLoadWithRequest={onShouldStart}
-        onLoadEnd={() => setReady(true)}
+        onLoadEnd={() => {
+          setReady(true);
+          applySet(latestSet.current); // also after the page reloads
+        }}
         style={s.web}
         contentInsetAdjustmentBehavior="never"
         automaticallyAdjustContentInsets={false}

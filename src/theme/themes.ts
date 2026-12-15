@@ -53,10 +53,10 @@ export const SEASONS = catalog.seasons as [string, string, string, string][];
 /**
  * Festival schedule (2026–2028). A theme starts `lead` days before the festival
  * (15 to 20, set in App Manager) and ends 2 days after. Navratri starts 20 days ahead;
- * Diwali starts the day after Dussehra. The live app reads this list from the
- * App Manager metaobject `app_theme_schedule`, so it can change without an app update.
+ * Diwali starts the day after Dussehra. Festivals added in Shopify admin (metaobject
+ * `app_festival`, see src/lib/appSettings.ts) are merged into this list at launch.
  */
-export const FESTIVALS: { id: string; date: string; label: string; start?: string; end?: string; fixedLead?: number }[] = [
+export const FESTIVALS: Festival[] = [
   { id: 'christmas', date: '2026-12-25', label: '25 Dec 2026' },
   { id: 'newyear', date: '2027-01-01', label: '1 Jan' },
   { id: 'sankranti', date: '2027-01-14', label: '13 to 15 Jan' },
@@ -85,8 +85,10 @@ export const seasonOf = (t: Date) => {
   return 'winter';
 };
 
-export const schedule = (lead = 15) =>
-  FESTIVALS.map((f) => {
+export type Festival = { id: string; date: string; label: string; start?: string; end?: string; fixedLead?: number; icon?: string };
+
+export const schedule = (lead = 15, list: readonly Festival[] = FESTIVALS) =>
+  list.map((f) => {
     const d = day(f.date);
     const l = f.fixedLead ?? lead;
     return {
@@ -97,11 +99,17 @@ export const schedule = (lead = 15) =>
     };
   });
 
-/** Festival if one is on (the nearest upcoming one wins), else the season. */
-export const autoTheme = (now: Date, lead = 15) => {
+/** The festival whose theme is on that day (the nearest upcoming one wins), or null. */
+export const activeFestival = (now: Date, lead = 15, list: readonly Festival[] = FESTIVALS) => {
   const t = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const active = schedule(lead).filter((x) => x.starts <= t && t <= x.ends);
-  if (!active.length) return seasonOf(t);
+  const active = schedule(lead, list).filter((x) => x.starts <= t && t <= x.ends);
+  if (!active.length) return null;
   const upcoming = active.filter((x) => x.day >= t).sort((a, b) => +a.day - +b.day);
-  return (upcoming[0] ?? active.sort((a, b) => +b.day - +a.day)[0]).id;
+  return upcoming[0] ?? active.sort((a, b) => +b.day - +a.day)[0];
+};
+
+/** Festival if one is on (the nearest upcoming one wins), else the season. */
+export const autoTheme = (now: Date, lead = 15, list: readonly Festival[] = FESTIVALS) => {
+  const f = activeFestival(now, lead, list);
+  return f ? f.id : seasonOf(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
 };

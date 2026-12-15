@@ -1,7 +1,9 @@
 /**
  * Seasonal home-screen icon. The icon follows the same calendar as the in-app themes
- * (autoTheme in src/theme/themes.ts: festival windows from FESTIVALS, else the season from
- * catalog.seasons), so the icon and the app's look always change on the same day.
+ * (festival windows from FESTIVALS plus the festivals added in Shopify admin, else the season
+ * from catalog.seasons; a "Theme to show" picked in Shopify admin wins), so the icon and the
+ * app's look always change on the same day. A festival added in Shopify admin can pick its own
+ * icon or the plain one. See src/lib/appSettings.ts.
  *
  * Only works in a store build (EAS / prebuild), where the expo-alternate-app-icons config plugin
  * has put the icons into the native project. In Expo Go and on the web the native module is
@@ -9,7 +11,8 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState, AppStateStatus, Platform } from 'react-native';
-import { autoTheme } from '../theme/themes';
+import { currentAppSettings, festivalOn, onAppSettings, overrideOn, type HomeSettings } from './appSettings';
+import { seasonOf } from '../theme/themes';
 
 /**
  * Theme id -> alternate icon name in app.json (plugin "expo-alternate-app-icons").
@@ -30,13 +33,24 @@ export const SEASON_ICONS: Readonly<Record<string, string>> = {
   diwali: 'Diwali',
 };
 
+const ICON_NAMES = new Set(Object.values(SEASON_ICONS));
+
 /**
  * The alternate icon for a day, or null for the default icon.
  * Same windows as the in-app themes: a festival starts `lead` days ahead (15 by default)
  * and ends 2 days after; Navratri and Diwali have fixed windows; otherwise the season.
+ * Settings from Shopify admin (theme override, extra festivals and their icon) are used.
  */
-export function iconForDate(date: Date, lead = 15): string | null {
-  return SEASON_ICONS[autoTheme(date, lead)] ?? null;
+export function iconForDate(date: Date, lead = 15, set: HomeSettings = currentAppSettings()): string | null {
+  const ov = overrideOn(date, set);
+  if (ov) return SEASON_ICONS[ov] ?? null;
+  const f = festivalOn(date, set, lead);
+  if (f) {
+    if (f.icon === 'none') return null;
+    if (f.icon && ICON_NAMES.has(f.icon)) return f.icon;
+    return SEASON_ICONS[f.id] ?? null;
+  }
+  return SEASON_ICONS[seasonOf(new Date(date.getFullYear(), date.getMonth(), date.getDate()))] ?? null;
 }
 
 type IconModule = {
@@ -106,7 +120,14 @@ export function startSeasonIcon(lead = 15): () => void {
     const sub = AppState.addEventListener('change', (s: AppStateStatus) => {
       if (Platform.OS === 'ios' ? s === 'active' : s === 'background') void syncSeasonIcon(new Date(), lead);
     });
-    return () => sub.remove();
+    // New settings from Shopify (iOS only changes the icon while the app is on screen).
+    const off = onAppSettings(() => {
+      if (Platform.OS === 'ios' && AppState.currentState === 'active') void syncSeasonIcon(new Date(), lead);
+    });
+    return () => {
+      sub.remove();
+      off();
+    };
   } catch {
     return () => {};
   }

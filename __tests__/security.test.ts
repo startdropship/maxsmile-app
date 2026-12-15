@@ -2,7 +2,7 @@
 jest.mock('react-native-webview', () => ({ WebView: () => null }));
 
 import APP_HTML from '../src/web/appHtml';
-import { BRIDGE_KEY, canOpen, hostOf, readBridge } from '../src/components/AppWebView';
+import { BRIDGE_KEY, canOpen, hostOf, readBridge, SUPPORT_EMAIL } from '../src/components/AppWebView';
 import { isAccountHost } from '../src/components/AccountSheet';
 import { isOrderDone, isPaymentPage } from '../src/lib/checkout';
 
@@ -93,5 +93,38 @@ describe('checkout and account sheets', () => {
     expect(isAccountHost('account.maxsmile.in')).toBe(true);
     expect(isAccountHost('shopify.com')).toBe(true);
     expect(isAccountHost('evil.example')).toBe(false);
+  });
+});
+
+describe('product questions reach the store', () => {
+  const who = pageFn<(v: unknown) => { email?: string; phone?: string } | null>('__qaWho');
+  const mail = pageFn<(to: string, name: string, url: string, q: string, c: { email?: string; phone?: string } | null) => string>('__qaMail');
+  test('the page posts to the store contact form and only says sent when Shopify confirms', () => {
+    expect(APP_HTML).toContain("fetch('/contact',{method:'POST'");
+    expect(APP_HTML).toContain("f.append('form_type','contact')");
+    expect(APP_HTML).toContain('contact_posted=true');
+    expect(APP_HTML).not.toContain('QAQ.push(');
+  });
+  test('a reply address is checked lightly', () => {
+    expect(who(' asha@example.com ')).toEqual({ email: 'asha@example.com' });
+    expect(who('98765 43210')).toEqual({ phone: '+919876543210' });
+    expect(who('+91-98765-43210')).toEqual({ phone: '+919876543210' });
+    expect(who('12345')).toBeNull();
+    expect(who('a@b')).toBeNull();
+    expect(who('<x>@example.com')).toBeNull();
+    expect(who('')).toBeNull();
+  });
+  test('the email fallback goes only to the support address, and the app opens only that', () => {
+    expect(SUPPORT_EMAIL).toBe('support@maxsmile.in');
+    const u = mail(SUPPORT_EMAIL, 'Juicer & more', 'https://maxsmile.in/products/juicer', 'Does it work? cc=x@evil.example&bcc=y', { email: 'a@b.co' });
+    expect(u.startsWith('mailto:support@maxsmile.in?subject=')).toBe(true);
+    expect(canOpen(u)).toBe(true);
+    expect(canOpen('mailto:support@maxsmile.in')).toBe(true);
+    expect(canOpen('mailto:someone@evil.example')).toBe(false);
+    expect(canOpen('mailto:support@maxsmile.in,someone@evil.example')).toBe(false);
+    expect(canOpen('mailto:support@maxsmile.in?cc=someone@evil.example')).toBe(false);
+    expect(canOpen('mailto:support@maxsmile.in?subject=a&bcc=someone@evil.example')).toBe(false);
+    expect(canOpen('mailto:support@maxsmile.in.evil.example')).toBe(false);
+    expect(canOpen('mailto:support@maxsmile.in?body=' + 'a'.repeat(5000))).toBe(false);
   });
 });

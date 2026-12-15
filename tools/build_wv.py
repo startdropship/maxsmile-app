@@ -1146,6 +1146,86 @@ s = s.replace(BRIDGE, '<script>window.STORE=' + STORE_JS + ';</script>\n' + BRID
 s = s.replace(BRIDGE, '<script>window.__VID=' + json.dumps(VIDS, sort_keys=True) + ';</script>\n' + BRIDGE, 1)
 s = s.replace(BRIDGE, '<script>window.__IMG=' + json.dumps(imgmap, sort_keys=True) + ';</script>\n' + BRIDGE, 1)
 
+# product questions 15 Dec: a shopper's question reaches the store. It is posted to the store's own
+# Shopify contact form (Shopify emails it to the support inbox, free). If the post is refused or
+# challenged (bot check), the shopper's email app opens with the question to the support address.
+# The success message shows only when the store's form reports contact_posted=true.
+must('<div class="qaAsk"><input id="qaIn" class="qaIn" placeholder="Ask about size, use or delivery" aria-label="Your question" maxlength="200"><button data-qaask="${k}">Ask</button></div></div>',
+     '<div class="qaAsk qaAsk2"><input id="qaIn" class="qaIn" placeholder="Ask about size, use or delivery" aria-label="Your question" maxlength="300"><div class="qaRow"><input id="qaWho" class="qaIn" placeholder="Your email or mobile, for our reply" aria-label="Your email or mobile number" maxlength="80" autocomplete="email"><button data-qaask="${k}">Ask</button></div><p id="qaNote" class="qaNote" role="status" aria-live="polite"></p></div></div>')
+must('No questions yet. Ask one and the MaxSmile team will answer here.', 'No questions yet. Ask one and we will reply by email or phone.')
+must("if(t.dataset.qaask){const el=document.getElementById('qaIn');const q=(el&&el.value||'').trim();if(q.length<5){toast('Please type your question');return}QAQ.push({k:t.dataset.qaask,q:q.slice(0,200)});el.value='';toast('Thanks. The MaxSmile team will answer here soon');return}",
+     "if(t.dataset.qaask){const el=document.getElementById('qaIn'),wh=document.getElementById('qaWho');if(window.__askQ)__askQ(t.dataset.qaask,el&&el.value,wh&&wh.value);return}")
+must('</head>', '<style>.qaAsk2{flex-direction:column}.qaRow{display:flex;gap:8px}.qaRow .qaIn{flex:1}.qaAsk button:disabled{opacity:.55}'
+     '.qaNote{margin:0;font-size:12.5px;line-height:1.4;color:#5c5560}.qaNote:empty{display:none}.qaNote.ok{color:#0a7a3d;font-weight:600}</style>\n</head>')
+QASCRIPT = r"""<script>
+window.__qaWho=function(v){v=String(v==null?'':v).replace(/\s+/g,' ').trim().slice(0,80);if(!v)return null;if(/^[^\s@<>"'(),;:\\\[\]]{1,64}@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z]{2,24}$/i.test(v))return {email:v};var d=v.replace(/[\s().-]/g,'');if(/^(?:\+?91|0)?[6-9]\d{9}$/.test(d))return {phone:'+91'+d.slice(-10)};return null};
+window.__qaMail=function(to,name,url,q,c){var body='Product: '+name+'\nLink: '+url+'\n\nQuestion: '+q+(c?'\n\nReply to: '+(c.email||c.phone):'');return 'mailto:'+to+'?subject='+encodeURIComponent(('Question about '+name).slice(0,120))+'&body='+encodeURIComponent(body)};
+(function(){
+ /* Product questions go to the store's own contact form; a refused or challenged post opens the shopper's email app instead. */
+ var busy=0,last=0;
+ function clean(v,n){return String(v==null?'':v).replace(/[\u0000-\u001f\u007f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,n)}
+ function dom(){var d=window.STORE&&STORE.domain;return /^[a-z0-9.-]+$/.test(String(d||''))?d:'maxsmile.in'}
+ function link(k){var p=(window.P||{})[k]||{},m=(window.__VID||{})[k]||{},h=String(m.h||p.h||'');
+  return (window.__HOK&&__HOK.test(h))?'https://'+dom()+'/products/'+encodeURIComponent(h):'https://'+dom()+'/search?q='+encodeURIComponent(__ux(p.n||''))}
+ function say(t,ok){var n=document.getElementById('qaNote');if(n){n.textContent=t;n.className='qaNote'+(ok?' ok':'')}if(typeof toast==='function')toast(t)}
+ function openMail(u){if(window.ReactNativeWebView)__post({t:'open',url:u});else{try{window.open(u,'_blank')}catch(e){}}}
+ window.__askQ=function(k,qRaw,cRaw){
+  if(busy)return;var p=(window.P||{})[k];if(!p)return;
+  var q=clean(qRaw,300);if(q.length<10){say('Please write a little more so we can answer it.');return}
+  if(/https?:\/\/|www\./i.test(q)){say('Please leave out links.');return}
+  var c=__qaWho(cRaw);if(!c){say('Add your email or 10-digit mobile number so we can reply.');return}
+  if(Date.now()-last<20000){say('Please wait a few seconds before asking again.');return}
+  var name=clean(__ux(p.n),150),url=link(k);
+  var f=new URLSearchParams();f.append('form_type','contact');f.append('utf8','✓');
+  if(c.email)f.append('contact[email]',c.email);if(c.phone)f.append('contact[phone]',c.phone);
+  f.append('contact[body]','Product question from the MaxSmile app\nProduct: '+name+'\nLink: '+url+'\nQuestion: '+q+(c.phone?'\nReply on: '+c.phone:''));
+  busy=1;last=Date.now();var btn=document.querySelector('[data-qaask]');if(btn)btn.disabled=true;
+  var ac=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ac)ac.abort()},15000);
+  function done(){clearTimeout(tm);busy=0;var b=document.querySelector('[data-qaask]');if(b)b.disabled=false}
+  fetch('/contact',{method:'POST',body:f,credentials:'same-origin',redirect:'follow',signal:ac?ac.signal:undefined})
+   .then(function(r){var u=String(r.url||'');if(!(r.ok&&r.redirected&&/[?&]contact_posted=true(?:[&#]|$)/.test(u)&&!/\/challenge/.test(u)))throw 0;
+    var a=document.getElementById('qaIn');if(a)a.value='';
+    say(c.email?'Question sent. We reply by email.':'Question sent. We will reply on your mobile.',1)})
+   .catch(function(){openMail(__qaMail('support@'+dom(),name,url,q,c));say('We could not send it from here, so your email app is opening with your question. Press Send there to reach us.')})
+   .then(done,done)};
+})();
+</script>"""
+must('<script>\n{', QASCRIPT + '\n<script>\n{')
+
+# App settings 15 Dec: theme, banners, home sections and festival dates from Shopify admin
+# (metaobjects app_settings, app_banner, app_home_section, app_festival; see src/lib/appSettings.ts).
+# The app checks and escapes every value, then passes it in window.__APPSET (before the page runs)
+# or window.__applySet(...) (later). The page checks it all again here. With no settings, nothing
+# changes: the built-in calendar (RAWS), the design's banners and the default section order stay.
+SETFN = r"""window.__cleanSet=function(r,thk,hlk){var o={ov:null,first:true,own:false,bn:[],hl:null,fest:[]};if(!r||typeof r!=='object'||r.v!==1)return o;var D=/^\d{4}-\d{2}-\d{2}$/,K=/^[a-z]{2,14}$/,H=/^(?!__proto__$)[\p{L}\p{N}_-]{1,255}$/u,Q=/^[\p{L}\p{N} -]{1,40}$/u,IM=/^https:\/\/cdn\.shopify\.com\/[^\s"'<>()\\`]+$/;var dt=function(v){return typeof v==='string'&&D.test(v)?v:''};var key=function(v){return typeof v==='string'&&K.test(v)&&thk.indexOf(v)>=0?v:''};var tx=function(v,n){if(typeof v!=='string')return '';v=v.replace(/&#(\d{1,7});/g,function(m,c){c=+c;return c>0&&c<1114112?String.fromCodePoint(c):''});return Array.from(v.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g,' ').replace(/\s+/g,' ').trim()).slice(0,n).join('').replace(/[&<>"'`]/g,function(c){return '&#'+c.charCodeAt(0)+';'})};var ar=function(v,n){return Array.isArray(v)?v.slice(0,n).filter(function(x){return x&&typeof x==='object'}):[]};if(r.ov&&typeof r.ov==='object'&&key(r.ov.k))o.ov={k:r.ov.k,u:dt(r.ov.u)};o.first=r.first!==false;o.own=r.own===true;ar(r.bn,20).forEach(function(b){var t=tx(b.t,40),im=typeof b.img==='string'&&b.img.length<600&&IM.test(b.img)?b.img:'';if(!t&&!im)return;var on=b.on==='all'?'all':key(b.on);if(!on)return;var f=dt(b.f),e=dt(b.e);if(f&&e&&e<f)return;var lk=null,L=b.lk;if(L&&typeof L==='object'&&typeof L.v==='string'){if((L.y==='p'||L.y==='c')&&H.test(L.v))lk={y:L.y,v:L.v};else if(L.y==='t'&&key(L.v))lk={y:'t',v:L.v};else if(L.y==='q'&&Q.test(L.v))lk={y:'q',v:L.v}}o.bn.push({t:t,s:tx(b.s,90),c:tx(b.c,18),img:im,lk:lk,on:on,f:f,e:e})});var hl=ar(r.hl,60).filter(function(x){return typeof x.k==='string'&&hlk.indexOf(x.k)>=0});if(hl.length){var m={};hl.forEach(function(x){if(!m[x.k])m[x.k]={sh:x.sh!==false,o:(typeof x.o==='number'&&Math.floor(x.o)===x.o&&x.o>=0&&x.o<=9999)?x.o:-1}});o.hl=hlk.map(function(k,i){var x=m[k];return {k:k,i:i,o:x&&x.o>=0?x.o:(i+1)*10,sh:x?x.sh:true}}).sort(function(a,b){return a.o-b.o||a.i-b.i}).filter(function(x){return x.sh}).map(function(x){return x.k});o.hl=['cats','hero'].filter(function(k){return o.hl.indexOf(k)>=0}).concat(o.hl.filter(function(k){return k!=='cats'&&k!=='hero'}));if(!o.hl.length)o.hl=null}var seen={};ar(r.fest,120).forEach(function(x){var k=key(x.k),d=dt(x.d);if(!k||!d||seen[k+':'+d.slice(0,4)])return;seen[k+':'+d.slice(0,4)]=1;var s=dt(x.s),e=dt(x.e);o.fest.push({k:k,d:d,l:tx(x.l,40),s:s&&s<=d?s:'',e:e&&e>=d?e:'',sh:x.sh!==false})});return o};
+window.__mergeFest=function(raws,ex){var t={};ex.forEach(function(e){t[e.k+':'+e.d.slice(0,4)]=1});var out=raws.filter(function(r){return !t[r[0]+':'+String(r[1]).slice(0,4)]});ex.forEach(function(e){if(e.sh)out.push([e.k,e.d,e.l||e.d,e.s||null,e.e||null])});return out.sort(function(a,b){return a[1]<b[1]?-1:a[1]>b[1]?1:0})};
+window.__setBn=function(th){var c=window.__SET;if(!c||!c.bn.length)return [];var n=simNow(),t=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');return c.bn.filter(function(b){return (b.on==='all'||b.on===th)&&(!b.f||b.f<=t)&&(!b.e||t<=b.e)})};
+window.__bnU=function(b,i,g,th){g=g||['#ca0914','#8a0614'];var tt=b.t||b.s,mo='';if(!b.img){try{if(th&&TH[th]&&TH[th].mo)mo='<span class="bnUM" aria-hidden="true">'+motif(th,104)+'</span>'}catch(e){}mo='<span class="bxRing" aria-hidden="true"></span>'+mo}return '<div class="bn bnX bnU'+(b.img?' bnUI':'')+(tt?' bnUT':'')+'" data-sbn="'+i+'" role="button" tabindex="0" aria-label="'+(tt||'Offer')+'" style="--bg:linear-gradient(125deg,'+g[0]+' 0%,'+g[1]+' 100%)">'+(b.img?'<img class="bnUP" src="'+b.img+(b.img.indexOf('?')<0?'?':'&')+'width=900" alt="" decoding="async">':mo)+(tt?'<div class="bxT">'+(b.t?'<h3>'+b.t+'</h3>':'')+(b.s?'<p>'+b.s+'</p>':'')+(b.lk?'<span class="cta">'+(b.c||'Shop now')+ic('chev')+'</span>':'')+'</div>':'')+'</div>'};
+window.__applySet=function(raw){try{var js=JSON.stringify(raw==null?null:raw);if(js===window.__setJs)return;window.__setJs=js;var c=__cleanSet(raw,Object.keys(TH),HLDEF);window.__SET=c;window.__FEST=__mergeFest(RAWS,c.fest);SCHED=[];buildSched();S.hl=c.hl||undefined;document.documentElement.classList.toggle('noFirst',!c.first);if(window.__setOn)render(false)}catch(e){}};
+document.addEventListener('click',function(e){var t=e.target&&e.target.closest&&e.target.closest('[data-sbn]');var app=document.getElementById('app');if(!t||!app||!app.contains(t))return;e.preventDefault();e.stopPropagation();var b=(window.__bnL||[])[+t.dataset.sbn];if(!b||!b.lk)return;var v=b.lk.v;if(b.lk.y==='p'){if(window.__openH)__openH(v)}else if(b.lk.y==='c'){S.lc={h:v,n:b.t||''};S.lty='';S.lmax=0;S.nn={};go('lcol')}else if(b.lk.y==='t'){if(TH[v]){if(S.scr==='home'&&window.__htab)__htab(v);else{S.htab=v;go('home')}}}else if(b.lk.y==='q'){S.sq=v;go('search')}},true);
+if(window.__APPSET)__applySet(window.__APPSET);try{delete window.__APPSET}catch(e){}
+"""
+must("window.S=S;window.TH=TH;window.render=render;\nrender(true);fit();\n}",
+     "window.S=S;window.TH=TH;window.render=render;\n" + SETFN + "render(true);fit();window.__setOn=1;\n}")
+# the festival calendar: built-in dates (RAWS) plus the ones added in Shopify admin
+must("let SCHED=[];function buildSched(){const L=S.lead||15;SCHED=RAWS.map(",
+     "let SCHED=[];function buildSched(){const L=S.lead||15;SCHED=(window.__FEST||RAWS).map(")
+# "Theme to show" in Shopify admin wins over the calendar until its end date
+must("function autoTheme(now){if(!SCHED.length)buildSched();const t=new Date(now.getFullYear(),now.getMonth(),now.getDate());",
+     "function autoTheme(now){if(!SCHED.length)buildSched();const t=new Date(now.getFullYear(),now.getMonth(),now.getDate());"
+     "{const o=window.__SET&&__SET.ov;if(o&&TH[o.k]&&(!o.u||t<=new Date(o.u+'T00:00:00')))return o.k}")
+# own banners first; "Show only my banners" hides the built-in ones while one of yours is live
+must("const L=banners(th&&TH[th]&&TH[th].pal?th:false);",
+     "const U=window.__setBn?__setBn(th||'default'):[];window.__bnL=U;const L=U.length&&window.__SET&&__SET.own?[]:banners(th&&TH[th]&&TH[th].pal?th:false);")
+must('return `<div class="banners" id="bns">${L.map((b,i)=>{',
+     'return `<div class="banners" id="bns">${U.map((b,i)=>__bnU(b,i,BG[i%BG.length],th)).join(\'\')}${L.map((b,i)=>{')
+must('<div class="dots" id="dots">${L.map((x,i)=>`<i class="${i===0?\'on\':\'\'}"></i>`).join(\'\')}</div>`};',
+     '<div class="dots" id="dots">${U.concat(L).map((x,i)=>`<i class="${i===0?\'on\':\'\'}"></i>`).join(\'\')}</div>`};')
+must('</head>', '<style id="appSet">#bns .bn.bnU .bnUP{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;border-radius:inherit}'
+     '#bns .bn.bnU .bxT{max-width:72%;z-index:2}#bns .bn.bnUI.bnUT::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:inherit;'
+     'background:linear-gradient(90deg,rgba(0,0,0,.5),rgba(0,0,0,.12) 62%,rgba(0,0,0,0))}#bns .bn.bnU{cursor:pointer}#bns .bn.bnU .bnUM{position:absolute;right:20px;bottom:18px;z-index:1;opacity:.95;filter:drop-shadow(0 6px 10px rgba(0,0,0,.25))}'
+     '.noFirst .appStrip,.noFirst .crStrip{display:none!important}</style>\n</head>')
+
 # 8. Security (audit M1, M3, L3, L8). Runs last, on the finished page.
 # M1: text from the store (product, type, tag and collection names, description text) is
 # HTML-escaped once where it enters; product and collection images are taken only from

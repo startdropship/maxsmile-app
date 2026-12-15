@@ -1,9 +1,12 @@
 import React, { createContext, useContext, useMemo, useState } from 'react';
-import { THEMES, Theme, autoTheme } from './themes';
+import { THEMES, Theme } from './themes';
+import { themeOn, useHomeSettings } from '../lib/appSettings';
 
 /**
- * Which theme is live. In the live app `mode`, `manualTheme`, `lead` and the Mega Deals
- * window come from the App Manager metaobject `app_settings` (read through the Storefront API).
+ * Which theme is live for the native screens. In auto mode it follows the same rule as the
+ * shopper page: "Theme to show" from the Shopify `app_settings` entry while it applies, else the
+ * festival calendar (built-in dates plus `app_festival` entries), else the season. `manualTheme`,
+ * `megaLive` and `previewDate` are for test builds only.
  */
 type Settings = { mode: 'auto' | 'manual'; manualTheme: string; lead: number; megaLive: boolean; previewDate?: string };
 
@@ -13,11 +16,12 @@ const ThemeCtx = createContext<Ctx | null>(null);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [settings, set] = useState<Settings>({ mode: 'auto', manualTheme: 'default', lead: 15, megaLive: false });
+  const home = useHomeSettings();
   const value = useMemo<Ctx>(() => {
     const now = settings.previewDate ? new Date(`${settings.previewDate}T09:00:00`) : new Date();
-    const id = settings.megaLive ? 'mega' : settings.mode === 'auto' ? autoTheme(now, settings.lead) : settings.manualTheme;
+    const id = settings.megaLive ? 'mega' : settings.mode === 'auto' ? themeOn(now, home, settings.lead) : settings.manualTheme;
     return { theme: THEMES[id] ?? THEMES.default, settings, setSettings: (s) => set((o) => ({ ...o, ...s })) };
-  }, [settings]);
+  }, [settings, home]);
   return <ThemeCtx.Provider value={value}>{children}</ThemeCtx.Provider>;
 }
 
