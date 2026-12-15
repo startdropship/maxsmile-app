@@ -7,6 +7,7 @@ adb wait-for-device
 adb shell settings put global window_animation_scale 0 || true
 adb shell settings put global transition_animation_scale 0 || true
 adb shell settings put global animator_duration_scale 0 || true
+adb shell settings put global hide_error_dialogs 1 || true
 echo "installing expo go"
 adb install -r -g /tmp/expogo.apk || { echo "install failed"; exit 0; }
 adb logcat -c || true
@@ -17,7 +18,7 @@ SZ=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${SZ%x*}; H=${SZ#
 tapText(){ timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 || return 1
   b=$(timeout 20 adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -E "text=\"$1\"" | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1 | grep -o '[0-9]*')
   [ -n "$b" ] || return 1; set -- $b; adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 )); echo "tapped"; }
-cont(){ tapText Continue || true; sleep 2; timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; if timeout 20 adb shell cat /sdcard/u.xml | grep -q "Toggle performance monitor"; then adb shell input keyevent KEYCODE_BACK; echo "closed dev menu"; fi; }
+cont(){ tapText Wait >/dev/null 2>&1 && sleep 2; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true; tapText Wait >/dev/null 2>&1; tapText Continue || { sleep 4; tapText Wait >/dev/null 2>&1; tapText Continue; } || true; sleep 2; timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; if timeout 20 adb shell cat /sdcard/u.xml | grep -q "Toggle performance monitor"; then adb shell input keyevent KEYCODE_BACK; echo "closed dev menu"; fi; }
 run(){ name=$1; q=$2
   adb shell am force-stop host.exp.exponent || true; sleep 2
   adb shell am start -a android.intent.action.VIEW -d "exp://u.expo.dev/$PID/group/$GROUP$q" host.exp.exponent || true
