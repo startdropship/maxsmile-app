@@ -171,6 +171,10 @@ must("""<i class="sMic" data-voicego="1" aria-label="Search by voice">${ic('mic'
      """<i class="sMic" data-voicego="1" aria-label="Search by voice">${ic('mic')}</i></button>${window.htabs?window.htabs():''}</div>""")
 must("${megaLive()?megaBand('big'):''}", "${megaLive()||d==='mega'?megaBand('big'):''}")
 must('\nconst fzFx=k=>', """
+const syncTop=()=>{const app=document.querySelector('.app'),st=document.querySelector('.status');if(!app||!st)return;const b=document.querySelector('.screen .body'),f=b&&b.firstElementChild;const on=!!(f&&f.classList.contains('fz'));app.classList.toggle('edge',on);
+ if(on){const br=(getComputedStyle(f).getPropertyValue('--brand')||getComputedStyle(app).getPropertyValue('--brand')).trim();st.style.setProperty('--stBg',br||'#c2185b');app.classList.toggle('scrolled',b.scrollTop>60)}};
+let syT=0;const syQ=()=>{cancelAnimationFrame(syT);syT=requestAnimationFrame(syncTop)};
+new MutationObserver(syQ).observe(document.documentElement,{childList:true,subtree:true});addEventListener('resize',syQ);addEventListener('scroll',syQ,true);
 const htabsL=()=>{const now=simNow(),t=new Date(now.getFullYear(),now.getMonth(),now.getDate());const base=S.megaLive?'mega':S.theme==='auto'?autoTheme(now):S.theme;const L=[['default','All']];
  if(TH[base]&&base!=='default'&&base!=='mega'&&!TH[base].season)L.push([base,TH[base].n]);
  const se=seasonOf(t);if(se&&TH[se]&&se!==base)L.push([se,TH[se].n]);else if(TH[base]&&TH[base].season)L.push([base,TH[base].n]);
@@ -687,8 +691,14 @@ html.and .tabs{margin:0!important;border-radius:18px 18px 0 0!important;padding:
 .hHead .htabs{color:inherit}
 .ht{flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;padding:2px 11px 9px;font-size:12px;font-weight:600;color:inherit;opacity:.8;position:relative;background:none;border:0;font-family:inherit;white-space:nowrap;transition:opacity .2s}
 .htI{width:28px;height:28px;display:grid;place-items:center;transition:transform .25s}
-.htI .ic{width:21px;height:21px;stroke:currentColor}
-.htI svg.mo{width:26px;height:26px}
+.htI .ic{width:28px;height:28px;stroke:currentColor}
+.app.edge{position:relative}
+.app.edge>.status{position:absolute;top:0;left:0;right:0;z-index:40;background:transparent!important;transition:background-color .2s}
+.app.edge.scrolled>.status{background:var(--stBg,var(--brand))!important}
+.app.edge .body>.fz{padding-top:var(--sat,47px)!important}
+.htI svg.mo{width:34px;height:34px}
+.htI{display:flex;align-items:center;justify-content:center;height:36px}
+.ht{font-size:12.5px}
 .ht.on{opacity:1;font-weight:800}
 .ht.on .htI{transform:translateY(-1px) scale(1.08)}
 .ht.on::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:currentColor;animation:htU .35s cubic-bezier(.2,.8,.2,1)}
