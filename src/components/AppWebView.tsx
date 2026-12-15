@@ -52,6 +52,13 @@ export function canOpen(url: string): boolean {
   return /^https:\/\//i.test(url) && OPEN_HOSTS.includes(hostOf(url));
 }
 
+// ?add=<handle> next to ?start=...: adds one of that store product to the cart, so an automated
+// phone check can fill a cart without tapping inside the page. The handle is checked like ph=.
+export function addHandleFrom(url: string): string | null {
+  const m = /[?&]add=([a-z0-9-]{2,120})(?=$|[&#])/.exec(url);
+  return m ? m[1] : null;
+}
+
 type BridgeMsg = { k?: string; t?: string; style?: string; text?: string; url?: string; handled?: boolean; lines?: CheckoutLine[]; handle?: string; path?: string };
 
 // Reads a message from the page; null unless it is an object that carries the key.
@@ -123,6 +130,7 @@ export default function AppWebView() {
   }, []);
 
   // Open on a given screen from a link, e.g. ...?start=videos or ?start=search&q=juicer
+  // (?start=cart&add=<handle> also puts one of that product in the cart)
   useEffect(() => {
     if (!ready) return;
     Linking.getInitialURL()
@@ -142,11 +150,13 @@ export default function AppWebView() {
         const pv = /[?&]pv=([0-9]{2,4})\b/.exec(u);
         const ph = /[?&]ph=([a-z0-9-]{2,120})\b/.exec(u);
         const openH = ph ? `setTimeout(function(){window.__openH&&window.__openH(${JSON.stringify(ph[1])})},400);` : '';
+        const ad = addHandleFrom(u);
+        const addH = ad ? `setTimeout(function(){window.__addH&&window.__addH(${JSON.stringify(ad)})},300);` : '';
         const pre = (pk ? `S.prod=${JSON.stringify(pk[1])};` : '') + (ht ? `S.htab=${JSON.stringify(ht[1])};` : '') + (pv ? `S.pv=${Number(pv[1])};S.pty='';S.pn=24;` : '');
         const after = (yv ? `setTimeout(function(){var b=document.querySelector('.screen .body');if(b)b.scrollTop=${Number(yv[1])}},${ph ? 3000 : 1200});` : '') + (of ? `setTimeout(function(){var o=document.querySelector('[data-ofall]');if(o)o.click()},1600);` : '');
         const jump = after + (vi ? `setTimeout(function(){var r=document.getElementById('reel');var x=r&&r.querySelectorAll('.rl')[${vi[1]}];if(x)r.scrollTop=x.offsetTop},1500);` : '');
         ref.current?.injectJavaScript(
-          `setTimeout(function(){try{if(window.__hasScr&&!window.__hasScr(${JSON.stringify(st[1])}))return;${pre}${qv ? `S.sq=${JSON.stringify(qv)};` : ''}go(${JSON.stringify(st[1])},false);${openH}${jump}}catch(e){}},${qv ? 6000 : 1500});true;`,
+          `setTimeout(function(){try{if(window.__hasScr&&!window.__hasScr(${JSON.stringify(st[1])}))return;${pre}${qv ? `S.sq=${JSON.stringify(qv)};` : ''}go(${JSON.stringify(st[1])},false);${addH}${openH}${jump}}catch(e){}},${qv ? 6000 : 1500});true;`,
         );
       })
       .catch(() => {});

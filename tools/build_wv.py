@@ -1226,6 +1226,133 @@ must('</head>', '<style id="appSet">#bns .bn.bnU .bnUP{position:absolute;inset:0
      'background:linear-gradient(90deg,rgba(0,0,0,.5),rgba(0,0,0,.12) 62%,rgba(0,0,0,0))}#bns .bn.bnU{cursor:pointer}#bns .bn.bnU .bnUM{position:absolute;right:20px;bottom:18px;z-index:1;opacity:.95;filter:drop-shadow(0 6px 10px rgba(0,0,0,.25))}'
      '.noFirst .appStrip,.noFirst .crStrip{display:none!important}</style>\n</head>')
 
+# Fresh shopper and saved shopper data 15 Dec. A new shopper starts with an empty cart, wishlist,
+# recently viewed list, recent searches and no PIN code; the design's sample orders, sample order
+# updates and sample return items are never shown. The shopper's own cart, wishlist, recently viewed,
+# recent searches and PIN are kept in localStorage under one versioned key (ms.shopper.v1). Only
+# live store products (keys 's<id>' with a store handle) are saved, as handles and quantities; on
+# launch each handle is fetched again from /products/<handle>.json and registered through liveReg
+# (the same escaping path as window.__openH) before it goes back in the cart, wishlist or list.
+# Everything read back is checked; anything else is ignored. window.__addH(handle) adds one of a
+# live product to the cart (used by the app's add= deep link for automated phone checks).
+must('wish:new Set(["mug","hairoil","carbed","loafers"]),cart:{ship:1,juicer:1,hairoil:1}', 'wish:new Set(),cart:{}')
+must('pin:"110017",pinOk:1', 'pin:"",pinOk:1')
+must('rv:["inflator","moonlamp","juicer"]', 'rv:[],rs:[]')
+# home: the location line is true for a shopper with no PIN, and tapping it opens a PIN box
+must("""<div class="loc">${ic('pin','style="width:16px;height:16px"')}${T('Delivering to')} <b>${((edd(S.pin)||{}).loc||'')} ${S.pin}</b>${ic('down','style="width:14px;height:14px"')}</div>""",
+     """<div class="loc" data-pined role="button" tabindex="0">${ic('pin','style="width:16px;height:16px"')}${edd(S.pin)?`${T('Delivering to')} <b>${edd(S.pin).loc} ${S.pin}</b>`:`<b>Add your PIN code for delivery dates</b>`}${ic('down','style="width:14px;height:14px"')}</div>${S.pinEd?`<div class="pinChk locPin"><input id="pinIn" inputmode="numeric" maxlength="6" value="${S.pin}" aria-label="PIN code" placeholder="6-digit PIN code"><button data-pinchk>${T('Check')}</button></div>`:''}""")
+must("S.pin=v.trim();S.pinOk=1;render();", "S.pin=v.trim();S.pinOk=1;S.pinEd=0;render();")
+# cart: no PIN yet means a PIN box, not "Delivering to" and an error line
+must("""<div class="addr">${ic('pin')}<div><b>Delivering to ${S.pin}</b><br><span style="color:var(--mute)">You add your full address on the secure checkout</span></div><button data-go="back">Change</button></div>
+ ${n?`<div class="cEdd">${ic('truck')}<span>${eddLine(S.pin)}</span></div>`:''}""",
+     """<div class="addr">${ic('pin')}<div><b>${edd(S.pin)?'Delivering to '+S.pin:'Delivery address'}</b><br><span style="color:var(--mute)">${edd(S.pin)?'You add your full address on the secure checkout':'You add your PIN code and address on the secure checkout'}</span></div>${edd(S.pin)?'<button data-pined>Change</button>':''}</div>
+ ${n?(edd(S.pin)&&!S.pinEd?`<div class="cEdd">${ic('truck')}<span>${eddLine(S.pin)}</span></div>`:`<div class="cEdd">${ic('truck')}<span>Add your PIN code to see the delivery date</span></div><div class="pinChk cPin"><input id="pinIn" inputmode="numeric" maxlength="6" value="${S.pin}" aria-label="PIN code" placeholder="6-digit PIN code"><button data-pinchk>${T('Check')}</button></div>`):''}""")
+must(":'Please enter a valid Indian PIN code.'};", ":(pin?'Please enter a valid Indian PIN code.':'Add your PIN code to see the delivery date.')};")
+must('Added on the secure checkout, PIN ${S.pin}', "Added on the secure checkout${S.pin?', PIN '+S.pin:''}")
+# search: the shopper's own recent searches (none at first), with Clear
+must("""<h5>Recent searches</h5><div class="sChips">${["tyre inflator","night lamp","juicer","rain poncho"].map(x=>`<button data-sq="${x}">${ic('rotate')}${x}</button>`).join('')}</div>""",
+     """${(S.rs||[]).length?`<div class="sRsH"><h5>Recent searches</h5><button data-rsclear>Clear</button></div><div class="sChips">${S.rs.map(x=>`<button data-sq="${__hx(x)}">${ic('rotate')}${__hx(x)}</button>`).join('')}</div>`:''}""")
+# notifications: no sample order update or sample points; an empty inbox says so
+must(" const o=ORDERS[0];L.push({ic:'truck',t:'Order '+o.id+': '+o.st,m:'Arriving '+o.eta,w:'Today',go:'track'});\n", "")
+must("m:'Your cart is saved. Buy 2 and get 15% off automatically.',w:'Yesterday',go:'cart'", "m:'Your cart is saved. Buy 2 and get 15% off automatically.',w:'',go:'cart'")
+must(" L.push({ic:'heart',t:'Points added',m:'Points from your last order are in your account.',w:'2 Dec',go:'points'});return L}", " return L}")
+must('<p class="eTxt">Messages from the last 30 days stay here.</p>',
+     """${L.length?'<p class="eTxt">Messages from the last 30 days stay here.</p>':'<p class="eTxt nEmpty">No messages yet. Offers and updates will show here.</p>'}""")
+must("""${S.nRead?'':'<i class="nDot"></i>'}""", """${S.nRead||!inboxItems().length?'':'<i class="nDot"></i>'}""")
+# orders: the shopper's real orders are on the store's account pages. The design's sample order
+# detail (track) and sample return form (ret) are replaced: track asks the shopper to sign in to
+# see their orders (the same account sheet as "Sign in to see my orders"), ret shows the policy.
+_a = s.find('\nfunction track(){'); _e = s.find('\nfunction mega(){', _a)
+assert s.count('\nfunction track(){') == 1 and 0 < _a < _e and _e - _a < 6000, (_a, _e)
+s = s[:_a] + r"""
+function track(){return status()+`<div class="bar"><span class="ib" data-go="back">${ic('back')}</span><h2>Track an order</h2></div>
+ <div class="body"><div class="ordIn"><span class="ordInI">${ic('truck')}</span><b>Your order status</b><p>Sign in with the email or phone you used at checkout to see each order, its courier and its delivery status.</p><button class="btn p" data-acct="/orders">See my orders</button><small>You get a one-time code. No password needed.</small></div>
+ <div class="ordL"><button data-go="retpol">${ic('rotate')}<span><b>Returns and replacement</b><small>Within 5 days for a damaged or wrong item</small></span>${ic('chev')}</button><button data-wasup>${ic('chat')}<span><b>Help on WhatsApp</b><small>Send us your order number</small></span>${ic('chev')}</button></div></div>`+tabs("orders")}""" + s[_e:]
+_a = s.find('\nfunction ret(){'); _e = s.find('\nfunction refer(){', _a)
+assert s.count('\nfunction ret(){') == 1 and 0 < _a < _e and _e - _a < 8000, (_a, _e)
+s = s[:_a] + '\nfunction ret(){return retpol()}' + s[_e:]
+must('<p class="eTxt">Open the order in My Orders and tap Return or exchange, or chat with us on WhatsApp.</p>',
+     '<p class="eTxt">Sign in to see your order, then chat with us on WhatsApp with your order number.</p><button class="btn o wide" data-acct="/orders" style="margin-bottom:8px">See my orders</button>')
+SHOPPER = r"""(function(){
+ /* the shopper's own data, kept on this phone only */
+ var KEY='ms.shopper.v1',HR=/^[a-z0-9-]{2,120}$/,PR=/^[1-9][0-9]{5}$/,QR=/^[\p{L}\p{N} -]{2,40}$/u,last='',epoch=0;
+ var pend={c:[],w:[],r:[]};
+ function hOf(k){var p=P[k];if(/^s\d{1,20}$/.test(k)&&p&&typeof p.h==='string'&&HR.test(p.h))return p.h;var v=window.__VID&&Object.prototype.hasOwnProperty.call(window.__VID,k)?window.__VID[k]:null;return p&&v&&typeof v.h==='string'&&HR.test(v.h)?v.h:''}
+ function cleanQ(q){q=String(q==null?'':q).replace(/[^\p{L}\p{N} -]+/gu,' ').replace(/\s+/g,' ').trim().slice(0,40).trim();return QR.test(q)?q:''}
+ function uniq(a,f){var o=[],m=Object.create(null);a.forEach(function(x){var t=f?f(x):x;if(!m[t]){m[t]=1;o.push(x)}});return o}
+ function snap(){
+  var c=[],w=[],r=[],seen=Object.create(null);
+  Object.keys(S.cart||{}).forEach(function(k){var h=hOf(k),q=Math.floor(+S.cart[k]);if(h&&!seen[h]&&q>=1){seen[h]=1;c.push([h,Math.min(20,q)])}});
+  pend.c.forEach(function(x){if(!seen[x[0]]){seen[x[0]]=1;c.push(x)}});
+  (S.wish?Array.from(S.wish):[]).forEach(function(k){var h=hOf(k);if(h)w.push(h)});
+  (S.rv||[]).forEach(function(k){var h=hOf(k);if(h)r.push(h)});
+  return {v:1,c:c.slice(0,50),w:uniq(w.concat(pend.w)).slice(0,100),r:uniq(r.concat(pend.r)).slice(0,12),
+   s:uniq((S.rs||[]).filter(function(q){return typeof q==='string'&&QR.test(q)}),function(q){return q.toLowerCase()}).slice(0,12),pin:PR.test(String(S.pin||''))?S.pin:''}}
+ function save(){try{var j=JSON.stringify(snap());if(j!==last){localStorage.setItem(KEY,j);last=j}}catch(e){}}
+ window.__saveShopper=save;
+ function read(){
+  var o=null;try{o=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){o=null}
+  var d={c:[],w:[],r:[],s:[],pin:''};if(!o||typeof o!=='object'||Array.isArray(o)||o.v!==1)return d;
+  var hs=function(a,n){return Array.isArray(a)?uniq(a.filter(function(h){return typeof h==='string'&&HR.test(h)})).slice(0,n):[]};
+  if(Array.isArray(o.c))d.c=uniq(o.c.filter(function(x){return Array.isArray(x)&&x.length===2&&typeof x[0]==='string'&&HR.test(x[0])&&Number.isInteger(x[1])&&x[1]>=1&&x[1]<=20}),function(x){return x[0]}).slice(0,50);
+  d.w=hs(o.w,100);d.r=hs(o.r,12);
+  if(Array.isArray(o.s))d.s=uniq(o.s.filter(function(q){return typeof q==='string'&&QR.test(q)&&cleanQ(q)===q}),function(q){return q.toLowerCase()}).slice(0,12);
+  if(typeof o.pin==='string'&&PR.test(o.pin))d.pin=o.pin;
+  return d}
+ /* fetch each saved handle again, the same way window.__openH does; a few at a time */
+ var got=Object.create(null);
+ function look(h){if(got[h])return got[h];return got[h]=fetch('/products/'+h+'.json',{credentials:'omit'}).then(function(r){if(r.ok)return r.json();if(r.status===404||r.status===410)return null;throw 0}).then(function(d){try{var k=d&&d.product&&typeof liveReg==='function'?liveReg(d.product):null;return k&&P[k]?k:null}catch(e){return null}},function(){delete got[h];return undefined})}
+ function each(hs){var i=0,res=Object.create(null);return new Promise(function(done){var run=0;function next(){if(i>=hs.length){if(!run)done(res);return}var h=hs[i++];run++;look(h).then(function(k){res[h]=k;run--;next()},function(){res[h]=undefined;run--;next()})}if(!hs.length)return done(res);for(var n=0;n<4;n++)next()})}
+ function drop(list,res,f){return list.filter(function(x){return res[f?f(x):x]===undefined})}
+ function show(){try{if(window.__setOn)render(false)}catch(e){}}
+ var d=read();
+ pend={c:d.c.slice(),w:d.w.slice(),r:d.r.slice()};
+ if(d.pin){S.pin=d.pin;S.pinOk=1}
+ S.rs=d.s;
+ last=JSON.stringify(snap());
+ var ep=epoch;
+ each(d.c.map(function(x){return x[0]})).then(function(res){
+  pend.c=drop(pend.c,res,function(x){return x[0]});
+  if(ep===epoch){var nc={};d.c.forEach(function(x){var k=res[x[0]];if(k)nc[k]=Math.max(x[1],Math.floor(+S.cart[k]||0))});Object.keys(S.cart||{}).forEach(function(k){if(!(k in nc))nc[k]=S.cart[k]});S.cart=nc}
+  save();show();return each(d.r)}).then(function(res){
+  pend.r=drop(pend.r,res);
+  var ks=d.r.map(function(h){return res[h]}).filter(Boolean);S.rv=uniq((S.rv||[]).concat(ks)).slice(0,12);
+  save();show();return each(d.w)}).then(function(res){
+  pend.w=drop(pend.w,res);
+  var ks=d.w.map(function(h){return res[h]}).filter(Boolean);S.wish=new Set(Array.from(S.wish||[]).concat(ks));
+  save();show()}).catch(function(){});
+ /* save when something changes: a light check every 1.5 s, and when the app goes to the background */
+ setInterval(save,1500);
+ document.addEventListener('visibilitychange',function(){if(document.hidden)save()});
+ window.addEventListener('pagehide',save);
+ var od=window.__orderDone;
+ window.__orderDone=function(){epoch++;pend.c=[];var r;try{if(od)r=od.apply(this,arguments)}finally{save()}return r};
+ /* add one of a live store product to the cart by its handle (the app's add= deep link) */
+ window.__addH=function(h){if(typeof h!=='string'||!HR.test(h))return;look(h).then(function(k){if(!k)return;S.cart[k]=Math.min(20,(Math.floor(+S.cart[k])||0)+1);save();show()})};
+ /* recent searches: kept when the shopper presses Enter, picks a suggestion or opens a result */
+ function addRs(q){q=cleanQ(q);if(!q)return;S.rs=[q].concat((S.rs||[]).filter(function(x){return x.toLowerCase()!==q.toLowerCase()})).slice(0,12)}
+ document.addEventListener('keydown',function(e){var t=e.target;if(e.key!=='Enter'||!t)return;if(t.id==='sQ'){addRs(t.value);if(t.blur)t.blur()}else if(t.id==='pinIn'){var p=t.parentNode&&t.parentNode.querySelector('[data-pinchk]');if(p){e.preventDefault();p.click()}}},true);
+ document.addEventListener('change',function(e){var t=e.target;if(t&&t.id==='sQ')addRs(t.value)},true);
+ document.addEventListener('click',function(e){var app=document.getElementById('app'),t=e.target&&e.target.closest&&e.target.closest('[data-pined],[data-rsclear],[data-sq],[data-p]');if(!t||!app||!app.contains(t))return;
+  if(t.hasAttribute('data-pined')){e.preventDefault();e.stopPropagation();S.pinEd=!S.pinEd;render(false);if(S.pinEd){var i=document.getElementById('pinIn');if(i){try{i.focus()}catch(x){}}}return}
+  if(t.hasAttribute('data-rsclear')){e.preventDefault();e.stopPropagation();S.rs=[];render(false);return}
+  if(S.scr!=='search')return;
+  if(t.hasAttribute('data-sq')){if(t.dataset.sq)addRs(t.dataset.sq)}else if(S.sq)addRs(S.sq)},true);
+})();
+"""
+must("render(true);fit();window.__setOn=1;\n}", "render(true);fit();window.__setOn=1;\n" + SHOPPER + "}")
+# wishlist: a clear empty state instead of a blank page
+must('<span style="color:var(--mute);font-size:13px">${ks.length} items</span>', '<span style="color:var(--mute);font-size:13px">${ks.length} ${ks.length===1?\'item\':\'items\'}</span>')
+must('<div class="body"><div class="sec wl"><div class="grid">${ks.map(k=>`<div class="pc">',
+     '<div class="body">${ks.length?\'\':`<div class="ordIn wEmpty"><span class="ordInI">${ic(\'heart\')}</span><b>Your wishlist is empty</b><p>Tap the heart on a product to save it here.</p><button class="btn p" data-go="home">Start shopping</button></div>`}<div class="sec wl"><div class="grid">${ks.map(k=>`<div class="pc">')
+# no "0" on the cart tab while the cart is empty
+must('${s==="cart"?`<span class="badge">${cartN()}</span>`:\'\'}', '${s==="cart"?`<span class="badge">${cartN()||\'\'}</span>`:\'\'}')
+must(".forEach(b=>b.textContent=cartN())};", ".forEach(b=>b.textContent=cartN()||'')};")
+must('</head>', '<style id="shopperData">.loc[data-pined]{cursor:pointer}.locPin{margin:8px 16px 0}.cPin{margin:8px 14px 0}'
+     '.sRsH{display:flex;align-items:center;justify-content:space-between;margin:14px 0 8px}.sEmpty .sRsH h5{margin:0}'
+     '.sRsH button{border:0;background:none;color:var(--brand);font:inherit;font-size:13px;font-weight:700;cursor:pointer;padding:4px 0}'
+     '.nEmpty{padding:6px 0 2px}.tabs .badge:empty{display:none}</style>\n</head>')
+
 # 8. Security (audit M1, M3, L3, L8). Runs last, on the finished page.
 # M1: text from the store (product, type, tag and collection names, description text) is
 # HTML-escaped once where it enters; product and collection images are taken only from
