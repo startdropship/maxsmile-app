@@ -61,7 +61,7 @@ function ensure(){if(window.HeadlessCheckout&&window.HeadlessCheckout.checkout)r
   var s=document.createElement('script');s.src='https://fastrr-boost-ui.pickrr.com/assets/js/channels/shopify.js';document.head.appendChild(s)}}
 function hide(){if(document.getElementById('msHide'))return;var st=document.createElement('style');st.id='msHide';st.textContent='html,body{background:#fff!important}body *{visibility:hidden!important}iframe{visibility:visible!important}';document.head.appendChild(st)}
 var tries=0;function open(){if(window.HeadlessCheckout&&typeof window.HeadlessCheckout.checkout==='function'){hide();window.HeadlessCheckout.checkout();var w=0;(function seen(){if(document.querySelector('iframe[src*="pickrr"],iframe[src*="shiprocket"],iframe[src*="boost-ui"]')||w>24){post('opened');return}w++;setTimeout(seen,120)})();return}
- if(tries===8)ensure();if(tries++<120)setTimeout(open,100);else post('error','checkout did not load')}
+ if(tries===8)ensure();if(tries===130){var o=document.querySelector('script[src*="fastrr-boost-ui.pickrr.com"]');if(o)o.remove();ensure()}if(tries++<260)setTimeout(open,100);else post('error','checkout did not load')}
 if(sessionStorage.getItem('msGo')==='${rid}'){sessionStorage.removeItem('msGo');open();return}
 fetch('/cart/clear.js',{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json'}})
 .then(function(){return fetch('/cart/add.js',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({items:items})})})
