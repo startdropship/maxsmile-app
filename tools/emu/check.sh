@@ -37,9 +37,14 @@ echo "==MEM"; timeout 30 adb shell dumpsys meminfo host.exp.exponent | grep -E "
 sw(){ name=$1; n=$2; for i in $(seq 1 $n); do adb shell input swipe $((W/2)) $((H*78/100)) $((W/2)) $((H*30/100)) 600 || true; sleep 4; timeout 40 adb exec-out screencap -p > "shots/and_${name}_s$i.png"; done; }
 run all "/--/?start=home&htab=default" 1 20; sw all 3
 run xmas "/--/?start=home&htab=christmas" 1 20; sw xmas 2
+run winterb "/--/?start=home&htab=winter" 1 20; sw winterb 3
+for t in kids electronics car home kitchen cleaning; do run "cat_$t" "/--/?start=home&htab=$t" 1 22; sw "cat_$t" 2; done
+fb(){ adb logcat -c || true; run fbt "$1" 0; sleep 26; echo "==FBT $1"; timeout 30 adb logcat -d | grep -o "FBT|.*" | sort -u | tail -3; }
 run pdp "/--/?start=home&ph=electric-usb-rechargeable-citrus-juicer" 1 20; sw pdp 3
 run cart "/--/?start=cart" 1 20
 run orders "/--/?start=orders" 1 20
 run cats "/--/?start=cats" 1 20
+adb logcat -c || true; run socks "/--/?start=home&ph=grip-yoga-moisturizing-socks" 1 25; sw socks 4; echo "==FBT socks"; timeout 30 adb logcat -d | grep -o "FBT|.*" | sort -u | tail -3
+for h in portable-mini-room-heater-cozy-comfort-anywhere-anytime-2 xank-wireless-earbuds-pro multicolor-plain-lcd-writing-screen-tablet-drawing-board portable-12v-tyre-inflator electric-kettle-silicone-foldable-electric-water-kettle-600-ml hyaluronic-acid-hydrating-lotion unisex-bamboo-charcoal-elastic-warm-knee-sleeves-2 7-in-1-vegetable-chopper 3-in-1-multifunctional-cleaning-brush electric-usb-rechargeable-citrus-juicer portable-air-activated-heating-patches; do fb "/--/?start=home&ph=$h"; done
 echo "==DIED"; timeout 30 adb logcat -d | grep -E "exponent.*(app died|has died)" | tail -5
 echo "==ALIVE"; adb shell getprop sys.boot_completed || echo "emulator gone"

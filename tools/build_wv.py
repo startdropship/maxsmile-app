@@ -247,25 +247,27 @@ const STORE=window.STORE||{collections:{categories:{},priceStores:[],tabs:{defau
 const LIVE={},LIVEP={};let LNEED=new Set(),liveT=0;
 const liveReg=(p,cid)=>{if(/^(services?|gift ?cards?)$/i.test((p.product_type||'').trim())||/packing box|product packing/i.test(p.title||''))return null;const all=p.variants||[],vs=all.filter(v=>v.available!==false),v=vs[0]||all[0];if(!v||!p.images||!p.images.length)return null;const k='s'+p.id;
  if(!P[k]){const pr=Math.round(+v.price),m=Math.round(+(v.compare_at_price||0));
-  P[k]={n:String(p.title||'').replace(/^\d{3,5}[a-z]?\s+/i,'').replace(/\s+/g,' ').trim(),p:pr,m:m>pr?m:pr,c:cid||'home',t:'',ty:(p.product_type||'').trim(),u:p.images[0].src,ims:p.images.slice(0,8).map(i=>i.src),h:p.handle,vid:v.id,live:1,oos:!vs.length};
+  P[k]={n:String(p.title||'').replace(/^\d{3,5}[a-z]?\s+/i,'').replace(/\s+/g,' ').trim(),p:pr,m:m>pr?m:pr,c:cid||'home',t:'',ty:(p.product_type||'').trim(),tg:Array.isArray(p.tags)?p.tags.slice(0,12):String(p.tags||'').split(',').slice(0,12),u:p.images[0].src,ims:p.images.slice(0,8).map(i=>i.src),h:p.handle,vid:v.id,live:1,oos:!vs.length};
   window.__VID=window.__VID||{};window.__VID[k]={v:v.id,h:p.handle,i:p.images[0].src};
   GAL[k]=P[k].ims.map((_,i)=>i?k+'~'+i:k);
   try{const d=new DOMParser().parseFromString(p.body_html||'','text/html').body;const li=[...d.querySelectorAll('li')].map(e=>e.textContent.replace(/\s+/g,' ').trim()).filter(t=>t.length>3&&t.length<90).slice(0,4);const tx=d.textContent.replace(/\s+/g,' ').trim();
    DX[k]={hl:li.length?li:tx.split(/(?<=[.!])\s+/).filter(x=>x.length>12&&x.length<90).slice(0,4),ov:tx.length>460?tx.slice(0,460).replace(/\s\S*$/,'')+'...':tx,spec:[],bh:String(p.body_html||'').slice(0,60000)}}catch(e){}}
  else if(cid&&P[k].live&&P[k].c==='home')P[k].c=cid;
  return k};
-const liveGet=(h,n,cid)=>{const key=h+':'+n;if(LIVEP[key])return LIVEP[key];const pg=Math.ceil(n/250),lim=Math.min(n,250);
+const liveGet=(h,n,cid)=>{const key=h+':'+n;if(LIVEP[key])return LIVEP[key];if(/^q:/.test(h))return LIVEP[key]=crGroup(h.slice(2),Math.max(n,60)).then(ks=>{LIVE[key]=ks;if(LNEED.has(key)){clearTimeout(liveT);liveT=setTimeout(()=>{if(['home','cats','pstore','lcol','mega'].includes(S.scr))render(false)},80)}return ks});const pg=Math.ceil(n/250),lim=Math.min(n,250);
  return LIVEP[key]=Promise.all(Array.from({length:pg},(_,i)=>fetch('/collections/'+h+'/products.json?limit='+lim+'&page='+(i+1),{credentials:'omit'}).then(r=>r.ok?r.json():{products:[]}).then(d=>d.products||[]).catch(()=>[]))).then(a=>{const ks=[].concat(...a).map(p=>liveReg(p,cid)).filter(Boolean);LIVE[key]=ks;
   if(LNEED.has(key)){clearTimeout(liveT);liveT=setTimeout(()=>{if(['home','cats','pstore','lcol','mega'].includes(S.scr))render(false)},80)}return ks})};
 const liveBest=(h,n)=>{let b=null;Object.keys(LIVE).forEach(x=>{const [hh,nn]=x.split(':');if(hh===h&&+nn>=n&&LIVE[x].length&&(!b||+nn<+b.split(':')[1]))b=x});return b};
 const live=(h,fb,n,cid)=>{if(!h)return fb||[];n=n||24;const key=h+':'+n,b=liveBest(h,n);if(b)return LIVE[b];LNEED.add(key);liveGet(h,n,cid);return fb||[]};
 const liveWait=(h,n)=>!liveBest(h,n||24)&&LIVEP[h+':'+(n||24)]&&!LIVE[h+':'+(n||24)];
+__CATRULES__
 const skel=n=>`<div class="row">${Array.from({length:n||4},()=>'<div class="pc skel"><i></i><b></b><b></b></div>').join('')}</div>`;
 window.__live={LIVE,live,liveGet};
 /* full catalogue: every list pages through its collection 250 at a time, and grows as you scroll */
 const PG={},COLS={},LST={};let colsP=null;
 const pgOf=h=>PG[h]||(PG[h]={ks:[],page:0,done:false,busy:null});
 function pgMore(h,cid){const g=pgOf(h);if(g.done)return Promise.resolve(g);if(g.busy)return g.busy;const n=g.page+1;
+ if(/^q:/.test(h)){g.busy=crGroup(h.slice(2),200).then(ks=>{g.ks=ks;g.page=1;g.done=true;g.busy=null;clearTimeout(liveT);liveT=setTimeout(()=>{if(['home','cats','pstore','lcol'].includes(S.scr))render(false)},60);return g});return g.busy}
  g.busy=fetch('/collections/'+h+'/products.json?limit=250&page='+n,{credentials:'omit'}).then(r=>r.ok?r.json():Promise.reject(r.status)).then(d=>{const ps=(d&&d.products)||[],seen=new Set(g.ks);
   ps.forEach(p=>{const k=liveReg(p,cid);if(k&&!seen.has(k)){seen.add(k);g.ks.push(k)}});g.page=n;if(ps.length<250||n>=80)g.done=true;g.busy=null;
   clearTimeout(liveT);liveT=setTimeout(()=>{if(['home','cats','pstore','lcol'].includes(S.scr))render(false)},60);return g}).catch(()=>{g.busy=null;g.err=1;return g});return g.busy}
@@ -390,6 +392,37 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-pv],[data-
 setTimeout(()=>{[SC.bestsellers,SC.deals].filter(Boolean).forEach(h=>liveGet(h,24));if(PST[0])pgMore(PST[0][1])},400);setTimeout(colsLoad,1500);
 
 const SCR={co,pstore,lcol,po""")
+
+# category pages: Kids, Electronics, Car, Home, Kitchen, Cleaning (each a home tab with its own hero, tiles and rows)
+must("\nfor(const k in FK){", r"""
+Object.assign(MO,{
+ toy:(a,b)=>`<rect x="5" y="24" width="17" height="17" rx="3.5" fill="${a}"/><rect x="26" y="24" width="17" height="17" rx="3.5" fill="${b}"/><rect x="15.5" y="6" width="17" height="17" rx="3.5" fill="${a}" opacity=".8"/>`,
+ bolt:(a,b)=>`<circle cx="24" cy="24" r="19" fill="${b}" opacity=".25"/><path d="M27 5L11 27h10.5l-3 16L36 21H25.5z" fill="${a}"/>`,
+ car:(a,b)=>`<path d="M6 31l4.5-10.5C12 17 14 15.5 17.5 15.5h13c3.5 0 5.5 1.5 7 5L42 31v7H6z" fill="${a}"/><path d="M14 23l2-4h16l2 4z" fill="#fff" opacity=".7"/><circle cx="15" cy="38" r="4.6" fill="${b}"/><circle cx="33" cy="38" r="4.6" fill="${b}"/>`,
+ house:(a,b)=>`<path d="M24 5L4 22h5.5v20h29V22H44z" fill="${a}"/><rect x="19.5" y="28" width="9" height="14" rx="1.5" fill="${b}"/>`,
+ pot:(a,b)=>`<path d="M17 6c-2 3 2 5 0 8M25 6c-2 3 2 5 0 8M33 6c-2 3 2 5 0 8" stroke="${b}" stroke-width="2.4" fill="none" stroke-linecap="round"/><rect x="3" y="19" width="42" height="4.5" rx="2.2" fill="${b}"/><path d="M8 23.5h32V28c0 8-7 14-16 14S8 36 8 28z" fill="${a}"/>`,
+ sparkle:(a,b)=>`<path d="M20 5l4.4 11.6L36 21l-11.6 4.4L20 37l-4.4-11.6L4 21l11.6-4.4z" fill="${a}"/><path d="M37 27l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="${b}"/>`});
+const CATK=['kids','electronics','car','home','kitchen','cleaning'];
+Object.assign(TH,{
+ kids:{n:"Kids",cat:1,mo:"toy",pal:["#6a3fd1","#4b2a9e","#f8f6ff","#efe8ff","#ffc531","#4b2a9e","#fff3c4","#d81b60","#2e1a66"],hero:"The kids store",so:"Toys, learning and baby care",b3:["Screen-free fun","Flying spinners and magic ball lights",["ufo","ballight"]],deal:"Kids deals",grid:"More for the kids",gk:["ufo","ballight","moonlamp","babyseat","catlamp","balloon"],badge:"Kids pick"},
+ electronics:{n:"Electronics",cat:1,mo:"bolt",pal:["#0f4c81","#0a365e","#f4f8fc","#e3eefa","#35c2ff","#0a365e","#dff3ff","#1565c0","#062641"],hero:"Gadgets and electronics",so:"Phone, audio and smart gadgets",b3:["Desk and car setup","Phone stands and gravity car mounts",["stand","mount"]],deal:"Gadget deals",grid:"More gadgets",gk:["stand","mount","neckfan","mistfan","moonlamp","ballight"],badge:"Gadget pick"},
+ car:{n:"Car and bike",cat:1,mo:"car",pal:["#263238","#161e22","#f5f7f8","#e6ecef","#ffb300","#1d272b","#fff1c4","#c62828","#0f1518"],hero:"The car and bike store",so:"Care, comfort and safety on the road",b3:["Road trip ready","Tyre inflator and car travel bed",["inflator","carbed"]],deal:"Car deals",grid:"More for your car",gk:["inflator","carbed","mount","ship","umbrella","vacuum"],badge:"Car pick"},
+ home:{n:"Home",cat:1,mo:"house",pal:["#8d4b2c","#6b381f","#fbf7f3","#f6e9df","#e9a23b","#6b381f","#fbecd3","#b5462b","#4a2514"],hero:"Home and living",so:"Storage, lighting and decor",b3:["Light up your room","Crystal lamps and hanging bulbs",["crystal","hangbulb"]],deal:"Home deals",grid:"More for your home",gk:["hooks","crystal","curtain","hangbulb","chowki","aroma"],badge:"Home pick"},
+ kitchen:{n:"Kitchen",cat:1,mo:"pot",pal:["#b23b16","#8a2c0f","#fff8f3","#ffe8d9","#ffb74d","#8a2c0f","#ffefd6","#c62828","#5c1d09"],hero:"The kitchen store",so:"Tools, storage and appliances",b3:["Faster prep","Juicer and peeler for every morning",["juicer","peeler"]],deal:"Kitchen deals",grid:"More for your kitchen",gk:["juicer","pizza","knife","mug","peeler","egg"],badge:"Kitchen pick"},
+ cleaning:{n:"Cleaning",cat:1,mo:"sparkle",pal:["#00796b","#005a4f","#f2fbf9","#dcf3ee","#4dd0c4","#005a4f","#d8f6f1","#00897b","#003d36"],hero:"Cleaning made easy",so:"Mops, brushes, cleaners and pest control",b3:["Deep clean day","Squeeze mop and all-purpose floor cleaner",["mop","floorcl"]],deal:"Cleaning deals",grid:"More cleaning picks",gk:["mop","floorcl","shovel","vacuum","turbine","crack"],badge:"Cleaning pick"}});
+Object.assign(FK,{kids:[["ufo","ballight","moonlamp","babyseat","catlamp","balloon"],"Real picks for kids and babies",0],electronics:[["stand","mount","neckfan","mistfan","moonlamp","ballight"],"Real gadget picks from the store",0],car:[["inflator","carbed","mount","ship","umbrella","vacuum"],"Real picks for your car and bike",0],home:[["hooks","crystal","curtain","hangbulb","chowki","aroma"],"Real picks for every room",0],kitchen:[["juicer","pizza","knife","mug","peeler","egg","spatula"],"Real picks for your kitchen",0],cleaning:[["mop","floorcl","shovel","vacuum","turbine","crack"],"Real cleaning picks from the store",0]});
+for(const k in FK){""")
+must(" L.push(['mega','Mega deals']);return {L,base}};", " L.push(['mega','Mega deals']);CATK.forEach(k=>L.push([k,TH[k].n]));return {L,base}};")
+must("<small>${T.season?'Made for the season':'Get ready to celebrate'}</small>", "<small>${T.cat?'Shop by category':T.season?'Made for the season':'Get ready to celebrate'}</small>")
+must(" else {art=wire+lights(12)+hills('rgba(255,255,255,.95)')}", " else if(t.cat){art=Array.from({length:16},(_,i)=>`<circle cx=\"${(i*27+12)%393}\" cy=\"${(i*17)%40+6}\" r=\"${2+(i%3)}\" fill=\"#fff\" opacity=\"${.18+(i%3)*.08}\"/>`).join('')+hills('rgba(255,255,255,.95)')}\n else {art=wire+lights(12)+hills('rgba(255,255,255,.95)')}")
+must("t.dataset.cat){const ch=LCOL[t.dataset.cat]", "t.dataset.cat){const ctb={kids:'kids',baby:'kids',gadgets:'electronics',car:'car',home:'home',decor:'home',lights:'home',kitchen:'kitchen',household:'cleaning'}[t.dataset.cat];if(ctb&&TH[ctb]&&TABX[ctb]){S.htab=ctb;go('home');return}const ch=LCOL[t.dataset.cat]")
+
+must("<small>${head||'Get ready to celebrate'}</small>", "<small>${head||(T.cat?'Shop by category':'Get ready to celebrate')}</small>")
+# catalogue rules (Frequently bought together, seasonal and category pages) live in tools/catrules.js
+must("__CATRULES__", open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'catrules.js'), encoding='utf-8').read())
+must("const fbt=[k].concat(FBT[k]||sim.slice(0,2)).slice(0,3)", "const fbt=[k].concat(fbtPick(k)).slice(0,3)")
+must(""" <div class="box"><h5>Frequently bought together</h5>""", """ ${fbt.length<2?'':`<div class="box"><h5>Frequently bought together</h5>""")
+must("""<button class="btn p sm" data-addall="${fbt.join(',')}">Add all ${fbt.length}</button></div></div>""", """<button class="btn p sm" data-addall="${fbt.join(',')}">Add all ${fbt.length}</button></div></div>`}""")
 
 # 3. static image paths are inlined
 def repl(m):
@@ -588,6 +621,7 @@ button:active,.fab:active,[data-go]:active{transform:scale(.96);opacity:.85}
 /* floating tab bar, like Blinkit's */
 .tabs{margin:0 12px 14px;border:0!important;border-radius:30px;background:rgba(255,255,255,.92)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 8px 24px rgba(0,0,0,.14),0 0 0 1px rgba(0,0,0,.04);padding:6px 4px!important}
 .tabs button.on{color:var(--brand)}
+html.and .tabs{margin:0!important;border-radius:18px 18px 0 0!important;padding:6px 4px calc(4px + var(--sab,8px))!important;background:#fff!important;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 -1px 0 rgba(0,0,0,.06),0 -6px 18px rgba(0,0,0,.06)!important}
 .tabs button.on svg{background:var(--soft);border-radius:12px;padding:3px 10px;box-sizing:content-box}
 
 /* product page, premium pass */
@@ -978,7 +1012,7 @@ must('</head>', APPCSS + '\n</head>')
 
 # 6. scale the 390px design to the screen, real safe areas
 must("function fit(){const ph=document.getElementById('phone');const box=ph.parentElement;const w=Math.min(box.clientWidth||410,innerWidth-24);const sc=Math.min(1,w/410,(innerHeight-32)/864>0.55?(innerHeight-32)/864:1);ph.style.transform=`scale(${sc})`;ph.style.marginBottom=`${(sc-1)*864}px`;ph.style.marginLeft=ph.style.marginRight=`${(sc-1)*205}px`}",
-     "function fit(){const ph=document.getElementById('phone');const W=innerWidth||390;const z=window.__ZOOMF||0.9;ph.style.zoom=z;ph.style.height=((innerHeight||844)/z)+'px';const st=document.documentElement.style;st.setProperty('--lw',(W/z)+'px');const ins=window.__INSETS||{top:47,bottom:22};st.setProperty('--sat',(ins.top/z)+'px');st.setProperty('--sab',Math.max(8,ins.bottom/z)+'px')}")
+     "function fit(){if(/Android/i.test(navigator.userAgent))document.documentElement.classList.add('and');const ph=document.getElementById('phone');const W=innerWidth||390;const z=window.__ZOOMF||0.9;ph.style.zoom=z;ph.style.height=((innerHeight||844)/z)+'px';const st=document.documentElement.style;st.setProperty('--lw',(W/z)+'px');const ins=window.__INSETS||{top:47,bottom:22};st.setProperty('--sat',(ins.top/z)+'px');st.setProperty('--sab',Math.max(8,ins.bottom/z)+'px')}")
 
 # 7. inline video play
 must('<button class="rlPlay" data-toastmsg="In the app this plays the YouTube Short right here">',

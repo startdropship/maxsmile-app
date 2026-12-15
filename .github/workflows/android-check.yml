@@ -7,19 +7,14 @@ on:
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 80
     strategy:
       fail-fast: false
       matrix:
         include:
           # The emulator died the moment Expo Go drew its first screen with the
           # default Vulkan SwiftShader path. Each row avoids Vulkan another way.
-          - name: angle
-            api: 33
-            gpu: -gpu swangle_indirect -feature -Vulkan
-          - name: guest
-            api: 33
-            gpu: -gpu guest -feature -Vulkan
+          # angle and guest (API 33) never produced a picture, so only API 34 runs.
           - name: api34
             api: 34
             gpu: -gpu swiftshader_indirect -feature -Vulkan
