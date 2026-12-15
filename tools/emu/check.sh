@@ -39,7 +39,7 @@ sw(){ name=$1; n=$2; for i in $(seq 1 $n); do adb shell input swipe $((W/2)) $((
 run all "/--/?start=home&htab=default" 1 20; sw all 3
 run xmas "/--/?start=home&htab=christmas" 1 20; sw xmas 2
 run winterb "/--/?start=home&htab=winter" 1 20; sw winterb 3
-for t in kids electronics car home kitchen cleaning; do run "cat_$t" "/--/?start=home&htab=$t" 1 22; sw "cat_$t" 2; done
+for t in kids electronics car home kitchen cleaning beauty health fashion; do run "cat_$t" "/--/?start=home&htab=$t" 1 22; sw "cat_$t" 2; done
 fb(){ adb logcat -c || true; run fbt "$1" 0; sleep 26; echo "==FBT $1"; timeout 30 adb logcat -d | grep -o "FBT|.*" | sort -u | tail -3; }
 run pdp "/--/?start=home&ph=electric-usb-rechargeable-citrus-juicer" 1 20; sw pdp 3
 run cart "/--/?start=cart" 1 20

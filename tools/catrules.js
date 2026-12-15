@@ -5,11 +5,11 @@ const CR_CLS=[
  ['stationery',/\b(thermal paper|marking pen|thermal printer|instant printer)\b/],
  ['grooming',/\b(wax warmer|wax heater|wax & oil|wax and oil|waxing|hair removal)\b/],
  ['heater',/\b(room heater|charcoal heater|angithi|angeethi|blower heater|fan heater|oil heater|halogen heater|heat convector|mini heater|portable heater|electric heater|heater)\b/],
- ['hotbag',/\b(hot bag|heat bag|heat therapy|foot heating|heating pain|hot water bags?|hot water bottles?|heating pads?|heat pads?|heating patch(es)?|heat patch(es)?|self[- ]heating|self[- ]warming|warming patch(es)?|hand warmers?|heating belts?|electric warmers?)\b/],
+ ['hotbag',/\b(hot bag|heat bag|heat therapy|foot heating|heating pain|hot water bags?|hot water bottles?|heating pads?|heat pads?|heating patch(es)?|heat patch(es)?|self[- ]heating|self[- ]warming|warming patch(es)?|hand warmers?|heating belts?|electric warmers?|heating insoles?)\b/],
  ['hotcook',/\b(kettles?|electric stove|coil stove|cooking stove|stoves?|hot plate|induction|cooking pot|electric cooker|rice cooker|egg boiler|immersion rod|water heater|instant geyser|geyser|heat diffuser|electric lunch box|tandoor|sandwich maker|waffle maker|soup)\b/],
  ['blanket',/\b(blankets?|quilts?|comforter|rajai|razai|dohar|bed warmer|electric blanket)\b/],
  ['thermal',/\b(thermal|woolen|woollen|wool|fleece|muffler|beanie|balaclava|neck warmers?|ear muff|earmuff|winter cap|winter jacket|sweater|hoodie|jacket|pantyhose)\b/],
- ['kneewarm',/\b(knee warmers?|knee caps?|knee sleeves?|knee supports?|knee pads?|elbow pads?|joint warmers?|ankle supports?|leg warmers?)\b/],
+ ['kneewarm',/\b(knee warmers?|warming knee braces?|knee braces?|knee caps?|knee sleeves?|knee supports?|knee pads?|elbow pads?|joint warmers?|ankle supports?|leg warmers?)\b/],
  ['socks',/\b(socks?|heel socks?|toe socks?|stocking)\b/],
  ['footcare',/\b(foot creams?|crack heels?|cracked heels?|heel balms?|heel creams?|heel repair|foot file|pumice|callus|foot scrub|foot mask|foot peel|foot spa|foot massager|foot care|heel protector|heel pad)\b/],
  ['lipcare',/\b(lip balms?|lip care|lip therapy|lip masks?|lip scrubs?|lip oils?)\b/],
@@ -72,7 +72,10 @@ const crAdapt=p=>{const cents=v=>v==null||v===''?null:typeof v==='number'?v/100:
  return {id:p.id,title:p.title,handle:p.handle,product_type:p.type||p.product_type||'',tags:p.tags||[],body_html:'',images:imgs,
   variants:vs.length?vs:[{id:p.variant_id||p.id,price:cents(p.price),compare_at_price:cents(p.compare_at_price_max||p.compare_at_price),available:p.available!==false}]}};
 const CRQC={};
-const crSearch=q=>CRQC[q]||(CRQC[q]=fetch('/search/suggest.json?q='+encodeURIComponent(q)+'&resources[type]=product&resources[limit]=10&resources[options][unavailable_products]=hide',{credentials:'omit'}).then(r=>r.ok?r.json():{}).then(d=>((d.resources||{}).results||{}).products||[]).catch(()=>[]));
+/* search queue: at most 3 requests at once, retry a refused or failed request with a pause, and never keep a failure */
+let CRQN=0;const CRQW=[];const crQ=f=>new Promise(res=>{const go=()=>{CRQN++;f().then(res,()=>res(null)).finally(()=>{CRQN--;const n=CRQW.shift();if(n)n()})};CRQN<3?go():CRQW.push(go)});
+const crFetch=(q,tries)=>crQ(()=>fetch('/search/suggest.json?q='+encodeURIComponent(q)+'&resources[type]=product&resources[limit]=10&resources[options][unavailable_products]=hide',{credentials:'omit'}).then(r=>{if(!r.ok)throw r.status;return r.json()})).then(d=>{if(d)return ((d.resources||{}).results||{}).products||[];if(tries<3)return new Promise(w=>setTimeout(w,700*(tries+1))).then(()=>crFetch(q,tries+1));return null});
+const crSearch=q=>CRQC[q]||(CRQC[q]=crFetch(q,0).then(a=>{if(!a){delete CRQC[q];return []}return a}));
 /* products of one group, from the store's own search, filtered to that group */
 /* group spec: class[|class]~word,word@maxprice^ (^ = best sellers first) */
 const crSpec=sp=>{const m=/^([^~@^]+)(?:~([^@^]*))?(?:@(\d+))?(\^)?$/.exec(sp)||[];const cls=(m[1]||sp).split('|');return {cls,ws:m[2]?m[2].split(','):[].concat(...cls.map(c=>CR_Q[c]||[])),mx:m[3]?+m[3]:0,bs:!!m[4]}};
@@ -94,4 +97,4 @@ const fbtPick=k=>{if(FBTC[k])return FBTC[k];const a=P[k];if(!a)return [];const c
   FBTP[k]=Promise.all([rec].concat(comp.map(c=>crGroup(c,30)))).then(a2=>{const r=crRank(k,[].concat(...a2,Object.keys(P))).slice(0,2);FBTC[k]=r;try{console.log('FBT|'+a.n+'|'+ca+'|'+r.map(j=>P[j].n+' ['+crClass(P[j])+', '+P[j].p+']').join(' ; '))}catch(e){}
    if(S.scr==='prod'&&S.prod===k&&r.join()!==now.join()){try{render(false)}catch(e){}}return r})}
  return now};
-window.__CR={crClass,crGroup,fbtPick,CR_NAME,CR_SEASON};
+window.__CR={crClass,crGroup,fbtPick,CR_NAME,CR_SEASON,crSearch,crAdapt,live:(h,n)=>live(h,[],n),LIVE:()=>LIVE,reg:q=>liveReg(q,"")};

@@ -641,6 +641,156 @@
       "q:cleaning~mosquito,cockroach,pest"
      ]
     ]
+   },
+   "beauty": {
+    "tiles": [
+     [
+      "Skin care",
+      "q:skincare~face cream,face serum,face wash,ice roller,face mask,sunscreen"
+     ],
+     [
+      "Hair care",
+      "q:haircare~hair oil,hair straightener,hair comb,shampoo,hair mask"
+     ],
+     [
+      "Lips and makeup",
+      "q:makeup|lipcare~lipstick,lip balm,lip,kajal,nail polish"
+     ],
+     [
+      "Grooming",
+      "q:grooming|oral~trimmer,teeth whitening,shaving,wax"
+     ],
+     [
+      "Perfume",
+      "q:perfume~perfume,body mist,attar,deodorant"
+     ],
+     [
+      "Under ₹299",
+      "q:skincare|haircare|makeup|lipcare|grooming|oral|perfume@299"
+     ]
+    ],
+    "rows": [
+     [
+      "Popular in beauty",
+      "q:skincare|haircare|makeup|lipcare|grooming|oral|perfume^"
+     ],
+     [
+      "Skin care",
+      "q:skincare~face cream,face serum,ice roller,sunscreen"
+     ],
+     [
+      "Beauty deals under ₹299",
+      "q:skincare|haircare|makeup|lipcare|grooming|oral|perfume@299"
+     ],
+     [
+      "Hair care",
+      "q:haircare~hair oil,hair straightener,shampoo"
+     ],
+     [
+      "Lips and makeup",
+      "q:makeup|lipcare~lipstick,lip balm,kajal"
+     ]
+    ]
+   },
+   "health": {
+    "tiles": [
+     [
+      "Pain relief",
+      "q:health|hotbag~pain relief,heating pad,hot water bag,knee brace"
+     ],
+     [
+      "Massagers",
+      "q:health~massager,massage,acupressure"
+     ],
+     [
+      "Posture and support",
+      "q:health|kneewarm~posture,back support,knee sleeves,neck support,cervical"
+     ],
+     [
+      "Fitness",
+      "q:fitness~yoga,resistance band,skipping,exercise,gym"
+     ],
+     [
+      "Health monitors",
+      "q:health~bp monitor,thermometer,oximeter,weighing scale,nebulizer"
+     ],
+     [
+      "Under ₹299",
+      "q:health|fitness|kneewarm|hotbag@299"
+     ]
+    ],
+    "rows": [
+     [
+      "Popular in wellness",
+      "q:health|fitness|kneewarm|hotbag^"
+     ],
+     [
+      "Pain relief",
+      "q:health|hotbag~pain relief,heating pad,hot water bag"
+     ],
+     [
+      "Wellness deals under ₹299",
+      "q:health|fitness|kneewarm|hotbag@299"
+     ],
+     [
+      "Massagers",
+      "q:health~massager,massage"
+     ],
+     [
+      "Fitness",
+      "q:fitness~yoga,resistance band,exercise"
+     ]
+    ]
+   },
+   "fashion": {
+    "tiles": [
+     [
+      "Footwear",
+      "q:fashion~shoe,shoes,slipper,sandal,loafers,flip flops"
+     ],
+     [
+      "Watches and jewellery",
+      "q:fashion~watch,bracelet,necklace,earring,jewellery"
+     ],
+     [
+      "Bags and wallets",
+      "q:fashion~wallet,bag,belt"
+     ],
+     [
+      "Socks and innerwear",
+      "q:socks|fashion|thermal~socks,leggings,innerwear,thermal"
+     ],
+     [
+      "Rainwear",
+      "q:fashion~rain poncho,raincoat,shoe cover,umbrella"
+     ],
+     [
+      "Under ₹299",
+      "q:fashion|socks@299"
+     ]
+    ],
+    "rows": [
+     [
+      "Popular in fashion",
+      "q:fashion|socks|thermal^"
+     ],
+     [
+      "Footwear",
+      "q:fashion~shoe,slipper,sandal,loafers"
+     ],
+     [
+      "Fashion deals under ₹299",
+      "q:fashion|socks@299"
+     ],
+     [
+      "Watches and jewellery",
+      "q:fashion~watch,bracelet,necklace,earring"
+     ],
+     [
+      "Bags and wallets",
+      "q:fashion~wallet,bag,belt"
+     ]
+    ]
    }
   }
  },
