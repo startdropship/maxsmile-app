@@ -1,5 +1,6 @@
 #!/bin/bash
 # Opens the published update in Expo Go on an Android emulator, takes
+# (the link is quoted for the device shell, or "&" cuts it after the first parameter)
 # screenshots and prints the app's startup log.
 set -u
 mkdir -p shots
@@ -21,7 +22,7 @@ tapText(){ timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 |
 cont(){ tapText Wait >/dev/null 2>&1 && sleep 2; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true; tapText Wait >/dev/null 2>&1; tapText Continue || { sleep 4; tapText Wait >/dev/null 2>&1; tapText Continue; } || true; sleep 2; timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; if timeout 20 adb shell cat /sdcard/u.xml | grep -q "Toggle performance monitor"; then adb shell input keyevent KEYCODE_BACK; echo "closed dev menu"; fi; }
 run(){ name=$1; q=$2
   adb shell am force-stop host.exp.exponent || true; sleep 2
-  adb shell am start -a android.intent.action.VIEW -d "exp://u.expo.dev/$PID/group/$GROUP$q" host.exp.exponent || true
+  adb shell "am start -a android.intent.action.VIEW -d 'exp://u.expo.dev/$PID/group/$GROUP$q' host.exp.exponent" || true
   sleep 12; cont
   for i in $(seq 1 ${3:-4}); do sleep ${4:-20}; timeout 40 adb exec-out screencap -p > "shots/and_${name}_$i.png"; [ -s "shots/and_${name}_$i.png" ] || echo "no picture for $name $i"; done; }
 run home "" 6 20
