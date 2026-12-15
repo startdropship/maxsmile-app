@@ -1146,6 +1146,75 @@ s = s.replace(BRIDGE, '<script>window.STORE=' + STORE_JS + ';</script>\n' + BRID
 s = s.replace(BRIDGE, '<script>window.__VID=' + json.dumps(VIDS, sort_keys=True) + ';</script>\n' + BRIDGE, 1)
 s = s.replace(BRIDGE, '<script>window.__IMG=' + json.dumps(imgmap, sort_keys=True) + ';</script>\n' + BRIDGE, 1)
 
+# 8. Security (audit M1, M3, L3, L8). Runs last, on the finished page.
+# M1: text from the store (product, type, tag and collection names, description text) is
+# HTML-escaped once where it enters; product and collection images are taken only from
+# Shopify's CDN or the store's own /cdn/ path; ids and handles must look like ids and handles.
+_DOM = STORE_CFG['domain']
+assert re.fullmatch(r'[a-z0-9.-]+', _DOM), _DOM
+_IMG_OK = r"/^https:\/\/(cdn\.shopify\.com|(www\.)?" + _DOM.replace('.', r'\.') + r"\/cdn)\/[^\s\"'<>()\\`]+$/"
+must("window.__post=function(m){try{if(window.ReactNativeWebView)",
+     "window.__hx=function(v){return String(v==null?'':v).replace(/[&<>\"'`]/g,function(c){return '&#'+c.charCodeAt(0)+';'})};\n"
+     "window.__ux=function(v){var d=document.createElement('textarea');d.innerHTML=String(v==null?'':v);return d.value};\n"
+     "window.__okImg=function(u){u=String(u||'');if(u.indexOf('//')===0)u='https:'+u;"
+     "if(" + _IMG_OK + ".test(u))return u;"
+     # the local test server only; the app's page always runs as https://<store>/
+     "if(location.hostname==='localhost'&&/^http:\\/\\/localhost(:\\d+)?\\/[^\\s\"'<>()\\\\`]+$/.test(u))return u;return ''};\n"
+     "window.__HOK=/^(?!__proto__$)[\\p{L}\\p{N}_-]{1,255}$/u;\n"
+     # M3: every message to the app carries the key only this page was given
+     "(function(){var bk=window.__BK;try{delete window.__BK}catch(e){}window.__bk=function(m){if(m&&typeof m==='object')m.k=bk;return m}})();\n"
+     "window.__post=function(m){try{__bk(m);if(window.ReactNativeWebView)")
+must("if(!v||!p.images||!p.images.length)return null;const k='s'+p.id;",
+     "if(!v||!p.images||!p.images.length)return null;if(!/^\\d{1,20}$/.test(String(p.id))||!/^\\d{1,20}$/.test(String(v.id))||!__HOK.test(String(p.handle||'')))return null;const ims=p.images.slice(0,8).map(i=>__okImg(i&&i.src)).filter(Boolean);if(!ims.length)return null;const k='s'+p.id;")
+must("P[k]={n:String(p.title||'').replace(/^\\d{3,5}[a-z]?\\s+/i,'').replace(/\\s+/g,' ').trim(),p:pr,m:m>pr?m:pr,c:cid||'home',t:'',ty:(p.product_type||'').trim(),tg:Array.isArray(p.tags)?p.tags.slice(0,12):String(p.tags||'').split(',').slice(0,12),u:p.images[0].src,ims:p.images.slice(0,8).map(i=>i.src),h:p.handle,vid:v.id,live:1,oos:!vs.length};",
+     "const rn=String(p.title||'').replace(/^\\d{3,5}[a-z]?\\s+/i,'').replace(/\\s+/g,' ').trim(),rty=String(p.product_type||'').trim(),rtg=(Array.isArray(p.tags)?p.tags:String(p.tags||'').split(',')).slice(0,12).map(String);"
+     "P[k]={n:__hx(rn),p:pr,m:m>pr?m:pr,c:cid||'home',t:'',ty:__hx(rty),tg:rtg.map(__hx),u:ims[0],ims,h:p.handle,vid:+v.id,live:1,oos:!vs.length,cl:crClass({title:rn,product_type:rty,tags:rtg})};")
+must("window.__VID[k]={v:v.id,h:p.handle,i:p.images[0].src};", "window.__VID[k]={v:+v.id,h:p.handle,i:ims[0]};")
+must("DX[k]={hl:li.length?li:tx.split(/(?<=[.!])\\s+/).filter(x=>x.length>12&&x.length<90).slice(0,4),ov:tx.length>460?tx.slice(0,460).replace(/\\s\\S*$/,'')+'...':tx,spec:[]",
+     "DX[k]={hl:(li.length?li:tx.split(/(?<=[.!])\\s+/).filter(x=>x.length>12&&x.length<90).slice(0,4)).map(__hx),ov:__hx(tx.length>460?tx.slice(0,460).replace(/\\s\\S*$/,'')+'...':tx),spec:[]")
+must("const u=p&&p.images&&p.images[0]&&p.images[0].src||'';", "const u=__okImg(p&&p.images&&p.images[0]&&p.images[0].src);")
+must("cs.forEach(c=>{COLS[c.handle]={t:c.title,n:+c.products_count||0,img:c.image&&c.image.src||''}});",
+     "cs.forEach(c=>{if(!c||!__HOK.test(String(c.handle||'')))return;COLS[c.handle]={t:__hx(c.title),n:+c.products_count||0,img:__okImg(c.image&&c.image.src)}});")
+# names read back from data- attributes come out unescaped: escape them again
+must("if(d.lcol){S.lc={h:d.lcol,n:d.ln||''};", "if(d.lcol){S.lc={h:d.lcol,n:__hx(d.ln||'')};")
+must("if(d.lty!==undefined){S.lty=d.lty;", "if(d.lty!==undefined){S.lty=__hx(d.lty);")
+must("if(d.pty!==undefined){S.pty=d.pty;", "if(d.pty!==undefined){S.pty=__hx(d.pty);")
+# the catalogue reader in the bridge script (it cannot see liveReg) copied raw titles and image links
+must("var v=(x.variants||[])[0]||{};var pr=Math.round(+v.price||0);if(!pr)return;\n     var k='s'+x.id;var im=(x.images||[])[0];if(!im)return;have[norm(x.title)]=1;\n     P[k]={n:x.title,p:pr,m:Math.max(pr,Math.round(+v.compare_at_price||pr)),c:'',t:'',h:x.handle,vid:v.id,oos:!(x.variants||[]).some(function(z){return z.available})};\n     var u=im.src;window.__IMG['img/'+k+'.jpg']=u+(u.indexOf('?')<0?'?':'&')+'width=600';added++",
+     "var v=(x.variants||[])[0]||{};var pr=Math.round(+v.price||0);if(!pr)return;\n     if(!/^\\d{1,20}$/.test(String(x.id))||!/^\\d{1,20}$/.test(String(v.id))||!__HOK.test(String(x.handle||'')))return;\n     var k='s'+x.id;var u=__okImg(((x.images||[])[0]||{}).src);if(!u)return;have[norm(x.title)]=1;\n     P[k]={n:__hx(x.title),p:pr,m:Math.max(pr,Math.round(+v.compare_at_price||pr)),c:'',t:'',h:x.handle,vid:+v.id,oos:!(x.variants||[]).some(function(z){return z.available})};\n     window.__IMG['img/'+k+'.jpg']=u+(u.indexOf('?')<0?'?':'&')+'width=600';added++")
+# plain-text uses of the (now escaped) names
+must("__post({t:'share',text:(p?p.n+' at MaxSmile: ':'MaxSmile: ')+'https://maxsmile.in/search?q='+encodeURIComponent(p?p.n:'')});",
+     "__post({t:'share',text:(p?__ux(p.n)+' at MaxSmile: ':'MaxSmile: ')+'https://maxsmile.in/search?q='+encodeURIComponent(p?__ux(p.n):'')});")
+must("e.textContent=t;e.classList.add('show');", "e.textContent=__ux(t);e.classList.add('show');")
+# L3: only real screens can be opened (a bad name used to leave the app blank)
+must("function go(s,push=true){ if(push&&S.scr!==s)", "function go(s,push=true){ if(!Object.prototype.hasOwnProperty.call(SCR,s))return; if(push&&S.scr!==s)")
+must("\nconst NAMES=[", "\nwindow.__hasScr=s=>Object.prototype.hasOwnProperty.call(SCR,s);\nconst NAMES=[")
+# L8: the internal App Manager mock and the mock sign-in screen are not part of the shopper app
+_a = s.find('<section class="admWrap">'); _b = s.find('</section>', _a)
+assert _a > 0 and 0 < _b - _a < 2000, (_a, _b)
+s = s[:_a] + s[_b + len('</section>'):]
+def _fn_seg(n):
+    ms = list(re.finditer(r'\n(?:function|const) ' + re.escape(n) + r'\b', s))
+    assert len(ms) == 1, (n, len(ms))
+    a = ms[0].start() + 1
+    for m in re.finditer(r'\n(?=\S)', s[a:]):
+        e = a + m.start() + 1
+        if s[e] == '}': continue
+        seg = s[a:e]
+        if seg.count('{') == seg.count('}') and seg.count('`') % 2 == 0: return a, e
+    raise SystemExit('no end for ' + n)
+_ADM = ['ADMNAV', 'admDash', 'admThemes', 'admBanners', 'admOffers', 'admPush', 'admSettings', 'admVideos', 'ADMSCR',
+        'renderAdm', 'admQA', 'admTcats', 'admLayout', 'admDeals', 'admPoints', 'login']
+for _n in _ADM:
+    _a, _e = _fn_seg(_n)
+    s = s[:_a] + ('function renderAdm(){}\nconst admVideos=()=>\'\';\n' if _n == 'renderAdm' else '') + s[_e:]
+must("cart,wish,login,orders,track}", "cart,wish,orders,track}")
+must('["login","Sign in"],', '')
+for _n in _ADM:
+    if _n in ('renderAdm', 'admVideos'): continue
+    assert not re.search(r'(?<![\w$.\'"-])' + _n + r'(?![\w$])', s), 'still referenced: ' + _n
+assert 'App Manager, inside your Shopify admin' not in s
+
 open(f'{OUT}/app.html', 'w', encoding='utf-8').write(s)
 # Make the whole page plain ASCII (keeps the app bundle small): escape
 # non-ASCII characters the way each part of the page understands them.

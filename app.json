@@ -35,7 +35,132 @@
     "plugins": [
       "expo-router",
       "expo-image",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-alternate-app-icons",
+        [
+          {
+            "name": "Christmas",
+            "ios": "./assets/icons/seasonal/christmas.png",
+            "android": {
+              "foregroundImage": "./assets/icons/seasonal/christmas-fg.png",
+              "backgroundImage": "./assets/icons/seasonal/christmas-bg.png",
+              "backgroundColor": "#0f5132",
+              "monochromeImage": "./assets/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "NewYear",
+            "ios": "./assets/icons/seasonal/newyear.png",
+            "android": {
+              "foregroundImage": "./assets/icons/seasonal/newyear-fg.png",
+              "backgroundImage": "./assets/icons/seasonal/newyear-bg.png",
+              "backgroundColor": "#14123a",
+              "monochromeImage": "./assets/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Winter",
+            "ios": "./assets/icons/seasonal/winter.png",
+            "android": {
+              "foregroundImage": "./assets/icons/seasonal/winter-fg.png",
+              "backgroundImage": "./assets/icons/seasonal/winter-bg.png",
+              "backgroundColor": "#1d4e89",
+              "monochromeImage": "./assets/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Diwali",
+            "ios": "./assets/icons/seasonal/diwali.png",
+            "android": {
+              "foregroundImage": "./assets/icons/seasonal/diwali-fg.png",
+              "backgroundImage": "./assets/icons/seasonal/diwali-bg.png",
+              "backgroundColor": "#4a0f35",
+              "monochromeImage": "./assets/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Holi",
+            "ios": "./assets/icons/seasonal/holi.png",
+            "android": {
+              "foregroundImage": "./assets/icons/seasonal/holi-fg.png",
+              "backgroundImage": "./assets/icons/seasonal/holi-bg.png",
+              "backgroundColor": "#6a1b9a",
+              "monochromeImage": "./assets/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Onam",
+            "ios": "./assets/icons/seasonal/onam.png",
+            "android": {
+              "foregroundImage": "./assets/icons/seasonal/onam-fg.png",
+              "backgroundImage": "./assets/icons/seasonal/onam-bg.png",
+              "backgroundColor": "#1f5f3a",
+              "monochromeImage": "./assets/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Independence",
+            "ios": "./assets/icons/seasonal/independence.png",
+            "android": {
+              "foregroundImage": "./assets/icons/seasonal/independence-fg.png",
+              "backgroundImage": "./assets/icons/seasonal/independence-bg.png",
+              "backgroundColor": "#0f5e2f",
+              "monochromeImage": "./assets/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Rakhi",
+            "ios": "./assets/icons/seasonal/rakhi.png",
+            "android": {
+              "foregroundImage": "./assets/icons/seasonal/rakhi-fg.png",
+              "backgroundImage": "./assets/icons/seasonal/rakhi-bg.png",
+              "backgroundColor": "#b0154f",
+              "monochromeImage": "./assets/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Navratri",
+            "ios": "./assets/icons/seasonal/navratri.png",
+            "android": {
+              "foregroundImage": "./assets/icons/seasonal/navratri-fg.png",
+              "backgroundImage": "./assets/icons/seasonal/navratri-bg.png",
+              "backgroundColor": "#7a1fa2",
+              "monochromeImage": "./assets/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Valentine",
+            "ios": "./assets/icons/seasonal/valentine.png",
+            "android": {
+              "foregroundImage": "./assets/icons/seasonal/valentine-fg.png",
+              "backgroundImage": "./assets/icons/seasonal/valentine-bg.png",
+              "backgroundColor": "#a1123f",
+              "monochromeImage": "./assets/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Summer",
+            "ios": "./assets/icons/seasonal/summer.png",
+            "android": {
+              "foregroundImage": "./assets/icons/seasonal/summer-fg.png",
+              "backgroundImage": "./assets/icons/seasonal/summer-bg.png",
+              "backgroundColor": "#c2410c",
+              "monochromeImage": "./assets/android-icon-monochrome.png"
+            }
+          },
+          {
+            "name": "Monsoon",
+            "ios": "./assets/icons/seasonal/monsoon.png",
+            "android": {
+              "foregroundImage": "./assets/icons/seasonal/monsoon-fg.png",
+              "backgroundImage": "./assets/icons/seasonal/monsoon-bg.png",
+              "backgroundColor": "#0f5f6e",
+              "monochromeImage": "./assets/android-icon-monochrome.png"
+            }
+          }
+        ]
+      ]
     ],
     "scheme": "maxsmile",
     "experiments": {

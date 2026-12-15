@@ -2,7 +2,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
-import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
+import type { ShouldStartLoadRequest, WebViewNavigation } from 'react-native-webview/lib/WebViewTypes';
 import store from '../../stores/active';
 
 // The shopper's real orders come from the store's own customer account
@@ -12,9 +12,16 @@ const ACCOUNT = ((store as { account?: { url?: string } }).account?.url || `http
 const INSIDE = [store.domain, `www.${store.domain}`, hostOf(ACCOUNT), 'shopify.com', 'accounts.shopify.com'];
 
 function hostOf(url: string): string {
-  const m = /^https:\/\/([^/?#]+)/i.exec(url);
+  const m = /^https:\/\/([^/?#:@]+)(?::\d+)?(?=[/?#]|$)/i.exec(url);
   return m ? m[1].toLowerCase() : '';
 }
+
+// Pages that open inside the sheet: the store's own account pages and Shopify's sign-in.
+export function isAccountHost(h: string): boolean {
+  return !!h && (INSIDE.includes(h) || h.endsWith('.shopify.com') || h.endsWith('.myshopify.com'));
+}
+// The store's own pages; any other site's name shows under the title.
+const OWN = [store.domain, `www.${store.domain}`, hostOf(ACCOUNT)];
 
 export function accountUrl(path: string): string {
   const p = /^\/[a-z0-9/_-]{0,40}$/i.test(path) ? path : '/orders';
@@ -26,22 +33,39 @@ export default function AccountSheet({ path, onClose }: { path: string | null; o
   const ref = useRef<React.ComponentRef<typeof WebView>>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [site, setSite] = useState('');
 
   const onShouldStart = useCallback((req: ShouldStartLoadRequest) => {
     const url = req.url || '';
     if (url.startsWith('about:') || url.startsWith('data:') || url.startsWith('blob:')) return true;
+    // frames inside a page (a captcha, say) load in place and never open anything outside the app
+    if (req.isTopFrame === false) return url.startsWith('https://');
     const h = hostOf(url);
-    if (h && INSIDE.some((d) => h === d || h.endsWith('.shopify.com') || h.endsWith('.myshopify.com'))) return true;
+    if (isAccountHost(h)) {
+      setSite(OWN.includes(h) ? '' : h);
+      return true;
+    }
     // courier tracking pages, WhatsApp, phone and mail open outside the app
     if (/^(https:\/\/|whatsapp:\/\/|tel:|mailto:)/.test(url)) Linking.openURL(url).catch(() => {});
     return false;
+  }, []);
+  const onNav = useCallback((n: WebViewNavigation) => {
+    const h = hostOf(n.url || '');
+    if (h) setSite(OWN.includes(h) ? '' : h);
   }, []);
 
   return (
     <Modal visible={!!path} animationType="slide" presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'} onRequestClose={onClose}>
       <View style={[s.root, { paddingTop: Platform.OS === 'ios' ? 0 : insets.top }]}>
         <View style={s.head}>
-          <Text style={s.title}>My orders</Text>
+          <View style={s.titleBox}>
+            <Text style={s.title}>My orders</Text>
+            {site ? (
+              <Text style={s.site} numberOfLines={1} ellipsizeMode="head">
+                {site}
+              </Text>
+            ) : null}
+          </View>
           <Pressable onPress={onClose} hitSlop={12} style={s.close} accessibilityRole="button" accessibilityLabel="Close">
             <Text style={s.closeT}>Done</Text>
           </Pressable>
@@ -52,6 +76,7 @@ export default function AccountSheet({ path, onClose }: { path: string | null; o
             ref={ref}
             source={{ uri: accountUrl(path) }}
             onShouldStartLoadWithRequest={onShouldStart}
+            onNavigationStateChange={onNav}
             onLoadStart={() => setFailed(false)}
             onLoadEnd={() => setLoading(false)}
             onError={() => {
@@ -96,7 +121,9 @@ export default function AccountSheet({ path, onClose }: { path: string | null; o
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#fff' },
   head: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#e6e0db' },
+  titleBox: { alignItems: 'center', maxWidth: '62%' },
   title: { fontSize: 16, fontWeight: '700', color: '#18141d' },
+  site: { fontSize: 11.5, color: '#5f5866', marginTop: 1 },
   close: { position: 'absolute', right: 16, height: 44, justifyContent: 'center' },
   closeT: { fontSize: 15, fontWeight: '700', color: '#ca0914' },
   web: { flex: 1 },

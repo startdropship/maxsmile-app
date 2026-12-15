@@ -8,11 +8,38 @@ const DOMAIN = store.domain;
 const SELLER = store.checkout.sellerDomain;
 export const STORE = `https://${DOMAIN}`;
 
-// Hosts the checkout may load as full pages: the store itself and the hosted
-// checkout (Shiprocket Fastrr, served from pickrr.com and shiprocket.in) with
-// its payment pages. Any other https page also stays in the sheet, because
-// card and bank pages vary; app links (UPI apps, WhatsApp) open outside.
+// Every https page stays in the sheet, because card and bank (3-D Secure) pages
+// vary; the sheet's header shows which site is open. App links (UPI apps,
+// WhatsApp) open outside: straight away while the page shown is the store's
+// checkout or a known payment company, and after a tap on any other site.
 export const APP_SCHEMES = /^(upi|phonepe|paytmmp|tez|gpay|credpay|bhim|whatsapp|intent|tel|mailto):/i;
+
+export function hostOf(url: string): string {
+  const m = /^https:\/\/([^/?#:@]+)(?::\d+)?(?=[/?#]|$)/i.exec(url);
+  return m ? m[1].toLowerCase() : '';
+}
+
+const under = (h: string, list: string[]) => list.some((d) => h === d || h.endsWith('.' + d));
+
+// The store and its hosted checkout (Shiprocket Fastrr runs on pickrr.com and shiprocket.in).
+// Not *.myshopify.com: anyone can open a store there.
+const CHECKOUT_HOSTS = [DOMAIN, 'shopify.com', 'pickrr.com', 'shiprocket.in', 'shiprocket.co', 'shiprocket.com'];
+// Payment companies the checkout hands over to.
+const PAYMENT_HOSTS = [
+  'razorpay.com', 'rzp.io', 'cashfree.com', 'payu.in', 'payumoney.com', 'paytm.com', 'paytm.in', 'paytmpayments.com',
+  'phonepe.com', 'cred.club', 'juspay.in', 'billdesk.com', 'ccavenue.com', 'easebuzz.in', 'shop.app',
+];
+
+export function isCheckoutHost(url: string): boolean {
+  const h = hostOf(url);
+  return !!h && under(h, CHECKOUT_HOSTS);
+}
+
+// A page that may open a payment app (UPI and the like) without asking first.
+export function isPaymentPage(url: string): boolean {
+  const h = hostOf(url);
+  return !!h && (under(h, CHECKOUT_HOSTS) || under(h, PAYMENT_HOSTS));
+}
 
 export const WARM_HANDLE = store.checkout.warmProduct;
 
@@ -46,8 +73,11 @@ fetch('/cart/clear.js',{method:'POST',credentials:'same-origin',headers:{'Accept
 })();true;`;
 }
 
+// The order confirmation, on the store's own checkout only (any other site could
+// put the same words in its address).
 export function isOrderDone(url: string): boolean {
-  return /\/thank[_-]?you|\/orders\/[0-9a-f]{8,}|order[-_]?(success|confirmed|placed)/i.test(url);
+  if (!isCheckoutHost(url)) return false;
+  return /\/thank[_-]?you|\/orders\/[0-9a-f]{8,}|order[-_]?(success|confirmed|placed)/i.test(url.replace(/^https:\/\/[^/?#]+/i, ''));
 }
 
 

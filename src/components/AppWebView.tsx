@@ -22,9 +22,37 @@ const PREVIEW = Constants.executionEnvironment === ExecutionEnvironment.StoreCli
 // inline video players. Everything else opens outside (WhatsApp, the browser).
 const INLINE_HOSTS = ['www.youtube-nocookie.com', 'www.youtube.com', 'youtube.com', 'www.instagram.com', 'instagram.com'];
 
-function hostOf(url: string): string {
-  const m = /^https?:\/\/([^/?#]+)/i.exec(url);
+// Sites the shop page may ask the app to open outside it (WhatsApp chat, the store, videos).
+const OPEN_HOSTS = [store.domain, `www.${store.domain}`, 'wa.me', 'api.whatsapp.com', 'www.youtube.com', 'youtube.com', 'm.youtube.com', 'www.instagram.com', 'instagram.com'];
+
+// Only the app's own page is given this key (injected into the main frame only), and the
+// page adds it to every message. Messages without it (from an embedded player's frame, say)
+// are ignored.
+export const BRIDGE_KEY = `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+
+export function hostOf(url: string): string {
+  const m = /^https?:\/\/([^/?#:@]+)(?::\d+)?(?=[/?#]|$)/i.exec(url);
   return m ? m[1].toLowerCase() : '';
+}
+
+// What the page may open outside the app: WhatsApp, phone, mail, or an https page on a known site.
+export function canOpen(url: string): boolean {
+  if (/^(whatsapp:\/\/|tel:|mailto:)/i.test(url)) return true;
+  return /^https:\/\//i.test(url) && OPEN_HOSTS.includes(hostOf(url));
+}
+
+type BridgeMsg = { k?: string; t?: string; style?: string; text?: string; url?: string; handled?: boolean; lines?: CheckoutLine[]; handle?: string; path?: string };
+
+// Reads a message from the page; null unless it is an object that carries the key.
+export function readBridge(data: string, key: string = BRIDGE_KEY): BridgeMsg | null {
+  let m: unknown;
+  try {
+    m = JSON.parse(data);
+  } catch {
+    return null;
+  }
+  if (!m || typeof m !== 'object' || (m as BridgeMsg).k !== key) return null;
+  return m as BridgeMsg;
 }
 
 export default function AppWebView() {
@@ -42,7 +70,7 @@ export default function AppWebView() {
   }, [ready]);
 
   const injected = useMemo(
-    () => `window.__INSETS=${JSON.stringify({ top: insets.top, bottom: insets.bottom })};window.__PREVIEW=${PREVIEW ? 'true' : 'false'};true;`,
+    () => `window.__INSETS=${JSON.stringify({ top: insets.top, bottom: insets.bottom })};window.__PREVIEW=${PREVIEW ? 'true' : 'false'};window.__BK=${JSON.stringify(BRIDGE_KEY)};true;`,
     [insets.top, insets.bottom],
   );
 
@@ -55,22 +83,18 @@ export default function AppWebView() {
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      ref.current?.injectJavaScript(`(function(){var h=window.__back&&window.__back();window.ReactNativeWebView.postMessage(JSON.stringify({t:'backResult',handled:!!h}))})();true;`);
+      ref.current?.injectJavaScript(`(function(){var h=window.__back&&window.__back();window.__post&&window.__post({t:'backResult',handled:!!h})})();true;`);
       return true;
     });
     return () => sub.remove();
   }, []);
 
   const onMessage = useCallback((e: WebViewMessageEvent) => {
-    let m: { t?: string; style?: string; text?: string; url?: string; handled?: boolean; lines?: CheckoutLine[]; handle?: string; path?: string };
-    try {
-      m = JSON.parse(e.nativeEvent.data);
-    } catch {
-      return;
-    }
+    const m = readBridge(e.nativeEvent.data);
+    if (!m) return;
     if (m.t === 'bar' && (m.style === 'light' || m.style === 'dark')) setBar(m.style);
     else if (m.t === 'share' && typeof m.text === 'string') Share.share({ message: m.text.slice(0, 500) }).catch(() => {});
-    else if (m.t === 'open' && typeof m.url === 'string' && /^(https:\/\/|whatsapp:\/\/|tel:|mailto:)/.test(m.url)) Linking.openURL(m.url).catch(() => {});
+    else if (m.t === 'open' && typeof m.url === 'string' && canOpen(m.url)) Linking.openURL(m.url).catch(() => {});
     else if (m.t === 'backResult' && !m.handled) BackHandler.exitApp();
     else if (m.t === 'account') setAcct(typeof m.path === 'string' ? m.path : '/orders');
     else if (m.t === 'checkout' && Array.isArray(m.lines) && m.lines.length) setCo({ lines: m.lines.slice(0, 50) });
@@ -83,7 +107,7 @@ export default function AppWebView() {
       .then((u) => {
         if (!u) return;
         const th = /[?&]theme=([a-z]{3,14})\b/.exec(u);
-        if (th) ref.current?.injectJavaScript(`setTimeout(function(){try{if(TH[${JSON.stringify(th[1])}]||${JSON.stringify(th[1])}==='default'){S.theme=${JSON.stringify(th[1])};render(true)}}catch(e){}},900);true;`);
+        if (th) ref.current?.injectJavaScript(`setTimeout(function(){try{if(Object.prototype.hasOwnProperty.call(TH,${JSON.stringify(th[1])})||${JSON.stringify(th[1])}==='default'){S.theme=${JSON.stringify(th[1])};render(true)}}catch(e){}},900);true;`);
         const st = /[?&]start=([a-z]{2,12})\b/.exec(u);
         if (!st) return;
         const q = /[?&]q=([^&#]{1,40})/.exec(u);
@@ -100,17 +124,25 @@ export default function AppWebView() {
         const after = (yv ? `setTimeout(function(){var b=document.querySelector('.screen .body');if(b)b.scrollTop=${Number(yv[1])}},${ph ? 3000 : 1200});` : '') + (of ? `setTimeout(function(){var o=document.querySelector('[data-ofall]');if(o)o.click()},1600);` : '');
         const jump = after + (vi ? `setTimeout(function(){var r=document.getElementById('reel');var x=r&&r.querySelectorAll('.rl')[${vi[1]}];if(x)r.scrollTop=x.offsetTop},1500);` : '');
         ref.current?.injectJavaScript(
-          `setTimeout(function(){try{${pre}${qv ? `S.sq=${JSON.stringify(qv)};` : ''}go(${JSON.stringify(st[1])},false);${openH}${jump}}catch(e){}},${qv ? 6000 : 1500});true;`,
+          `setTimeout(function(){try{if(window.__hasScr&&!window.__hasScr(${JSON.stringify(st[1])}))return;${pre}${qv ? `S.sq=${JSON.stringify(qv)};` : ''}go(${JSON.stringify(st[1])},false);${openH}${jump}}catch(e){}},${qv ? 6000 : 1500});true;`,
         );
       })
       .catch(() => {});
   }, [ready]);
 
+  // The page is loaded from a string; where a platform reports that load as a data:
+  // address it is allowed once. After that the top frame may not go to a data: page.
+  const firstLoad = useRef(true);
   const onShouldStart = useCallback((req: ShouldStartLoadRequest) => {
     const url = req.url || '';
-    if (url.startsWith('about:') || url.startsWith('data:') || url === BASE_URL || url.startsWith(BASE_URL + '#')) return true;
-    // iframes (the video players) load inside the page
-    if (req.isTopFrame === false && INLINE_HOSTS.includes(hostOf(url))) return true;
+    // iframes (the video players) load inside the page; an iframe never opens anything outside the app
+    if (req.isTopFrame === false) return url.startsWith('about:') || url.startsWith('data:') || INLINE_HOSTS.includes(hostOf(url));
+    if (url.startsWith('about:') || url === BASE_URL || url.startsWith(BASE_URL + '#')) return true;
+    if (url.startsWith('data:')) {
+      const ok = firstLoad.current;
+      firstLoad.current = false;
+      return ok;
+    }
     if (/^(https:\/\/|whatsapp:\/\/|tel:|mailto:)/.test(url)) Linking.openURL(url).catch(() => {});
     return false;
   }, []);

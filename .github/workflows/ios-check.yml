@@ -11,8 +11,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
       - name: Build the page
@@ -38,13 +38,15 @@ jobs:
           shot(){ xcrun simctl openurl $UDID "http://localhost:8080/app.html?s=$1&y=$2&t=$RANDOM"; sleep ${3:-6}; xcrun simctl io $UDID screenshot "shots/wk_$1_$2.png"; }
           shot home 0 20
           for y in 700 1400 2100 2800 3500 4200 5000 6000 7000; do shot home $y 5; done
-          for s in search mega cats prod cart wish videos login refer orders track points notif ret retpol co; do shot $s 0 5; done
+          for s in search mega cats prod cart wish videos refer orders track points notif ret retpol co; do shot $s 0 5; done
           shot prod 700 5; shot cart 600 5
-      - uses: expo/expo-github-action@v8
+      # Installs the EAS command only; the token is given to the one step that needs it.
+      - uses: expo/expo-github-action@c7b66a9c327a43a8fa7c0158e7f30d6040d2481e # v8
         with:
-          eas-version: latest
-          token: ${{ secrets.EXPO_TOKEN }}
+          eas-version: 28.4.0
       - name: Expo Go with the published update
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           npm ci --ignore-scripts >/dev/null 2>&1 || true
           eas init --non-interactive --force >/dev/null
@@ -88,7 +90,7 @@ jobs:
           mkdir -p small
           for f in shots/*.png; do sips -s format jpeg -s formatOptions 60 --resampleWidth 540 "$f" --out "small/$(basename "$f" .png).jpg" >/dev/null; done
           for f in small/*.jpg; do echo "==SHOT $(basename $f) $(base64 -i $f | tr -d '\n')"; done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: iphone-shots

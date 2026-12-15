@@ -6,9 +6,11 @@ export default function AppWebView() {
   const ref = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
+      // only the app's own frame may talk to this page
+      if (!ref.current || e.source !== ref.current.contentWindow) return;
       try {
         const m = JSON.parse(String(e.data));
-        if (m.t === 'share' && typeof m.text === 'string' && navigator.share) navigator.share({ text: m.text }).catch(() => {});
+        if (m.t === 'share' && typeof m.text === 'string' && navigator.share) navigator.share({ text: m.text.slice(0, 500) }).catch(() => {});
       } catch {
         /* not ours */
       }

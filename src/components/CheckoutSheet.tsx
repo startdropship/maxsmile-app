@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Dimensions, Easing, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, Dimensions, Easing, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
-import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
+import type { ShouldStartLoadRequest, WebViewNavigation } from 'react-native-webview/lib/WebViewTypes';
 
-import { APP_SCHEMES, type CheckoutLine, checkoutScript, isOrderDone, STORE, WARM_HANDLE, WARM_SCRIPT } from '../lib/checkout';
+import { APP_SCHEMES, type CheckoutLine, checkoutScript, hostOf, isOrderDone, isPaymentPage, STORE, WARM_HANDLE, WARM_SCRIPT } from '../lib/checkout';
 
 export type { CheckoutLine };
 
@@ -36,6 +36,18 @@ export default function CheckoutSheet({
   const run = useRef(0);
   const pending = useRef<CheckoutLine[] | null>(null);
   const active = useRef<CheckoutLine[] | null>(null);
+  // The site the sheet shows (in the header), and whether it is the store's checkout or a
+  // known payment company, which may open a payment app straight away.
+  const [host, setHost] = useState(hostOf(WARM_URL));
+  const hostNow = useRef(host);
+  const payPage = useRef(true);
+  const asking = useRef(false);
+  const onTop = useCallback((url: string) => {
+    if (!url.startsWith('https://')) return;
+    payPage.current = isPaymentPage(url);
+    hostNow.current = hostOf(url);
+    setHost(hostNow.current);
+  }, []);
 
   const start = useCallback((ls: CheckoutLine[]) => {
     run.current += 1;
@@ -104,15 +116,36 @@ export default function CheckoutSheet({
         onDone();
         return false;
       }
-      if (url.startsWith('about:') || url.startsWith('https://') || url.startsWith('blob:') || url.startsWith('data:')) return true;
+      if (url.startsWith('https://')) {
+        if (req.isTopFrame !== false) onTop(url);
+        return true;
+      }
+      if (url.startsWith('about:') || url.startsWith('blob:') || url.startsWith('data:')) return true;
       if (APP_SCHEMES.test(url)) {
-        Linking.openURL(url).catch(() => {});
+        if (payPage.current) {
+          Linking.openURL(url).catch(() => {});
+        } else if (!asking.current) {
+          // Any other site asks first, so it cannot start a payment app by itself.
+          asking.current = true;
+          const app = /^upi:/i.test(url) ? 'your UPI app' : /^(tel|mailto):/i.test(url) ? 'this link' : 'another app';
+          Alert.alert('Open ' + app + '?', `${hostNow.current || 'This page'} wants to open ${app}. Only continue if you started this payment.`, [
+            { text: 'Cancel', style: 'cancel', onPress: () => (asking.current = false) },
+            {
+              text: 'Open',
+              onPress: () => {
+                asking.current = false;
+                Linking.openURL(url).catch(() => {});
+              },
+            },
+          ], { cancelable: true, onDismiss: () => (asking.current = false) });
+        }
         return false;
       }
       return false;
     },
-    [onDone],
+    [onDone, onTop],
   );
+  const onNav = useCallback((n: WebViewNavigation) => onTop(n.url || ''), [onTop]);
 
   if (!warm && !lines) return null;
 
@@ -128,7 +161,9 @@ export default function CheckoutSheet({
           <Text style={s.backT}>‹</Text>
         </Pressable>
         <Text style={s.title}>Checkout</Text>
-        <Text style={s.secure}>Secure payment</Text>
+        <Text style={s.secure} numberOfLines={1} ellipsizeMode="head" accessibilityLabel={host ? `Site: ${host}` : undefined}>
+          {host}
+        </Text>
       </View>
       <WebView
         key={key}
@@ -137,6 +172,7 @@ export default function CheckoutSheet({
         onLoadEnd={onLoadEnd}
         onMessage={onMessage}
         onShouldStartLoadWithRequest={onShouldStart}
+        onNavigationStateChange={onNav}
         javaScriptEnabled
         domStorageEnabled
         sharedCookiesEnabled
@@ -181,7 +217,7 @@ const s = StyleSheet.create({
   back: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   backT: { fontSize: 34, lineHeight: 36, color: '#18141d', marginTop: -4 },
   title: { flex: 1, fontSize: 17, fontWeight: '700', color: '#18141d' },
-  secure: { fontSize: 12.5, fontWeight: '600', color: '#1f7a55', marginRight: 8 },
+  secure: { maxWidth: '50%', fontSize: 12.5, fontWeight: '600', color: '#5c5563', marginRight: 8 },
   web: { flex: 1, backgroundColor: '#fff' },
   cover: { position: 'absolute', left: 0, right: 0, bottom: 0, top: 96, backgroundColor: '#fff', padding: 20 },
   sk1: { height: 22, width: '55%', borderRadius: 6, backgroundColor: '#f1ecef', marginBottom: 18 },

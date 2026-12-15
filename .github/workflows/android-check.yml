@@ -21,17 +21,20 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
       - name: Build the page
         run: node tools/ios/mkpage.cjs
-      - uses: expo/expo-github-action@v8
+      # Installs the EAS command only; the token is given to the one step that needs it,
+      # so the emulator action below never sees it.
+      - uses: expo/expo-github-action@c7b66a9c327a43a8fa7c0158e7f30d6040d2481e # v8
         with:
-          eas-version: latest
-          token: ${{ secrets.EXPO_TOKEN }}
+          eas-version: 28.4.0
       - name: Find the published update and Expo Go
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           npm ci --ignore-scripts >/dev/null 2>&1 || true
           eas init --non-interactive --force >/dev/null
@@ -53,7 +56,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Expo Go on the Android emulator
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: ${{ matrix.api }}
           target: google_apis
@@ -85,7 +88,7 @@ jobs:
                   print('==SHOT',('${{ matrix.name }}_'+f.split('/')[-1]).replace('.png','.jpg'),base64.b64encode(b.getvalue()).decode())
               except Exception as e: print('bad',f,e)
           PY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: android-shots-${{ matrix.name }}
