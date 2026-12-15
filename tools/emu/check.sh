@@ -61,14 +61,13 @@ tapPick(){ xy=$(pick tap "$1" "$2") || { echo "not found: $1"; return 1; }; adb 
 kbd(){ timeout 20 adb shell dumpsys input_method 2>/dev/null | grep -q "mInputShown=true"; }
 CO_OPEN=0
 cocheck(){
-  run co "/--/?start=home&ph=electric-usb-rechargeable-citrus-juicer" 0
+  # The cart already holds items from the earlier screens; open it straight away.
+  run co "/--/?start=cart" 0
   sleep 20
-  tapPick '^Add( [0-9]+)? to cart$' page || return 1
-  sleep 4
-  tapPick '^In cart' page || return 1
-  sleep 6
   timeout 40 adb exec-out screencap -p > shots/and_co_0cart.png
-  tapPick '^Proceed to checkout' page || return 1
+  # The page's buttons are often missing from Android's accessibility list inside a
+  # WebView, so fall back to the Proceed to checkout button's fixed place on the cart screen.
+  tapPick '^Proceed to checkout' page || { adb shell input tap $((W*65/100)) $((H*91/100)); echo "tapped Proceed to checkout by position"; }
   sleep 30
   timeout 40 adb exec-out screencap -p > shots/and_co_1.png
   pick sheet || { echo "checkout sheet not seen"; return 1; }
