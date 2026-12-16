@@ -1353,6 +1353,59 @@ must('</head>', '<style id="shopperData">.loc[data-pined]{cursor:pointer}.locPin
      '.sRsH button{border:0;background:none;color:var(--brand);font:inherit;font-size:13px;font-weight:700;cursor:pointer;padding:4px 0}'
      '.nEmpty{padding:6px 0 2px}.tabs .badge:empty{display:none}.tabs .badge{min-width:16px;height:16px;box-sizing:border-box;padding:0 4px;text-align:center;white-space:nowrap;font-size:10px!important;line-height:16px!important;font-weight:700;right:calc(50% - 27px)!important;top:-5px!important;border:1.5px solid #fff}.cbT{min-width:0}.cbT b,.cbT small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.cbV{flex:none;white-space:nowrap}.payPick .pl{flex:none;height:16px!important;width:auto!important;max-width:48px;object-fit:contain}.payPick .pl-upi{height:15px!important}.app:not(.fest) .ht{opacity:1;color:#4a4350}.app:not(.fest) .ht.on{color:#18141d}.app:not(.fest) .htI{width:46px;height:46px;border-radius:15px;background:#f3eee9;box-shadow:inset 0 0 0 1px rgba(24,20,29,.06)}.app:not(.fest) .ht.on .htI{background:#fde8ea;box-shadow:inset 0 0 0 1.5px var(--brand,#ca0914)}.app:not(.fest) .htI svg.mo{width:30px;height:30px;filter:saturate(1.35) contrast(1.12)}.app:not(.fest) .ht[data-htab=winter] svg.mo{filter:saturate(2.2) brightness(.72)}.app:not(.fest) .htI .ic{width:24px;height:24px}</style>\n</head>')
 
+# AI product assistant box (16 Dec): answers come from the product's own details and the store's policies.
+# Runs fully on the phone: no key, no server, no cost. Questions it can't answer go to WhatsApp.
+must("""Cash on delivery orders take a little longer for a quick call to confirm.</p></div>""",
+     """Cash on delivery orders take a little longer for a quick call to confirm.</p></div>${aiBox(k)}""")
+must("function orders(){", r"""const AIQ=[['features','Key features'],['use','What is it used for?'],['return','Return policy'],['delivery','Delivery and COD']];
+const aiEsc=t=>String(t).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const aiSpk='<svg viewBox="0 0 48 48" width="22" height="22" aria-hidden="true"><path d="M20 5l4.4 11.6L36 21l-11.6 4.4L20 37l-4.4-11.6L4 21l11.6-4.4z" fill="#fff"/><path d="M37 27l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#ffd35c"/></svg>';
+window.__aiLog=window.__aiLog||{};
+const aiBox=k=>{const L=window.__aiLog[k]||[];return `<div class="box aiA" id="aiA"><div class="aiH"><span class="aiS">${aiSpk}</span><div><b>Ask about this product</b><small>Instant answers from this product's details</small></div></div>
+ <div class="aiT" id="aiT"${L.length?'':' hidden'}>${L.map(m=>`<div class="aiM ${m[0]}">${m[1]}</div>`).join('')}</div>
+ <form class="aiF" data-aiform><input id="aiIn" type="text" maxlength="160" autocomplete="off" enterkeyhint="send" placeholder="Ask anything about this product" aria-label="Your question"><button type="submit" aria-label="Send"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form>
+ <div class="aiC">${AIQ.map(([q,l])=>`<button type="button" data-aiq="${q}">${l}</button>`).join('')}</div></div>`};
+const aiTxt=k=>{const x=P[k]||{},D=Object.assign({},(typeof DX!=='undefined'&&DX[k])||{},(typeof DESC!=='undefined'&&DESC[k])||{});let t='';try{t=new DOMParser().parseFromString(D.bh||'','text/html').body.textContent||''}catch(e){}
+ t=(t+' '+(D.ov||'')+' '+((D.hl||[]).join('. '))).replace(/\s+/g,' ');
+ const ss=t.split(/(?<=[.!?])\s+|\s*[••|]\s*|\s+-\s+/).map(s=>s.trim()).filter(s=>s.length>14&&s.length<240);
+ return {x,D,ss:[...new Set(ss)]}};
+const aiPick=(ss,re,n)=>ss.filter(s=>re.test(s)).slice(0,n||3);
+const aiList=a=>'<ul>'+a.map(s=>'<li>'+aiEsc(s)+'</li>').join('')+'</ul>';
+const aiAns=(k,q)=>{const {x,D,ss}=aiTxt(k),Q=q.toLowerCase(),nm=aiEsc(x.n||'This product');
+ const help='<button class="aiWa" data-wasup type="button">Ask our team on WhatsApp</button>';
+ if(/return|refund|replace|exchange|damag|wrong item/.test(Q))return 'You can ask for a return or replacement within 5 days of delivery if the item arrives damaged, has missing parts or is the wrong product. Keep it unused in its original packaging, and an unboxing video makes the check faster. Refunds reach UPI or your bank in 3 to 5 working days after pickup. <button class="aiLink" data-go="retpol" type="button">Read the full policy</button>';
+ if(/deliver|shipping|ship|arriv|when will|cod|cash|pin ?code|dispatch/.test(Q)){const e=S.pinOk&&typeof edd==='function'&&edd(S.pin);return (e?`It arrives by <b>${aiEsc(e.date)}</b> at ${aiEsc(S.pin)}. `:'Enter your PIN code in the delivery box above to see the exact date. ')+'Prepaid orders ship the next working day. Cash on delivery is available, with a quick call to confirm the order first. Delivery is free.'}
+ if(/price|offer|discount|deal|coupon|cheap|cost|save/.test(Q))return `It costs <b>${r(x.p)}</b>${x.m>x.p?` (MRP ${r(x.m)})`:''}. Buy 2 and get 15% off, or Buy 3 Get 4 for 25% off. Paying by UPI saves ₹75 more, and FIRSTORDER takes ₹20 off your first order.`;
+ if(/warrant|guarantee/.test(Q)){const w=aiPick(ss,/warrant|guarantee/i,2);return w.length?aiList(w):'The product details don\'t mention a warranty. If it arrives damaged or faulty, you get a replacement within 5 days of delivery. '+help}
+ if(/size|dimension|weight|capacity|length|width|height|how big|cm\b|mm\b|ml\b|litre|liter|inch|watt|volt|battery/.test(Q)){const w=aiPick(ss,/\d\s?(cm|mm|m\b|ml|l\b|litre|liter|inch|"|kg|g\b|gm|w\b|watt|v\b|volt|mah|hours?|hrs?)/i,3);return w.length?aiList(w):'The product details don\'t list that measurement. '+help}
+ if(/material|made of|plastic|steel|metal|cotton|wood|glass|silicone/.test(Q)){const w=aiPick(ss,/material|made (of|from|with)|plastic|abs|steel|metal|alumin|cotton|polyester|wood|glass|silicone|rubber|ceramic/i,3);return w.length?aiList(w):'The product details don\'t say what it\'s made of. '+help}
+ if(/how (to|do|does)|install|setup|set up|clean|wash|charge|operate|instructions?/.test(Q)){const w=aiPick(ss,/how to|step|install|insert|press|switch|plug|clean|wash|wipe|charge|attach|fix|use it|simply|just/i,4);return w.length?aiList(w):'The product details don\'t include steps for that. '+help}
+ if(/feature|highlight|special|key|benefit|why buy|good/.test(Q)){const h=(D.hl&&D.hl.length?D.hl.map(s=>String(s).replace(/<[^>]+>/g,'')):ss).slice(0,5);return h.length?`Here's what stands out about ${nm}:`+aiList(h):'This product has no detailed features listed yet. '+help}
+ if(/use|used for|purpose|what is it|what does|who is it for|ideal|suitable/.test(Q)){const w=aiPick(ss,/ideal|perfect|great for|suitable|use(d)? (for|in|to)|helps?|designed|makes? it easy|for (home|kitchen|car|office|travel|kids|daily|winter|bath)/i,3);const v=w.length?w:ss.slice(0,2);return v.length?aiList(v):'This product has no detailed description yet. '+help}
+ const stop=new Set(['this','that','with','have','does','will','what','which','your','from','there','about','product','item','can','the','and','for','are','you','is','it','i','a','to','of','in','on','my','me','do']);
+ const w=Q.replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(t=>t.length>2&&!stop.has(t));
+ const sc=ss.map(s=>[w.reduce((a,t)=>a+(s.toLowerCase().includes(t)?1:0),0),s]).filter(a=>a[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,2).map(a=>a[1]);
+ return sc.length?'From the product details:'+aiList(sc):'I couldn\'t find that in this product\'s details. '+help};
+const aiSay=(k,q,label)=>{const L=window.__aiLog[k]=window.__aiLog[k]||[];L.push(['u',aiEsc(label||q)]);L.push(['b',aiAns(k,q)]);if(L.length>20)L.splice(0,L.length-20);
+ const T=document.getElementById('aiT');if(!T)return;T.hidden=false;T.innerHTML=L.map(m=>`<div class="aiM ${m[0]}">${m[1]}</div>`).join('');T.scrollTop=T.scrollHeight;
+ const last=T.lastElementChild;if(last){last.classList.add('aiNew')}};
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-aiq]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();const l=AIQ.find(a=>a[0]===b.dataset.aiq);aiSay(S.prod,l?l[1]:b.textContent,l&&l[1])},true);
+document.addEventListener('submit',e=>{const f=e.target.closest&&e.target.closest('[data-aiform]');if(!f)return;e.preventDefault();e.stopImmediatePropagation();const i=document.getElementById('aiIn');const q=(i&&i.value||'').trim().slice(0,160);if(!q)return;i.value='';aiSay(S.prod,q)},true);
+function orders(){""")
+must('</head>', '<style id="aiAsk">.aiA{padding:14px;border:1.5px solid #f1d7da;background:linear-gradient(180deg,#fff7f7,#fff)}'
+ '.aiH{display:flex;gap:10px;align-items:center}.aiS{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--brand,#ca0914),#8f0410);display:grid;place-items:center;flex:none}'
+ '.aiH b{display:block;font-size:14.5px;color:#18141d}.aiH small{color:#5a5360;font-size:12px}'
+ '.aiT{max-height:300px;overflow:auto;margin-top:12px;display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain}'
+ '.aiM{font-size:13px;line-height:1.45;padding:9px 12px;border-radius:14px;max-width:88%;word-wrap:break-word}'
+ '.aiM.u{align-self:flex-end;background:var(--brand,#ca0914);color:#fff;border-bottom-right-radius:4px}'
+ '.aiM.b{align-self:flex-start;background:#f4efeb;color:#18141d;border-bottom-left-radius:4px}.aiM ul{margin:4px 0 0;padding-left:18px}.aiM li{margin:2px 0}'
+ '.aiNew{animation:aiIn .3s ease both}@keyframes aiIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}'
+ '.aiF{display:flex;gap:8px;margin-top:12px}.aiF input{flex:1;min-width:0;height:42px;border:1.5px solid #e6dcd6;border-radius:21px;padding:0 14px;font:inherit;font-size:13.5px;background:#fff;color:#18141d}'
+ '.aiF input:focus{outline:none;border-color:var(--brand,#ca0914)}.aiF button{width:42px;height:42px;border-radius:50%;border:0;background:var(--brand,#ca0914);display:grid;place-items:center;flex:none}'
+ '.aiC{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.aiC button{border:1px solid #ecd9db;background:#fff;color:#8f0410;border-radius:18px;padding:7px 12px;font:inherit;font-size:12.5px;font-weight:600}'
+ '.aiWa,.aiLink{display:inline-block;margin-top:6px;border:0;background:none;color:var(--brand,#ca0914);font:inherit;font-weight:700;padding:0;text-decoration:underline}'
+ '</style>\n</head>')
+
 # 8. Security (audit M1, M3, L3, L8). Runs last, on the finished page.
 # M1: text from the store (product, type, tag and collection names, description text) is
 # HTML-escaped once where it enters; product and collection images are taken only from

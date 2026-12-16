@@ -1,3 +1,4 @@
+import { BrandSplash } from './BrandSplash';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { StatusBar, type StatusBarStyle } from 'expo-status-bar';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -212,6 +213,7 @@ export default function AppWebView() {
         {...(Platform.OS === 'ios' ? { decelerationRate: 'normal' as const } : {})}
         webviewDebuggingEnabled={__DEV__}
       />
+      <BrandSplash ready={ready} />
       <CheckoutSheet
         lines={co ? co.lines : null}
         warm={warm}

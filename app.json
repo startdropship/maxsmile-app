@@ -34,8 +34,22 @@
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#ca0914",
+          "image": "./assets/logo-w.png",
+          "imageWidth": 220,
+          "resizeMode": "contain",
+          "dark": {
+            "backgroundColor": "#ca0914",
+            "image": "./assets/logo-w.png"
+          }
+        }
+      ],
       "expo-image",
       "expo-secure-store",
+      "expo-web-browser",
       [
         "expo-alternate-app-icons",
         [
@@ -162,7 +176,10 @@
         ]
       ]
     ],
-    "scheme": "maxsmile",
+    "scheme": [
+      "maxsmile",
+      "shop.74490708285.app"
+    ],
     "experiments": {
       "typedRoutes": false
     },
