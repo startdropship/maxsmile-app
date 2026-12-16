@@ -328,7 +328,7 @@ function pstore(){const v=S.pv||199,{t,ks,wait,g}=pst(v),[,,bg,ink,acc]=t;S.pn=S
 function lcol(){const c=S.lc||{h:SC.bestsellers||'best-seller',n:'Bestsellers'};const h=c.h,g=pgOf(h);if(!g.page&&!g.busy)pgMore(h);colsLoad();
  const meta=COLS[h]||{},name=c.n||meta.t||'Shop',total=meta.n||(g.done?g.ks.length:0);
  const ks=g.ks.filter(k=>P[k]),inS=ks.filter(k=>!P[k].oos);
- const ty={};inS.forEach(k=>{const y=P[k].ty;if(y)(ty[y]=ty[y]||[]).push(k)});const TY=Object.keys(ty).filter(y=>ty[y].length>=2).sort((a,b)=>ty[b].length-ty[a].length).slice(0,8);
+ /* types as the store spells them, merged regardless of case, never the category's own name */const ty={},tyN={},cn=String(name).toLowerCase().trim();inS.forEach(k=>{const r=String(P[k].ty||'').replace(/\s+/g,' ').trim();if(!r||r.length>32)return;const lk=r.toLowerCase();if(lk===cn)return;const y=tyN[lk]||(tyN[lk]=r.replace(/\b[a-z]/g,c=>c.toUpperCase()));(ty[y]=ty[y]||[]).push(k)});const TY=Object.keys(ty).filter(y=>ty[y].length>=2).sort((a,b)=>ty[b].length-ty[a].length).slice(0,8);
  let shown=(S.lty&&ty[S.lty]?ty[S.lty]:inS);if(S.lmax)shown=shown.filter(k=>P[k].p<=S.lmax);if(!S.lty&&!S.lmax)shown=shown.concat(ks.filter(k=>P[k].oos));
  const byOff=inS.filter(hasM).slice().sort((a,b)=>off(b)-off(a)).slice(0,10),mx=byOff.length?off(byOff[0]):0;
  const lo=inS.length?Math.min(...inS.map(k=>P[k].p)):0;const key='l'+h+(S.lty||'')+(S.lmax||'');const wait=!ks.length&&!g.done&&!g.err;
@@ -751,9 +751,9 @@ html.and .tabs{margin:0!important;border-radius:18px 18px 0 0!important;padding:
 .pstChips button{flex:none;border-radius:99px;padding:8px 14px;font-size:12.5px;font-weight:800;background:rgba(255,255,255,.7);color:var(--pi);border:0}
 .pstChips button.on{background:var(--pi);color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.18)}
 .pstTy{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 8px}
-.pstTy button{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;font:inherit;color:var(--ink)}
+.pstTy button{display:block;min-width:0;padding:0;background:none;border:0;font:inherit;color:var(--ink)}
 .pstTy img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:18px;background:var(--pb);box-shadow:0 3px 10px rgba(0,0,0,.07)}
-.pstTy span{font-size:11px;font-weight:700;text-align:center;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pstTy span{display:block;width:100%;font-size:11px;font-weight:700;text-align:center;line-height:1.25;height:2.5em;overflow:hidden;overflow-wrap:anywhere;margin-top:6px}
 .pstTy button.on img{outline:3px solid var(--pa);outline-offset:2px}
 .pstOff{border-radius:18px;padding:14px 16px;background:linear-gradient(120deg,var(--pi),var(--pa));color:#fff;display:flex;flex-direction:column;gap:3px;box-shadow:0 8px 20px rgba(0,0,0,.12)}
 .pstOff b{font-size:17px;font-weight:900}.pstOff span{font-size:12.5px;opacity:.95}
