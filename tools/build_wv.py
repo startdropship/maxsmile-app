@@ -1448,7 +1448,9 @@ const aiSay=(k,q,label)=>{const L=window.__aiLog[k]=window.__aiLog[k]||[];let A;
  const last=T.lastElementChild;if(last){last.classList.add('aiNew')}};
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-aiq]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();const l=AIQ.find(a=>a[0]===b.dataset.aiq);aiSay(S.prod,l?l[1]:b.textContent,l&&l[1])},true);
 window.__aiTest=()=>{const Qs=['What are the specifications?','What is it made of?','What comes in the box?','Is it waterproof?','Does it come with a remote control?'];let i=0;(function nx(){const f=document.querySelector('[data-aiform]'),inp=document.getElementById('aiIn');if(!f||!inp){if(i++<20)setTimeout(nx,500);return}
- const q=Qs.shift();if(!q){const T=document.getElementById('aiA');if(T)T.scrollIntoView({block:'start'});return}inp.value=q;f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));setTimeout(nx,350)})()};
+ const q=Qs.shift();if(!q)return;inp.value=q;f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+ /* one question every 4 s, each answer scrolled to the top of the answer list so a screenshot shows it whole */
+ setTimeout(()=>{const T=document.getElementById('aiA');if(T)T.scrollIntoView({block:'start'});const L=document.querySelector('#aiA .aiT');const m=L&&L.querySelectorAll('.aiM');if(L&&m&&m.length>1)L.scrollTop+=m[m.length-2].getBoundingClientRect().top-L.getBoundingClientRect().top},700);setTimeout(nx,4000)})()};
 document.addEventListener('submit',e=>{const f=e.target.closest&&e.target.closest('[data-aiform]');if(!f)return;e.preventDefault();e.stopImmediatePropagation();const i=document.getElementById('aiIn');const q=(i&&i.value||'').trim().slice(0,160);if(!q)return;i.value='';aiSay(S.prod,q)},true);
 function orders(){""")
 must('</head>', '<style id="aiAsk">.aiA{padding:14px;border:1.5px solid #f1d7da;background:linear-gradient(180deg,#fff7f7,#fff)}'

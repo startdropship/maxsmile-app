@@ -7,18 +7,30 @@ pick(){ dumpui || return 1; python3 tools/emu/uipick.py /tmp/u.xml "$W" "$H" "$@
 tapPick(){ xy=$(pick tap "$1" "$2") || { echo "not found: $1"; return 1; }; adb shell input tap $xy; echo "tapped $1 at $xy"; }
 swf(){ name=$1; n=$2; for i in $(seq 1 $n); do adb shell input swipe $((W/2)) $((H*75/100)) $((W/2)) $((H*35/100)) 600 || true; sleep 3; cap "shots/and_${name}_s$i.png"; done; }
 echo "==FOCUS AI"
+# a first start lets Expo Go fetch the update, so the timed steps below start from a loaded app
+run warm "" 1 25
 for h in electric-usb-rechargeable-citrus-juicer xank-wireless-earbuds-pro grip-yoga-moisturizing-socks; do
   n=ai_${h%%-*}
-  run "$n" "/--/?start=home&ph=$h&aq=1" 2 16
-  swf "$n" 3
+  run "$n" "/--/?start=home&ph=$h&aq=1" 0
+  sleep 12; cap "shots/and_${n}_0.png"
+  for i in 1 2 3 4 5 6; do sleep 4; cap "shots/and_${n}_q$i.png"; done
 done
 echo "==FOCUS CHECKOUT"
+adb logcat -c || true
 run co "/--/?start=cart&add=electric-usb-rechargeable-citrus-juicer" 0
 sleep 20
 cap shots/and_co_0cart.png
 tapPick '^Proceed to checkout' page || { adb shell input tap $((W*65/100)) $((H*91/100)); echo "tapped Proceed to checkout by position"; }
-for t in 2 4 7 12 20 30; do sleep $t; cap "shots/and_co_t$t.png"; done
+for t in 2 4 7; do sleep $t; cap "shots/and_co_t$t.png"; done
+if pick sheet; then echo "checkout screen seen after the tap"; else
+  # the tap did not reach the page's button: press it through the page instead (co=1 clicks the same button)
+  echo "checkout screen not seen after the tap; pressing the cart's button through the page"
+  run co2 "/--/?start=cart&add=electric-usb-rechargeable-citrus-juicer&co=1" 0
+  for t in 9 3 4 7 12 20; do sleep $t; cap "shots/and_co2_t$t.png"; done
+fi
+sleep 15; cap shots/and_co_late.png
 pick sheet && echo "checkout screen seen" || echo "checkout screen not seen"
+echo "==LOG"; timeout 30 adb logcat -d -s ReactNativeJS:V chromium:V ExpoModulesCore:V | grep -v "^-" | tail -40
 tapPick '^Back$' native && sleep 3 && cap shots/and_co_closed.png
 adb shell am force-stop host.exp.exponent || true
 echo "==ALIVE"; adb shell getprop sys.boot_completed || echo "emulator gone"
