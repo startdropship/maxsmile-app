@@ -207,14 +207,20 @@ must("""<div class="list">${c.items.map(k=>`<button class="li" data-p="${k}"><im
 must("""function cats(){colsLoad();""", """const liT=k=>`<button class="li" data-p="${k}"><img src="${img(k,240)}" alt="" loading="lazy"><div><div class="nm">${P[k].n}</div><div class="pr"><b>${r(P[k].p)}</b>${mrpH(k)}</div></div></button>`;
 const COLSKIP=/^(all|frontpage|ms-under-\\d+|all-products.*|prepaid|cod-disabled|bundle-builder-products|.*-\\d+)$/;
 const CIMG={},CIQ=[];let ciN=0;
-const ciRun=()=>{while(ciN<4&&CIQ.length){const h=CIQ.shift();if(CIMG[h]!==undefined)continue;CIMG[h]='';ciN++;fetch('/collections/'+h+'/products.json?limit=1',{credentials:'omit'}).then(r=>r.ok?r.json():{}).then(d=>{const p=d&&d.products&&d.products[0];const u=p&&p.images&&p.images[0]&&p.images[0].src||'';CIMG[h]=u;if(u)document.querySelectorAll('[data-ci="'+h+'"]').forEach(x=>{x.innerHTML='<img src="'+u+(u.indexOf('?')<0?'?':'&')+'width=220" alt="">';x.classList.add('hasI')})}).catch(()=>{}).finally(()=>{ciN--;ciRun()})}};
+/* category tiles: a small composed picture from three of the category's real, in-stock products (never the raw collection image) */
+const CIPAL=['#fde7ea','#e4f4ec','#fff1d6','#ece6fd','#ddf2f6','#fde9dc','#e9f2dc','#f8e4f2'];
+const ciBg=h=>{let n=0;for(const c of h)n=(n*31+c.charCodeAt(0))>>>0;return CIPAL[n%CIPAL.length]};
+const ciW=(u,w)=>u+(u.indexOf('?')<0?'?':'&')+'width='+w;
+const ciHtml=a=>a.length?a.map((u,i)=>`<img class="c${i}" src="${ciW(u,i?240:420)}" alt="" decoding="async">`).join(''):'';
+const ciFill=(x,a)=>{if(!a||!a.length)return;x.innerHTML=ciHtml(a);x.classList.add('cc','cn'+a.length)};
+const ciRun=()=>{while(ciN<4&&CIQ.length){const h=CIQ.shift();if(CIMG[h]!==undefined)continue;CIMG[h]=[];ciN++;fetch('/collections/'+h+'/products.json?limit=8',{credentials:'omit'}).then(r=>r.ok?r.json():{}).then(d=>{const a=[];((d&&d.products)||[]).forEach(p=>{if(a.length>=3||!(p.variants||[]).some(v=>v.available!==false))return;const u=window.__okImg?__okImg(p.images&&p.images[0]&&p.images[0].src):'';if(u)a.push(u)});CIMG[h]=a;document.querySelectorAll('[data-ci="'+h+'"]').forEach(x=>ciFill(x,a))}).catch(()=>{}).finally(()=>{ciN--;ciRun()})}};
 const CIIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){CIIO.unobserve(e.target);CIQ.push(e.target.dataset.ci);ciRun()}}),{rootMargin:'400px 0px'});
 new MutationObserver(()=>document.querySelectorAll('[data-ci]:not([data-io])').forEach(x=>{x.dataset.io=1;CIIO.observe(x)})).observe(document.getElementById('app'),{childList:true,subtree:true});
 function catsAll(){const L=Object.keys(COLS).filter(h=>COLS[h].n>2&&!COLSKIP.test(h)).sort((a,b)=>COLS[b].n-COLS[a].n);const tot=L.length;
  return status()+`<div class="bar"><h2>Categories</h2><span class="ib" data-go="search">${ic('search')}</span><span class="ib" data-go="cart">${ic('bag')}</span></div>
  <div class="body"><div class="catWrap"><div class="rail"><button data-cat2="_all" class="on rAll"><span class="rAllI">${ic('grid')}</span>All</button>${CATS.map(x=>`<button data-cat2="${x.id}"><img src="${img(x.img)}" alt="">${x.n}</button>`).join('')}</div>
  <div class="catMain"><div class="allH"><h3>Every category</h3><p>${tot?tot+' categories from the store':'Loading the store...'}</p></div>
- ${tot?`<div class="allG">${L.map(h=>{const c=COLS[h];return `<button data-lcol="${h}" data-ln="${c.t.replace(/"/g,'&quot;')}">${(()=>{const u=c.img||CIMG[h];return u?`<span class="allI hasI"><img src="${u}${u.indexOf('?')<0?'?':'&'}width=220" alt="" loading="lazy"></span>`:`<span class="allI" data-ci="${h}"><i class="ciSk"></i></span>`})()}<span class="allT">${c.t}</span><small>${nIN(c.n)}</small></button>`}).join('')}</div>`:skel(2)}
+ ${tot?`<div class="allG">${L.map(h=>{const c=COLS[h];return `<button data-lcol="${h}" data-ln="${c.t.replace(/"/g,'&quot;')}">${(()=>{const a=CIMG[h];return a&&a.length?`<span class="allI cc cn${a.length}" style="--cb:${ciBg(h)}">${ciHtml(a)}</span>`:`<span class="allI" data-ci="${h}" style="--cb:${ciBg(h)}"><i class="ciSk"></i></span>`})()}<span class="allT">${c.t}</span><small>${nIN(c.n)}</small></button>`}).join('')}</div>`:skel(2)}
  </div></div></div>`+tabs("cats")}
 function cats(){colsLoad();""")
 must("""${o.tag&&hasM(k)?`<span class="tag">${off(k)}% off</span>`:''}""", """${o.tag&&hasM(k)?`<span class="tag">${off(k)}% off</span>`:''}${hasM(k)&&off(k)>=5?`<span class="dOff"><b>${off(k)}%</b>OFF</span>`:''}""")
@@ -772,7 +778,14 @@ html.and .tabs{margin:0!important;border-radius:18px 18px 0 0!important;padding:
 .allI .ciSk{position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.75) 50%,transparent 70%);background-size:220% 100%;animation:ciSh 1.2s linear infinite}
 @keyframes ciSh{from{background-position:120% 0}to{background-position:-120% 0}}
 .allG .allT{font-size:12px;font-weight:700;line-height:1.2;color:#1c1b22;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:3px}
-.allI img{width:100%;height:100%;object-fit:cover}.allI b{font-size:26px;font-weight:900;color:var(--brand,#ca0914)}
+.allI img{width:100%;height:100%;object-fit:cover}
+.allI[data-ci],.allI.cc{background:var(--cb,#f3f6fb);border:0}
+.allI.cc img{position:absolute;box-sizing:border-box;object-fit:contain;background:#fff;border-radius:12px}
+.allI.cc .c0{width:64%;height:64%;left:18%;top:10%;padding:5%;z-index:2;box-shadow:0 6px 14px rgba(60,20,30,.16)}
+.allI.cc .c1,.allI.cc .c2{width:40%;height:40%;top:52%;padding:4%;z-index:1;box-shadow:0 3px 8px rgba(60,20,30,.12)}
+.allI.cc .c1{left:4%;transform:rotate(-8deg)}.allI.cc .c2{right:4%;transform:rotate(8deg)}
+.allI.cn1 .c0{width:76%;height:76%;left:12%;top:12%}
+.allI.cn2 .c0{left:30%;top:14%}.allI.cn2 .c1{left:6%;top:46%}.allI b{font-size:26px;font-weight:900;color:var(--brand,#ca0914)}
 .allT{font-size:11.5px;font-weight:700;line-height:1.2;color:var(--ink,#18141d);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .allG small{font-size:10.5px;color:#6b6470;font-weight:600}
 @media (prefers-reduced-motion:reduce){.pstV,.pstPh img,.pstHead::before,.skel i{animation:none!important}}
@@ -1517,7 +1530,6 @@ must("P[k]={n:String(p.title||'').replace(/^\\d{3,5}[a-z]?\\s+/i,'').replace(/\\
 must("window.__VID[k]={v:v.id,h:p.handle,i:p.images[0].src};", "window.__VID[k]={v:+v.id,h:p.handle,i:ims[0]};")
 must("DX[k]={hl:li.length?li:tx.split(/(?<=[.!])\\s+/).filter(x=>x.length>12&&x.length<90).slice(0,4),ov:tx.length>460?tx.slice(0,460).replace(/\\s\\S*$/,'')+'...':tx,spec:[]",
      "DX[k]={hl:(li.length?li:tx.split(/(?<=[.!])\\s+/).filter(x=>x.length>12&&x.length<90).slice(0,4)).map(__hx),ov:__hx(tx.length>460?tx.slice(0,460).replace(/\\s\\S*$/,'')+'...':tx),spec:[]")
-must("const u=p&&p.images&&p.images[0]&&p.images[0].src||'';", "const u=__okImg(p&&p.images&&p.images[0]&&p.images[0].src);")
 must("cs.forEach(c=>{COLS[c.handle]={t:c.title,n:+c.products_count||0,img:c.image&&c.image.src||''}});",
      "cs.forEach(c=>{if(!c||!__HOK.test(String(c.handle||'')))return;COLS[c.handle]={t:__hx(c.title),n:+c.products_count||0,img:__okImg(c.image&&c.image.src)}});")
 # names read back from data- attributes come out unescaped: escape them again

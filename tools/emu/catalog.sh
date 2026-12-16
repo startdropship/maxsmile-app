@@ -8,6 +8,9 @@ run warm "" 1 25
 run home "/--/?start=home" 1 20
 sleep 60; cap shots/and_cat_home_late.png
 echo "==CATALOG LOG after start"; timeout 30 adb logcat -d -s ReactNativeJS:V | grep -o "\[catalog\].*" | tail -4
+echo "==CATEGORIES"
+run cats "/--/?start=cats" 1 25
+swc catg 15
 echo "==DEEP all products"
 run all "/--/?start=lcol&lc=all" 1 15
 swc deep 40
