@@ -47,6 +47,6 @@ describe('a new shopper starts with nothing of anyone else', () => {
   test('the shopper data is saved as store handles under one versioned key', () => {
     expect(APP_HTML).toContain("var KEY='ms.shopper.v1'");
     expect(APP_HTML).toContain("fetch('/products/'+h+'.json',{credentials:'omit'})");
-    expect(APP_HTML).toContain('window.__addH=function(h){if(typeof h!==\'string\'||!HR.test(h))return;');
+    expect(APP_HTML).toContain('window.__addH=function(h,n){if(typeof h!==\'string\'||!HR.test(h))return;');
   });
 });

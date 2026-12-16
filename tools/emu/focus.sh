@@ -12,12 +12,13 @@ run warm "" 1 25
 for h in electric-usb-rechargeable-citrus-juicer xank-wireless-earbuds-pro grip-yoga-moisturizing-socks; do
   n=ai_${h%%-*}
   run "$n" "/--/?start=home&ph=$h&aq=1" 0
-  sleep 12; cap "shots/and_${n}_0.png"
-  for i in 1 2 3 4 5 6; do sleep 4; cap "shots/and_${n}_q$i.png"; done
+  if ! timeout 20 adb shell dumpsys window | grep -q "mCurrentFocus.*exponent"; then echo "Expo Go not in front for $n, starting again"; run "$n" "/--/?start=home&ph=$h&aq=1" 0; fi
+  for i in 0 1 2 3 4 5 6 7 8 9 10 11; do sleep 3; cap "shots/and_${n}_q$i.png"; done
 done
 echo "==FOCUS CHECKOUT"
 adb logcat -c || true
 run co "/--/?start=cart&add=electric-usb-rechargeable-citrus-juicer" 0
+if ! timeout 20 adb shell dumpsys window | grep -q "mCurrentFocus.*exponent"; then echo "Expo Go not in front for co, starting again"; run co "/--/?start=cart&add=electric-usb-rechargeable-citrus-juicer" 0; fi
 sleep 20
 cap shots/and_co_0cart.png
 tapPick '^Proceed to checkout' page || { adb shell input tap $((W*65/100)) $((H*91/100)); echo "tapped Proceed to checkout by position"; }
@@ -26,7 +27,7 @@ if pick sheet; then echo "checkout screen seen after the tap"; else
   # the tap did not reach the page's button: press it through the page instead (co=1 clicks the same button)
   echo "checkout screen not seen after the tap; pressing the cart's button through the page"
   run co2 "/--/?start=cart&add=electric-usb-rechargeable-citrus-juicer&co=1" 0
-  for t in 9 3 4 7 12 20; do sleep $t; cap "shots/and_co2_t$t.png"; done
+  for t in 6 3 3 3 3 3 4 5 6 8 10 12; do sleep $t; cap "shots/and_co2_$SECONDS.png"; done
 fi
 sleep 15; cap shots/and_co_late.png
 pick sheet && echo "checkout screen seen" || echo "checkout screen not seen"

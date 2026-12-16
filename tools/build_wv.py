@@ -516,7 +516,7 @@ must("""<b>PRIYA${ra}</b><button data-toastmsg="Code copied">Copy</button>""", "
 a=s.find(""" <div class="box"><h5>Your referrals</h5>""");e="""<span class="st ${t}">${b}</span></div>`).join('')}</div>"""
 b=s.find(e,a);assert a>0 and 0<b-a<900,(a,b)
 s=s[:a]+""" <div class="box"><h5>Your referrals</h5><p class="eTxt">Friends who join with your code show here, with what you have earned.</p></div>"""+s[b+len(e):]
-must("const homeT=()=>", r"""window.__openH=h=>{if(!/^[a-z0-9-]{2,120}$/.test(h))return;fetch('/products/'+h+'.json',{credentials:'omit'}).then(r=>r.ok?r.json():null).then(d=>{const k=d&&d.product&&liveReg(d.product);if(k){S.prod=k;go('prod')}}).catch(()=>{})};
+must("const homeT=()=>", r"""window.__openH=(h,n)=>{if(!/^[a-z0-9-]{2,120}$/.test(h))return;n=n||0;const again=()=>{if(n<5)setTimeout(()=>window.__openH(h,n+1),2000)};fetch('/products/'+h+'.json',{credentials:'omit'}).then(r=>r.ok?r.json():(r.status===404?null:Promise.reject(0))).then(d=>{const k=d&&d.product&&liveReg(d.product);if(k){S.prod=k;go('prod')}}).catch(again)};
 const homeT=()=>""")
 
 must('"They get ₹${ra} off their first app order"', '"They get ₹"+ra+" off their first app order"')
@@ -1329,7 +1329,7 @@ SHOPPER = r"""(function(){
  var od=window.__orderDone;
  window.__orderDone=function(){epoch++;pend.c=[];var r;try{if(od)r=od.apply(this,arguments)}finally{save()}return r};
  /* add one of a live store product to the cart by its handle (the app's add= deep link) */
- window.__addH=function(h){if(typeof h!=='string'||!HR.test(h))return;look(h).then(function(k){if(!k)return;S.cart[k]=Math.min(20,(Math.floor(+S.cart[k])||0)+1);save();show()})};
+ window.__addH=function(h,n){if(typeof h!=='string'||!HR.test(h))return;n=n||0;look(h).then(function(k){if(k===undefined&&n<5){setTimeout(function(){window.__addH(h,n+1)},2000);return}if(!k)return;S.cart[k]=Math.min(20,(Math.floor(+S.cart[k])||0)+1);save();show()})};
  /* recent searches: kept when the shopper presses Enter, picks a suggestion or opens a result */
  function addRs(q){q=cleanQ(q);if(!q)return;S.rs=[q].concat((S.rs||[]).filter(function(x){return x.toLowerCase()!==q.toLowerCase()})).slice(0,12)}
  document.addEventListener('keydown',function(e){var t=e.target;if(e.key!=='Enter'||!t)return;if(t.id==='sQ'){addRs(t.value);if(t.blur)t.blur()}else if(t.id==='pinIn'){var p=t.parentNode&&t.parentNode.querySelector('[data-pinchk]');if(p){e.preventDefault();p.click()}}},true);
@@ -1447,7 +1447,7 @@ const aiSay=(k,q,label)=>{const L=window.__aiLog[k]=window.__aiLog[k]||[];let A;
  const T=document.getElementById('aiT');if(!T)return;T.hidden=false;T.innerHTML=L.map(m=>`<div class="aiM ${m[0]}">${m[1]}</div>`).join('');T.scrollTop=T.scrollHeight;
  const last=T.lastElementChild;if(last){last.classList.add('aiNew')}};
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-aiq]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();const l=AIQ.find(a=>a[0]===b.dataset.aiq);aiSay(S.prod,l?l[1]:b.textContent,l&&l[1])},true);
-window.__aiTest=()=>{const Qs=['What are the specifications?','What is it made of?','What comes in the box?','Is it waterproof?','Does it come with a remote control?'];let i=0;(function nx(){const f=document.querySelector('[data-aiform]'),inp=document.getElementById('aiIn');if(!f||!inp){if(i++<20)setTimeout(nx,500);return}
+window.__aiTest=()=>{const Qs=['What are the specifications?','What is it made of?','What comes in the box?','Is it waterproof?','Does it come with a remote control?'];let i=0;(function nx(){const f=document.querySelector('[data-aiform]'),inp=document.getElementById('aiIn');if(!f||!inp){if(i++<80)setTimeout(nx,500);return}
  const q=Qs.shift();if(!q)return;inp.value=q;f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
  /* one question every 4 s, each answer scrolled to the top of the answer list so a screenshot shows it whole */
  setTimeout(()=>{const T=document.getElementById('aiA');if(T)T.scrollIntoView({block:'start'});const L=document.querySelector('#aiA .aiT');const m=L&&L.querySelectorAll('.aiM');if(L&&m&&m.length>1)L.scrollTop+=m[m.length-2].getBoundingClientRect().top-L.getBoundingClientRect().top},700);setTimeout(nx,4000)})()};
@@ -1530,6 +1530,7 @@ _ADM = ['ADMNAV', 'admDash', 'admThemes', 'admBanners', 'admOffers', 'admPush', 
 for _n in _ADM:
     _a, _e = _fn_seg(_n)
     s = s[:_a] + ('function renderAdm(){}\nconst admVideos=()=>\'\';\n' if _n == 'renderAdm' else '') + s[_e:]
+must('<div class="coBar"><div class="tt"><b>${r(tot)}</b>', '<div class="coBar"${tot>0?\'\':\' style="display:none"\'}><div class="tt"><b>${r(tot)}</b>')  # no checkout bar on an empty cart
 must("cart,wish,login,orders,track}", "cart,wish,orders,track}")
 must('["login","Sign in"],', '')
 for _n in _ADM:
