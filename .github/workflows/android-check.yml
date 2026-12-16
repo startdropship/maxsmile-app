@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       focus:
-        description: 'Run only the product assistant and checkout checks (1) or everything (0)'
+        description: 'Product assistant and checkout (1), live catalogue (2) or everything (0)'
         required: false
         default: '0'
 

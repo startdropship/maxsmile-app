@@ -15,6 +15,14 @@
   "logo": "img/logo.png",
   "logoWhite": "img/logo-w.png"
  },
+ "storefront": {
+  "publicToken": "799ec92756d5425ccf080bb656cedf74",
+  "apiVersion": "2026-10"
+ },
+ "customerAccount": {
+  "shopId": "74490708285",
+  "clientId": ""
+ },
  "checkout": {
   "provider": "shiprocket-fastrr",
   "sellerDomain": "maxsmile.in",

@@ -269,7 +269,7 @@ const live=(h,fb,n,cid)=>{if(!h)return fb||[];n=n||24;const key=h+':'+n,b=liveBe
 const liveWait=(h,n)=>!liveBest(h,n||24)&&LIVEP[h+':'+(n||24)]&&!LIVE[h+':'+(n||24)];
 __CATRULES__
 const skel=n=>`<div class="row">${Array.from({length:n||4},()=>'<div class="pc skel"><i></i><b></b><b></b></div>').join('')}</div>`;
-window.__live={LIVE,live,liveGet};
+window.__live={LIVE,live,liveGet};window.__liveReg=liveReg;
 /* full catalogue: every list pages through its collection 250 at a time, and grows as you scroll */
 const PG={},COLS={},LST={};let colsP=null;
 const pgOf=h=>PG[h]||(PG[h]={ks:[],page:0,done:false,busy:null});
@@ -1085,14 +1085,30 @@ window.addEventListener('error',function(e){__post({t:'error',m:String(e.message
  function load(){if(typeof P==='undefined'||location.protocol!=='https:')return;var have={};Object.keys(P).forEach(function(k){have[norm(P[k].n)]=1});
   window.__IMG=window.__IMG||{};var added=0,page=1;
   function next(){fetch('/products.json?limit=250&page='+page,{credentials:'omit'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){var ps=(j&&j.products)||[];
-    ps.forEach(function(x){if(!x||!x.title||have[norm(x.title)])return;if(typeof liveReg==='function'){var kk=liveReg(x);if(kk){have[norm(x.title)]=1;added++}return}var v=(x.variants||[])[0]||{};var pr=Math.round(+v.price||0);if(!pr)return;
+    ps.forEach(function(x){if(!x||!x.title||have[norm(x.title)])return;if(window.__liveReg){var kk=window.__liveReg(x);if(kk){have[norm(x.title)]=1;added++}return}var v=(x.variants||[])[0]||{};var pr=Math.round(+v.price||0);if(!pr)return;
      var k='s'+x.id;var im=(x.images||[])[0];if(!im)return;have[norm(x.title)]=1;
      P[k]={n:x.title,p:pr,m:Math.max(pr,Math.round(+v.compare_at_price||pr)),c:'',t:'',h:x.handle,vid:v.id,oos:!(x.variants||[]).some(function(z){return z.available})};
      var u=im.src;window.__IMG['img/'+k+'.jpg']=u+(u.indexOf('?')<0?'?':'&')+'width=600';added++});
     window.__LIVE={count:Object.keys(P).length,added:added,pages:page};__post({t:'catalog',count:Object.keys(P).length,added:added});
     if(ps.length===250&&page<80){page++;setTimeout(next,120)}else if(typeof S!=='undefined'&&S.scr==='search'){var l=document.getElementById('sRes');if(l&&typeof sResults==='function')l.innerHTML=sResults()}
    }).catch(function(){window.__LIVE={count:Object.keys(P).length,added:added,pages:page,error:1};__post({t:'catalog',error:1,added:added})})}
-  next()}
+  /* Storefront API (public token from the app): only products that are for sale, 100 at a time with cursors, light fields */
+  var SQ='query($c:String){products(first:100,after:$c,query:"available_for_sale:true",sortKey:CREATED_AT,reverse:true){pageInfo{hasNextPage endCursor} nodes{id handle title productType tags description(truncateAt:900) options{name optionValues{name}} images(first:6){nodes{url}} variants(first:40){nodes{id title availableForSale price{amount} compareAtPrice{amount}}}}}}';
+  var gid=function(g){return +String(g||'').replace(/\D/g,'')};var esc=function(t){return String(t||'').replace(/[&<>]/g,function(c){return c==='&'?'&amp;':c==='<'?'&lt;':'&gt;'})};
+  var sfN=0,sfPage=0,sfNew=[];
+  function sf(c){sfPage++;fetch('/api/'+(window.__SFV||'2026-10')+'/graphql.json',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json','X-Shopify-Storefront-Access-Token':window.__SFT},body:JSON.stringify({query:SQ,variables:{c:c||null}})})
+   .then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(j){var d=j&&j.data&&j.data.products;if(!d)throw 'nodata';
+    d.nodes.forEach(function(n){sfN++;var x={id:gid(n.id),title:n.title,handle:n.handle,product_type:n.productType,tags:n.tags||[],
+      body_html:'<p>'+esc(n.description).replace(/\s*\n+\s*/g,'</p><p>')+'</p>',
+      options:(n.options||[]).map(function(o){return {name:o.name,values:(o.optionValues||[]).map(function(v){return v.name})}}),
+      images:((n.images&&n.images.nodes)||[]).map(function(i){return {src:i.url}}),
+      variants:((n.variants&&n.variants.nodes)||[]).map(function(v){return {id:gid(v.id),title:v.title,available:!!v.availableForSale,price:v.price&&v.price.amount,compare_at_price:v.compareAtPrice&&v.compareAtPrice.amount}})};
+     if(!x.title||have[norm(x.title)])return;var kk=window.__liveReg&&window.__liveReg(x);if(kk){have[norm(x.title)]=1;added++;if(sfNew.length<60)sfNew.push(kk)}});
+    window.__SFNEW=sfNew;window.__LIVE={count:Object.keys(P).length,added:added,pages:sfPage,src:'sf',seen:sfN,done:!d.pageInfo.hasNextPage};
+    __post({t:'catalog',count:Object.keys(P).length,added:added,seen:sfN,pages:sfPage,src:'sf',done:!d.pageInfo.hasNextPage});
+    if(d.pageInfo.hasNextPage&&sfPage<200)setTimeout(function(){sf(d.pageInfo.endCursor)},60);else if(typeof S!=='undefined'&&S.scr==='search'){var l=document.getElementById('sRes');if(l&&typeof sResults==='function')l.innerHTML=sResults()}
+   }).catch(function(e){__post({t:'catalog',error:String(e).slice(0,40),src:'sf',pages:sfPage,count:Object.keys(P).length});if(sfPage<=1)next()})}
+  if(window.__SFT)sf(null);else next()}
  var started=0;function go1(){if(started)return;started=1;load()}window.__catLoad=go1;if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(go1,3500)});else setTimeout(go1,3500);
 })();
 (function(){

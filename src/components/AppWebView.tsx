@@ -11,6 +11,7 @@ import { pageSettingsJson, useHomeSettings } from '../lib/appSettings';
 import store from '../../stores/active';
 import AccountSheet from './AccountSheet';
 import CheckoutSheet, { type CheckoutLine } from './CheckoutSheet';
+import { STOREFRONT_API_VERSION, STOREFRONT_TOKEN } from '../lib/config';
 
 // The page runs inside a WebView loaded from a string. The base URL is the
 // store's own domain so embedded YouTube players get a proper referrer.
@@ -60,7 +61,7 @@ export function addHandleFrom(url: string): string | null {
   return m ? m[1] : null;
 }
 
-type BridgeMsg = { k?: string; t?: string; style?: string; text?: string; url?: string; handled?: boolean; lines?: CheckoutLine[]; handle?: string; path?: string };
+type BridgeMsg = { k?: string; t?: string; style?: string; text?: string; url?: string; handled?: boolean; lines?: CheckoutLine[]; handle?: string; path?: string; count?: number; added?: number; seen?: number; pages?: number; src?: string; done?: boolean; error?: string };
 
 // Reads a message from the page; null unless it is an object that carries the key.
 export function readBridge(data: string, key: string = BRIDGE_KEY): BridgeMsg | null {
@@ -97,7 +98,7 @@ export default function AppWebView() {
   latestSet.current = pageSet;
   const applySet = useCallback((json: string) => ref.current?.injectJavaScript(`window.__applySet&&window.__applySet(${json});true;`), []);
   const injected = useMemo(
-    () => `window.__INSETS=${JSON.stringify({ top: insets.top, bottom: insets.bottom })};window.__PREVIEW=${PREVIEW ? 'true' : 'false'};window.__BK=${JSON.stringify(BRIDGE_KEY)};window.__APPSET=${startSet};true;`,
+    () => `window.__INSETS=${JSON.stringify({ top: insets.top, bottom: insets.bottom })};window.__PREVIEW=${PREVIEW ? 'true' : 'false'};window.__BK=${JSON.stringify(BRIDGE_KEY)};window.__SFT=${JSON.stringify(STOREFRONT_TOKEN)};window.__SFV=${JSON.stringify(STOREFRONT_API_VERSION)};window.__APPSET=${startSet};true;`,
     [insets.top, insets.bottom, startSet],
   );
   useEffect(() => {
@@ -127,6 +128,7 @@ export default function AppWebView() {
     else if (m.t === 'open' && typeof m.url === 'string' && canOpen(m.url)) Linking.openURL(m.url).catch(() => {});
     else if (m.t === 'backResult' && !m.handled) BackHandler.exitApp();
     else if (m.t === 'account') setAcct(typeof m.path === 'string' ? m.path : '/orders');
+    else if (m.t === 'catalog') console.log('[catalog] ' + JSON.stringify({ count: m.count, added: m.added, seen: m.seen, pages: m.pages, src: m.src, done: m.done, error: m.error }));
     else if (m.t === 'checkout' && Array.isArray(m.lines) && m.lines.length) setCo({ lines: m.lines.slice(0, 50) });
   }, []);
 
@@ -150,10 +152,11 @@ export default function AppWebView() {
         const ht = /[?&]htab=([a-z]{2,14})\b/.exec(u);
         const pv = /[?&]pv=([0-9]{2,4})\b/.exec(u);
         const ph = /[?&]ph=([a-z0-9-]{2,120})\b/.exec(u);
+        const lc = /[?&]lc=([a-z0-9-]{2,80})\b/.exec(u);
         const openH = ph ? `setTimeout(function(){window.__openH&&window.__openH(${JSON.stringify(ph[1])})},400);` : '';
         const ad = addHandleFrom(u);
         const addH = ad ? `setTimeout(function(){window.__addH&&window.__addH(${JSON.stringify(ad)})},300);` : '';
-        const pre = (pk ? `S.prod=${JSON.stringify(pk[1])};` : '') + (ht ? `S.htab=${JSON.stringify(ht[1])};` : '') + (pv ? `S.pv=${Number(pv[1])};S.pty='';S.pn=24;` : '');
+        const pre = (pk ? `S.prod=${JSON.stringify(pk[1])};` : '') + (ht ? `S.htab=${JSON.stringify(ht[1])};` : '') + (pv ? `S.pv=${Number(pv[1])};S.pty='';S.pn=24;` : '') + (lc ? `S.lc={h:${JSON.stringify(lc[1])},n:''};S.lty='';S.lmax=0;S.nn={};` : '');
         // phone check only: asks the assistant's fixed question set through its own form
         const aq = /[?&]aq=1\b/.test(u) ? `setTimeout(function(){window.__aiTest&&window.__aiTest()},6000);` : '';
         // phone check only: presses the cart's own Proceed to checkout button once the cart has loaded
