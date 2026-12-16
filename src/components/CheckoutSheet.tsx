@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { ShouldStartLoadRequest, WebViewNavigation } from 'react-native-webview/lib/WebViewTypes';
 
-import { APP_SCHEMES, type CheckoutLine, checkoutScript, hostOf, isOrderDone, isPaymentPage, STORE, WARM_HANDLE, WARM_SCRIPT } from '../lib/checkout';
+import { APP_SCHEMES, BLANK_SCRIPT, type CheckoutLine, checkoutScript, hostOf, isOrderDone, isPaymentPage, STORE, WARM_HANDLE, WARM_SCRIPT } from '../lib/checkout';
 
 export type { CheckoutLine };
 
@@ -178,6 +178,7 @@ export default function CheckoutSheet({
         key={key}
         ref={ref}
         source={{ uri: WARM_URL }}
+        injectedJavaScriptBeforeContentLoaded={BLANK_SCRIPT}
         onLoadEnd={onLoadEnd}
         onMessage={onMessage}
         onShouldStartLoadWithRequest={onShouldStart}

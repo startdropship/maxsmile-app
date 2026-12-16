@@ -154,7 +154,9 @@ export default function AppWebView() {
         const ad = addHandleFrom(u);
         const addH = ad ? `setTimeout(function(){window.__addH&&window.__addH(${JSON.stringify(ad)})},300);` : '';
         const pre = (pk ? `S.prod=${JSON.stringify(pk[1])};` : '') + (ht ? `S.htab=${JSON.stringify(ht[1])};` : '') + (pv ? `S.pv=${Number(pv[1])};S.pty='';S.pn=24;` : '');
-        const after = (yv ? `setTimeout(function(){var b=document.querySelector('.screen .body');if(b)b.scrollTop=${Number(yv[1])}},${ph ? 3000 : 1200});` : '') + (of ? `setTimeout(function(){var o=document.querySelector('[data-ofall]');if(o)o.click()},1600);` : '');
+        // phone check only: asks the assistant's fixed question set through its own form
+        const aq = ph && /[?&]aq=1\b/.test(u) ? `setTimeout(function(){window.__aiTest&&window.__aiTest()},6000);` : '';
+        const after = aq + (yv ? `setTimeout(function(){var b=document.querySelector('.screen .body');if(b)b.scrollTop=${Number(yv[1])}},${ph ? 3000 : 1200});` : '') + (of ? `setTimeout(function(){var o=document.querySelector('[data-ofall]');if(o)o.click()},1600);` : '');
         const jump = after + (vi ? `setTimeout(function(){var r=document.getElementById('reel');var x=r&&r.querySelectorAll('.rl')[${vi[1]}];if(x)r.scrollTop=x.offsetTop},1500);` : '');
         ref.current?.injectJavaScript(
           `setTimeout(function(){try{if(window.__hasScr&&!window.__hasScr(${JSON.stringify(st[1])}))return;${pre}${qv ? `S.sq=${JSON.stringify(qv)};` : ''}go(${JSON.stringify(st[1])},false);${addH}${openH}${jump}}catch(e){}},${qv ? 6000 : 1500});true;`,

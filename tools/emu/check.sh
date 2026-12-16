@@ -28,6 +28,7 @@ run(){ name=$1; q=$2
   adb shell "am start -a android.intent.action.VIEW -d 'exp://u.expo.dev/$PID/group/$GROUP$q' host.exp.exponent" || true
   sleep 12; cont
   for i in $(seq 1 ${3:-4}); do sleep ${4:-20}; cap "shots/and_${name}_$i.png"; done; }
+if [ "${FOCUS:-}" = 1 ]; then . tools/emu/focus.sh; exit 0; fi
 run home "" 6 20
 echo "==TOP"; timeout 20 adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | head -3
 echo "==APP LOG"; timeout 60 adb logcat -d | grep -E "ReactNativeJS|AndroidRuntime|FATAL|Fatal signal|lowmemorykiller|has died|exponent|chromium|cr_" | grep -vE "Choreographer|nativeloader|GraphicsEnvironment|AppLinksHosts|IntentFilter" | tail -120

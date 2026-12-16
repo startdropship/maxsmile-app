@@ -8,6 +8,13 @@ const DOMAIN = process.env.CO_DOMAIN || 'maxsmile.in', H = process.env.CO_HANDLE
 fs.mkdirSync('shots', { recursive: true });
 const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox'] });
 const p = await b.newPage();
+// The same styles the app puts on the hidden store page (from src/lib/checkout.ts), so the
+// pictures show what the app's checkout screen shows.
+const src = fs.readFileSync('src/lib/checkout.ts', 'utf8');
+const BLANK = (/msBlank';st\.textContent='([^']*)'/.exec(src) || [])[1] || '';
+const HIDE = (/msHide';st\.textContent='([^']*)'/.exec(src) || [])[1] || '';
+console.log('PROBE styles', BLANK.length, HIDE.length);
+await p.evaluateOnNewDocument((css) => { const st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st); }, BLANK);
 await p.setUserAgent('Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36');
 await p.setViewport({ width: 393, height: 852, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 await p.goto(`https://${DOMAIN}/products/${H}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
@@ -25,7 +32,9 @@ const r1 = await p.evaluate(async (DOMAIN) => {
 console.log('PROBE cart', JSON.stringify(r1));
 for (let i = 0; i < 60; i++) { if (await p.evaluate(() => !!(window.HeadlessCheckout && window.HeadlessCheckout.checkout))) break; await new Promise((r) => setTimeout(r, 250)); }
 const t0 = Date.now();
-await p.evaluate(() => { window.HeadlessCheckout.checkout(); });
+await p.evaluate((css) => { const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); window.HeadlessCheckout.checkout();
+  const t = setInterval(() => { const f = document.querySelector('#headless-iframe,iframe[src*="boost-ui.pickrr"]'); if (!f) return; clearInterval(t);
+    let e = f.parentElement; while (e && e !== document.body) { for (const [k, v] of [['background', 'transparent'], ['transform', 'none'], ['border-radius', '0'], ['opacity', '1'], ['visibility', 'hidden'], ['filter', 'none'], ['will-change', 'auto'], ['contain', 'none'], ['backdrop-filter', 'none']]) e.style.setProperty(k, v, 'important'); e = e.parentElement; } }, 120); }, HIDE);
 const snap = async (n) => { await p.screenshot({ path: `shots/probe_${n}.png` }); };
 const dump = async (tag) => {
   const main = await p.evaluate(() => {
@@ -59,8 +68,9 @@ const dump = async (tag) => {
     } catch (e) { console.log('PROBE frame read failed', u.replace(/[?#].*$/, ''), String(e).slice(0, 100)); }
   }
 };
-await new Promise((r) => setTimeout(r, 400)); await snap('0_4s'); 
-await new Promise((r) => setTimeout(r, 1200)); await snap('1_6s');
+await snap('a_0s');
+await new Promise((r) => setTimeout(r, 400)); await snap('b_04s');
+await new Promise((r) => setTimeout(r, 1200)); await snap('c_16s');
 await new Promise((r) => setTimeout(r, 3000)); await snap('2_9s'); await dump('9s');
 await new Promise((r) => setTimeout(r, 6000)); await snap('3_15s'); await dump('15s');
 await p.evaluate(() => fetch('/cart/clear.js', { method: 'POST' }));

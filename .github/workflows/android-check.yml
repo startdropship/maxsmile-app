@@ -3,6 +3,11 @@
 name: Android screen check
 on:
   workflow_dispatch:
+    inputs:
+      focus:
+        description: 'Run only the product assistant and checkout checks (1) or everything (0)'
+        required: false
+        default: '0'
 
 jobs:
   android:
@@ -63,6 +68,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Expo Go on the Android emulator
+        env:
+          FOCUS: ${{ inputs.focus }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: ${{ matrix.api }}
