@@ -18,6 +18,7 @@ for spot in 18:teddy 49:perfume 79:couple; do
   for i in 0 1 2 3 4 5 6 7 8 9 10 11; do sleep 3; cap "shots/and_${n}_q$i.png"; done
 done
 echo "==FOCUS CHECKOUT"
+echo "==CHECKOUT HOST from the test machine"; curl -s -o /dev/null -m 20 -w "script %{http_code} %{time_total}s\n" https://fastrr-boost-ui.pickrr.com/assets/js/channels/shopify.js || echo "script unreachable"
 adb logcat -c || true
 run co "/--/?start=cart" 0
 if ! timeout 20 adb shell dumpsys window | grep -q "mCurrentFocus.*exponent"; then echo "Expo Go not in front for co, starting again"; run co "/--/?start=cart" 0; fi
