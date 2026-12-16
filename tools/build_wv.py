@@ -187,7 +187,7 @@ window.__htab=k=>{if(!TH[k])return;S.htab=k;render(true);const b=document.queryS
 const fzFx=k=>""")
 
 # live store data 14 Dec: categories, tabs and price stores read the store's public collections
-must("const img=k=>__R('img/'+k+'.jpg');", "const img=(k,w)=>{const a=String(k).split('~'),x=P[a[0]];if(x&&x.u){const u=a[1]?(x.ims[+a[1]]||x.u):x.u;return u+(u.indexOf('?')<0?'?':'&')+'width='+(w||500)}return __R('img/'+k+'.jpg')};")
+must("const img=k=>__R('img/'+k+'.jpg');", "const img=(k,w)=>{const a=String(k).split('~'),x=P[a[0]];if(x&&x.u){const u=a[1]?(x.ims[+a[1]]||x.u):x.u;return u+(u.indexOf('?')<0?'?':'&')+'width='+__iw(w||500)}return __R('img/'+k+'.jpg')};function __iw(w){const d=Math.max(1,Math.min(3.5,window.devicePixelRatio||2)),need=w*d/2,B=[240,360,480,540,640,720,900,1080,1200];for(const b of B)if(b>=need)return b;return 1200}")
 must("${c.items.filter(k=>P[k]).slice(0,8).map(k=>card(k,{tag:1})).join('')}", "${live(LCOL[c.id],c.items,24,c.id).filter(k=>P[k]&&!P[k].oos).slice(0,10).map(k=>card(k,{tag:1})).join('')}")
 must("""data-cat="${c.id}">See all ${c.cnt.toLocaleString('en-IN')}</button>""", """data-cat="${c.id}">See all${colN(LCOL[c.id])?' '+nIN(colN(LCOL[c.id])):''}</button>""")
 must("t.dataset.cat){S.cat=t.dataset.cat;go('cats');return}", "t.dataset.cat){const ch=LCOL[t.dataset.cat],cc=CATS.find(x=>x.id===t.dataset.cat);if(ch){S.lc={h:ch,n:cc?cc.n:''};S.lty='';S.lmax=0;S.nn={};go('lcol')}else{S.cat=t.dataset.cat;go('cats')}return}")
@@ -210,7 +210,7 @@ const CIMG={},CIQ=[];let ciN=0;
 /* category tiles: a small composed picture from three of the category's real, in-stock products (never the raw collection image) */
 const CIPAL=['#fde7ea','#e4f4ec','#fff1d6','#ece6fd','#ddf2f6','#fde9dc','#e9f2dc','#f8e4f2'];
 const ciBg=h=>{let n=0;for(const c of h)n=(n*31+c.charCodeAt(0))>>>0;return CIPAL[n%CIPAL.length]};
-const ciW=(u,w)=>u+(u.indexOf('?')<0?'?':'&')+'width='+w;
+const ciW=(u,w)=>u+(u.indexOf('?')<0?'?':'&')+'width='+__iw(w);
 const ciHtml=a=>a.length?a.map((u,i)=>`<img class="c${i}" src="${ciW(u,i?240:420)}" alt="" decoding="async">`).join(''):'';
 const ciFill=(x,a)=>{if(!a||!a.length)return;x.innerHTML=ciHtml(a);x.classList.add('cc','cn'+a.length)};
 const ciRun=()=>{while(ciN<4&&CIQ.length){const h=CIQ.shift();if(CIMG[h]!==undefined)continue;CIMG[h]=[];ciN++;fetch('/collections/'+h+'/products.json?limit=8',{credentials:'omit'}).then(r=>r.ok?r.json():{}).then(d=>{const a=[];((d&&d.products)||[]).forEach(p=>{if(a.length>=3||!(p.variants||[]).some(v=>v.available!==false))return;const u=window.__okImg?__okImg(p.images&&p.images[0]&&p.images[0].src):'';if(u)a.push(u)});CIMG[h]=a;document.querySelectorAll('[data-ci="'+h+'"]').forEach(x=>ciFill(x,a))}).catch(()=>{}).finally(()=>{ciN--;ciRun()})}};
