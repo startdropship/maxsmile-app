@@ -61,7 +61,7 @@ export function addHandleFrom(url: string): string | null {
   return m ? m[1] : null;
 }
 
-type BridgeMsg = { k?: string; t?: string; style?: string; text?: string; url?: string; handled?: boolean; lines?: CheckoutLine[]; handle?: string; path?: string; count?: number; added?: number; seen?: number; pages?: number; src?: string; done?: boolean; error?: string };
+type BridgeMsg = { k?: string; t?: string; style?: string; text?: string; url?: string; handled?: boolean; lines?: CheckoutLine[]; handle?: string; path?: string; count?: number; added?: number; seen?: number; pages?: number; live?: number; oos?: number; noimg?: number; dup?: number; src?: string; done?: boolean; error?: string };
 
 // Reads a message from the page; null unless it is an object that carries the key.
 export function readBridge(data: string, key: string = BRIDGE_KEY): BridgeMsg | null {
@@ -128,7 +128,7 @@ export default function AppWebView() {
     else if (m.t === 'open' && typeof m.url === 'string' && canOpen(m.url)) Linking.openURL(m.url).catch(() => {});
     else if (m.t === 'backResult' && !m.handled) BackHandler.exitApp();
     else if (m.t === 'account') setAcct(typeof m.path === 'string' ? m.path : '/orders');
-    else if (m.t === 'catalog') console.log('[catalog] ' + JSON.stringify({ count: m.count, added: m.added, seen: m.seen, pages: m.pages, src: m.src, done: m.done, error: m.error }));
+    else if (m.t === 'catalog') console.log('[catalog] ' + JSON.stringify({ count: m.count, live: m.live, oos: m.oos, noimg: m.noimg, dup: m.dup, added: m.added, seen: m.seen, pages: m.pages, src: m.src, done: m.done, error: m.error }));
     else if (m.t === 'checkout' && Array.isArray(m.lines) && m.lines.length) setCo({ lines: m.lines.slice(0, 50) });
   }, []);
 

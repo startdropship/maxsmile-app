@@ -1106,9 +1106,9 @@ window.addEventListener('error',function(e){__post({t:'error',m:String(e.message
     if(ps.length===250&&page<80){page++;setTimeout(next,120)}else if(typeof S!=='undefined'&&S.scr==='search'){var l=document.getElementById('sRes');if(l&&typeof sResults==='function')l.innerHTML=sResults()}
    }).catch(function(){window.__LIVE={count:Object.keys(P).length,added:added,pages:page,error:1};__post({t:'catalog',error:1,added:added})})}
   /* Storefront API (public token from the app): only products that are for sale, 100 at a time with cursors, light fields */
-  var SQ='query($c:String){products(first:100,after:$c,query:"available_for_sale:true",sortKey:CREATED_AT,reverse:true){pageInfo{hasNextPage endCursor} nodes{id handle title productType tags description(truncateAt:900) options{name optionValues{name}} images(first:6){nodes{url}} variants(first:40){nodes{id title availableForSale price{amount} compareAtPrice{amount}}}}}}';
+  var SQ='query($c:String){products(first:100,after:$c,sortKey:CREATED_AT,reverse:true){pageInfo{hasNextPage endCursor} nodes{id handle title productType tags description(truncateAt:900) options{name optionValues{name}} images(first:6){nodes{url}} variants(first:40){nodes{id title availableForSale price{amount} compareAtPrice{amount}}}}}}';
   var gid=function(g){return +String(g||'').replace(/\D/g,'')};var esc=function(t){return String(t||'').replace(/[&<>]/g,function(c){return c==='&'?'&amp;':c==='<'?'&lt;':'&gt;'})};
-  var sfN=0,sfPage=0,sfNew=[];
+  var sfN=0,sfPage=0,sfNew=[],sfOos=0,sfNoImg=0,sfDup=0;
   function sf(c){sfPage++;fetch('/api/'+(window.__SFV||'2026-10')+'/graphql.json',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json','X-Shopify-Storefront-Access-Token':window.__SFT},body:JSON.stringify({query:SQ,variables:{c:c||null}})})
    .then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(j){var d=j&&j.data&&j.data.products;if(!d)throw 'nodata';
     d.nodes.forEach(function(n){sfN++;var x={id:gid(n.id),title:n.title,handle:n.handle,product_type:n.productType,tags:n.tags||[],
@@ -1116,9 +1116,9 @@ window.addEventListener('error',function(e){__post({t:'error',m:String(e.message
       options:(n.options||[]).map(function(o){return {name:o.name,values:(o.optionValues||[]).map(function(v){return v.name})}}),
       images:((n.images&&n.images.nodes)||[]).map(function(i){return {src:i.url}}),
       variants:((n.variants&&n.variants.nodes)||[]).map(function(v){return {id:gid(v.id),title:v.title,available:!!v.availableForSale,price:v.price&&v.price.amount,compare_at_price:v.compareAtPrice&&v.compareAtPrice.amount}})};
-     if(!x.title||have[norm(x.title)])return;var kk=window.__liveReg&&window.__liveReg(x);if(kk){have[norm(x.title)]=1;added++;if(sfNew.length<60)sfNew.push(kk)}});
-    window.__SFNEW=sfNew;window.__LIVE={count:Object.keys(P).length,added:added,pages:sfPage,src:'sf',seen:sfN,done:!d.pageInfo.hasNextPage};
-    __post({t:'catalog',count:Object.keys(P).length,added:added,seen:sfN,pages:sfPage,src:'sf',done:!d.pageInfo.hasNextPage});
+     if(!x.title)return;if(!x.variants.some(function(v){return v.available})){sfOos++;return}if(!x.images.length){sfNoImg++;return}if(have[norm(x.title)]===1&&!P['s'+x.id]){sfDup++;return}var pre=!!P['s'+x.id];var kk=window.__liveReg&&window.__liveReg(x);if(kk&&!pre){added++;if(sfNew.length<60)sfNew.push(kk)}});
+    window.__SFNEW=sfNew;var lv=Object.keys(P).filter(function(k){return P[k].live&&!P[k].oos}).length;window.__LIVE={count:Object.keys(P).length,live:lv,added:added,pages:sfPage,src:'sf',seen:sfN,oos:sfOos,noimg:sfNoImg,dup:sfDup,done:!d.pageInfo.hasNextPage};
+    __post({t:'catalog',count:Object.keys(P).length,live:lv,added:added,seen:sfN,pages:sfPage,src:'sf',oos:sfOos,noimg:sfNoImg,dup:sfDup,done:!d.pageInfo.hasNextPage});
     if(d.pageInfo.hasNextPage&&sfPage<200)setTimeout(function(){sf(d.pageInfo.endCursor)},60);else if(typeof S!=='undefined'&&S.scr==='search'){var l=document.getElementById('sRes');if(l&&typeof sResults==='function')l.innerHTML=sResults()}
    }).catch(function(e){__post({t:'catalog',error:String(e).slice(0,40),src:'sf',pages:sfPage,count:Object.keys(P).length});if(sfPage<=1)next()})}
   if(window.__SFT)sf(null);else next()}
