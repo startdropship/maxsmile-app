@@ -12,7 +12,8 @@ LCP=$!
 ( i=0; while [ $i -lt 45 ]; do adb exec-out screencap -p > "shots/and_lc_t$(printf %02d $i).png" 2>/dev/null || break; i=$((i+1)); sleep 2; done ) &
 SHP=$!
 echo "==ONE CATEGORY"
-run kit "/--/?start=lcol&lc=home-kitchen" 0
+echo "hide part: ${HIDE:-none}"
+run kit "/--/?start=lcol&lc=home-kitchen${HIDE:+&hide=$HIDE}" 0
 for i in $(seq 1 12); do sleep 5; ms kit_$i; done
 kill $SHP 2>/dev/null || true; kill $LCP 2>/dev/null || true
 echo "==STREAM size $(wc -l < /tmp/lc_stream.txt) lines"

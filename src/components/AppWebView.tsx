@@ -161,7 +161,11 @@ export default function AppWebView() {
         const aq = /[?&]aq=1\b/.test(u) ? `setTimeout(function(){window.__aiTest&&window.__aiTest(${ph ? JSON.stringify(ph[1]) : ''})},6000);` : '';
         // phone check only: presses the cart's own Proceed to checkout button once the cart has loaded
         const cq = st[1] === 'cart' && /[?&]co=1\b/.test(u) ? `(function w(n){var full=false;try{full=Object.keys(S.cart||{}).length>0}catch(e){}if(full){setTimeout(function(){var b=document.querySelector('[data-fast]');if(b)b.click()},2500);return}if(n<40)setTimeout(function(){w(n+1)},1000)})(0);` : '';
-        const after = cq + aq + (yv ? `setTimeout(function(){var b=document.querySelector('.screen .body');if(b)b.scrollTop=${Number(yv[1])}},${ph ? 3000 : 1200});` : '') + (of ? `setTimeout(function(){var o=document.querySelector('[data-ofall]');if(o)o.click()},1600);` : '');
+        // phone check only: hides one part of a list page, to find which part a test phone cannot draw
+        const HIDE: Record<string, string> = { hero: '.pstHero', ty: '.pstTy', row: '.lcp .row', grid: '.lcp .grid', chips: '.pstChips', imgs: '.lcp img', body: '.lcp .sec' };
+        const hd = /[?&]hide=([a-z]{2,6})\b/.exec(u);
+        const hideCss = hd && HIDE[hd[1]] ? `(function(){var st=document.createElement('style');st.textContent=${JSON.stringify(HIDE[hd[1]] + '{display:none!important}')};document.head.appendChild(st)})();` : '';
+        const after = hideCss + cq + aq + (yv ? `setTimeout(function(){var b=document.querySelector('.screen .body');if(b)b.scrollTop=${Number(yv[1])}},${ph ? 3000 : 1200});` : '') + (of ? `setTimeout(function(){var o=document.querySelector('[data-ofall]');if(o)o.click()},1600);` : '');
         const jump = after + (vi ? `setTimeout(function(){var r=document.getElementById('reel');var x=r&&r.querySelectorAll('.rl')[${vi[1]}];if(x)r.scrollTop=x.offsetTop},1500);` : '');
         ref.current?.injectJavaScript(
           `setTimeout(function(){try{if(window.__hasScr&&!window.__hasScr(${JSON.stringify(st[1])}))return;${pre}${qv ? `S.sq=${JSON.stringify(qv)};` : ''}go(${JSON.stringify(st[1])},false);${addH}${openH}${jump}}catch(e){}},${qv ? 6000 : 1500});true;`,
