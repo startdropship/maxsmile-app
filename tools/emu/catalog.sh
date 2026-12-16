@@ -24,6 +24,7 @@ run cats "/--/?start=cats" 1 25
 swc catg 10
 echo "==DEEP all products"
 run all "/--/?start=lcol&lc=all" 1 15
+sleep 20; mem all_open
 swc deep 20
 echo "==CATALOG LOG end"; timeout 30 adb logcat -d -s ReactNativeJS:V | grep -o "\[catalog\].*" | tail -3
 mem end

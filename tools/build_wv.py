@@ -291,9 +291,10 @@ function colsLoad(){if(colsP)return colsP;let pg=1;const step=()=>fetch('/collec
 const colN=h=>COLS[h]&&COLS[h].n||0;
 const nIN=n=>Number(n).toLocaleString('en-IN');
 const nOf=(k,d)=>(S.nn=S.nn||{})[k]||d;
-const more=(key,ks,step,mk,h)=>{LST[key]={ks,step,mk,h};const n=nOf(key,step);const g=h&&PG[h];return (n<ks.length||(g&&!g.done&&!g.err))?`<div class="moreL" data-more="${key}"><i></i><i></i><i></i></div>`:(ks.length>step?`<p class="moreEnd">You've seen all ${nIN(ks.length)}</p>`:'')};
+const MAXL=480,capNote=()=>`<p class="moreEnd">That's the first ${MAXL}. Pick a type or a price above, or search, to find more.</p>`;
+const more=(key,ks,step,mk,h)=>{LST[key]={ks,step,mk,h};const n=nOf(key,step);const g=h&&PG[h];if(n>=MAXL&&(n<ks.length||(g&&!g.done)))return capNote();return (n<ks.length||(g&&!g.done&&!g.err))?`<div class="moreL" data-more="${key}"><i></i><i></i><i></i></div>`:(ks.length>step?`<p class="moreEnd">You've seen all ${nIN(ks.length)}</p>`:'')};
 const shownOf=(key,ks,step)=>ks.slice(0,nOf(key,step));
-function moreFn(key){const L=LST[key];if(!L)return;const n=nOf(key,L.step),m=n+L.step;S.nn[key]=m;
+function moreFn(key){const L=LST[key];if(!L)return;const n=nOf(key,L.step);if(n>=MAXL){const s0=document.querySelector('[data-more="'+key+'"]');if(s0)s0.outerHTML=capNote();return}const m=Math.min(n+L.step,MAXL);S.nn[key]=m;
  const box=document.querySelector('[data-gl="'+key+'"]');const add=L.ks.slice(n,m);
  if(box&&add.length){box.insertAdjacentHTML('beforeend',add.map(L.mk).join(''))}
  const s=document.querySelector('[data-more="'+key+'"]');
@@ -306,7 +307,7 @@ const cardT=k=>card(k,{tag:1});
 /* price stores */
 const PST=(SC.priceStores||[]).map(x=>[x.under,x.collection,x.bg,x.ink,x.accent]);
 const tierImg=(v,fb)=>{const t=PST.find(x=>x[0]===v);const ks=t?pgOf(t[1]).ks.filter(k=>P[k]&&P[k].p<=v&&!P[k].oos):[];return ks[0]||fb};
-const pst=v=>{const t=PST.find(x=>x[0]===v)||PST[1];const loc=Object.keys(P).filter(k=>!P[k].live&&P[k].p<=v);const g=pgOf(t[1]);if(!g.page&&!g.busy)pgMore(t[1]);const ks=g.ks.filter(k=>P[k]&&P[k].p<=v&&!P[k].oos);return {t,ks:ks.length?ks:loc,wait:!ks.length&&!g.done&&!g.err,g}};
+const pst=v=>{const t=PST.find(x=>x[0]===v)||PST[1];const loc=Object.keys(P).filter(k=>!P[k].live&&P[k].p<=v);const g=pgOf(t[1]);if(!g.page&&!g.busy)pgMore(t[1]);const ks0=g.ks.filter(k=>P[k]&&P[k].p<=v&&!P[k].oos),sn=new Set(ks0),ks=ks0.concat(Object.keys(P).filter(k=>P[k].live&&!P[k].oos&&P[k].p>0&&P[k].p<=v&&!sn.has(k)));return {t,ks:ks.length?ks:loc,wait:!ks.length&&!g.done&&!g.err,g}};
 function pstore(){const v=S.pv||199,{t,ks,wait,g}=pst(v),[,,bg,ink,acc]=t;S.pn=S.pn||24;
  const byOff=ks.filter(hasM).slice().sort((a,b)=>off(b)-off(a)).slice(0,10);
  const best=live(SC.bestsellers||'best-seller',[],250).filter(k=>P[k].p<=v&&!P[k].oos).slice(0,10);
@@ -344,9 +345,9 @@ function lcol(){const c=S.lc||{h:SC.bestsellers||'best-seller',n:'Bestsellers'};
 /* each home tab gets its own tiles and rows */
 const TABX={};Object.keys(SC.tabs||{}).forEach(k=>{const t=SC.tabs[k];TABX[k]={tiles:t.tiles,secs:t.rows||[]}});if(!TABX.default)TABX.default={secs:[[ 'Bestsellers',SC.bestsellers||'best-seller']]};
 const tabKey=d=>d?d:(S.htab&&S.htab!=='default'?S.htab:'default');
-const tabKs=(h,n,srt)=>{let ks;if(h[0]==='#'){const v=+h.slice(1);ks=pst(v).ks}else ks=live(h,[],n||24).filter(k=>P[k]&&!P[k].oos);if(srt)ks=ks.filter(hasM).slice().sort((a,b)=>off(b)-off(a));return ks};
+const tabKs=(h,n,srt)=>{let ks;if(h==='@new'){ks=(window.__SFNEW||[]).filter(k=>P[k]&&!P[k].oos)}else if(h[0]==='#'){const v=+h.slice(1);ks=pst(v).ks}else ks=live(h,[],n||24).filter(k=>P[k]&&!P[k].oos);if(srt)ks=ks.filter(hasM).slice().sort((a,b)=>off(b)-off(a));return ks};
 const tabTiles=k=>{const X=TABX[k];if(!X||!X.tiles)return '';const used=new Set();const T=TH[k]||{};return `<div class="tzBox"><div class="tzBoxH">${motif(k,26)}<div><small>${T.season?'Made for the season':'Get ready to celebrate'}</small><b>${T.n||''}</b></div>${motif(k,26)}</div><div class="tTiles">${X.tiles.map(([n,h])=>{const ks=tabKs(h,24).filter(x=>!used.has(x));if(ks[0])used.add(ks[0]);const a=h[0]==='#'?`data-pv="${h.slice(1)}"`:`data-lcol="${h}" data-ln="${n}"`;return `<button ${a}><span class="tI${h[0]==='#'?' tIp':''}">${h[0]==='#'?`<small>Under</small><b>₹${h.slice(1)}</b>`:ks[0]?`<img src="${img(ks[0],240)}" alt="">`:`<i class="tSk"></i>`}</span><b>${n}</b></button>`}).join('')}</div></div>`};
-const tabSecs=k=>{const X=TABX[k]||TABX.default;return X.secs.map(([n,h,srt])=>{const ks=tabKs(h,24,srt).slice(0,12);const w=h[0]!=='#'&&liveWait(h,24);const a=h[0]==='#'?`data-pv="${h.slice(1)}"`:`data-lcol="${h}" data-ln="${n}"`;
+const tabSecs=k=>{const X=TABX[k]||TABX.default;return X.secs.map(([n,h,srt])=>{const ks=tabKs(h,24,srt).slice(0,12);const w=h[0]!=='#'&&h!=='@new'&&liveWait(h,24);const a=h[0]==='#'?`data-pv="${h.slice(1)}"`:h==='@new'?'hidden':`data-lcol="${h}" data-ln="${n}"`;
  const mk=k!=='default'&&TH[k]?motif(k,22):'';return (ks.length||w)?`<div class="sec tSec"><div class="secH"><h4>${mk}${n}</h4><button ${a}>See all</button></div>${w&&!ks.length?skel(4):`<div class="row">${ks.map(x=>card(x,{tag:1})).join('')}</div>`}</div>`:''}).join('')};
 /* designed creatives: hero banners, themed sale blocks, category tiles (Blinkit-style, MaxSmile brand) */
 const CRP0=['#ca0914','#8f0b20','#fff8f3','#fde8e4','#f6c445','#8f0b20','#fff2d6','#b50f28','#6e0818'];
@@ -391,6 +392,7 @@ const crHero=d=>{const th=d||(S.htab&&S.htab!=='default'?S.htab:'');const L=bann
   const deco=th==='winter'?crSnow(340,172):th==='christmas'?crOrn(340,'#f2c14e','#ffffff'):th?crPat(th,340,172,.2):`<span class="bxRing" aria-hidden="true"></span>`;
   return `<div class="bn bnX" style="--bg:linear-gradient(125deg,${a} 0%,${c} 100%)">${deco}<div class="bxT">${crUp(mx)}<h3>${b.h}</h3><p>${b.p}</p><button class="cta" data-go="cats">${b.cta}${ic('chev')}</button></div><div class="bxS">${crStk(ks.slice(0,2),480)}${mn&&!/₹/.test(b.p)?`<span class="bxP">From <b>${r(mn)}</b></span>`:''}</div>${b.logo?`<span class="bnLogo"><img src="${__R('img/logo-w.png')}" alt="MaxSmile"></span>`:''}</div>`}).join('')}</div><div class="dots" id="dots">${L.map((x,i)=>`<i class="${i===0?'on':''}"></i>`).join('')}</div>`};
 const CRGOLD=`<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="crGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4c2"/><stop offset=".55" stop-color="#f2c14e"/><stop offset="1" stop-color="#d99a1e"/></linearGradient></defs></svg>`;
+HS.newin=()=>{const nw=(window.__SFNEW||[]).filter(k=>P[k]&&!P[k].oos);const ks=nw.length>=4?nw.slice(0,12):Object.keys(P).filter(k=>P[k].t==='New'&&!P[k].oos).slice(0,10);return ks.length?`<div class="sec"><div class="secH"><h4>New arrivals</h4><button data-go="cats">See all</button></div><div class="row">${ks.map(k=>card(k,{tag:1})).join('')}</div></div>`:''};
 {const _c=HS.cats,_h=HS.hero;const gen=['catA','catB','catC','split','newin','wide','best'];
  HS.cats=d=>{const k=tabKey(d);if(k!=='default'&&TABX[k]&&TABX[k].tiles)return CRGOLD+crBlock(k);if(d)return _c(d);const se=seasonOf(simNow());return CRGOLD+crCats()+(TABX[se]?crBlock(se):'')};
  HS.hero=d=>crHero(d)+(d?'':tabSecs(tabKey(d)));
@@ -1119,6 +1121,7 @@ window.addEventListener('error',function(e){__post({t:'error',m:String(e.message
      if(!x.title)return;if(!x.variants.some(function(v){return v.available})){sfOos++;return}if(!x.images.length){sfNoImg++;return}if(have[norm(x.title)]===1&&!P['s'+x.id]){sfDup++;return}var pre=!!P['s'+x.id];var kk=window.__liveReg&&window.__liveReg(x);if(kk&&!pre){added++;if(sfNew.length<60)sfNew.push(kk)}});
     window.__SFNEW=sfNew;var lv=Object.keys(P).filter(function(k){return P[k].live&&!P[k].oos}).length;window.__LIVE={count:Object.keys(P).length,live:lv,added:added,pages:sfPage,src:'sf',seen:sfN,oos:sfOos,noimg:sfNoImg,dup:sfDup,done:!d.pageInfo.hasNextPage};
     __post({t:'catalog',count:Object.keys(P).length,live:lv,added:added,seen:sfN,pages:sfPage,src:'sf',oos:sfOos,noimg:sfNoImg,dup:sfDup,done:!d.pageInfo.hasNextPage});
+    if(sfPage===1&&typeof S!=='undefined'&&S.scr==='home'&&typeof render==='function')try{render(false)}catch(e){}
     if(d.pageInfo.hasNextPage&&sfPage<200)setTimeout(function(){sf(d.pageInfo.endCursor)},60);else if(typeof S!=='undefined'&&S.scr==='search'){var l=document.getElementById('sRes');if(l&&typeof sResults==='function')l.innerHTML=sResults()}
    }).catch(function(e){__post({t:'catalog',error:String(e).slice(0,40),src:'sf',pages:sfPage,count:Object.keys(P).length});if(sfPage<=1)next()})}
   if(window.__SFT)sf(null);else next()}
@@ -1472,7 +1475,7 @@ const aiAns=(k,q)=>{const F=aiTxt(k),{x,D,rows,ss,hl,pj}=F,Q=aiNorm(q).toLowerCa
    if(name==='care'&&/water ?(proof|resist)/.test(Q)&&!/water ?proof/i.test(rr.map(r=>r[1]).concat(ff).join(' '))){const rel=rr.map(r=>r[0]+': '+r[1]).concat(ff).filter(t=>/water|sweat|ipx|\bip\d\d|resist/i.test(t));return rel.length?'The details don\'t say it is waterproof. Here is what they say:'+aiList(rel.slice(0,3)):nope('whether it is waterproof')}
    return 'From the product details:'+body}
   if(name==='care'&&/water ?(proof|resist)/.test(Q))return nope('whether it is waterproof');
-  if(name==='contents'&&aiHasTopic(Q)){const ws=Q.replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(t=>t.length>2&&!AISTOP.has(t)&&!AIGEN.has(t));const st=ws.map(aiStem);const hit=ss.filter(z=>st.every(t=>z.toLowerCase().includes(t))).slice(0,3);if(hit.length)return 'Here\'s what the product details say:'+aiList(hit);if(ws.length)return `The product details don't mention a ${aiEsc(ws.join(' '))} with it, so I don't want to guess. Our team can confirm it for you. `+help}
+  if(name==='contents'&&aiHasTopic(Q)){const ws=Q.replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(t=>t.length>2&&!AISTOP.has(t)&&!AIGEN.has(t));const st=ws.map(aiStem);const hit=ss.filter(z=>st.every(t=>z.toLowerCase().includes(t))).slice(0,3);if(hit.length)return 'Here\'s what the product details say:'+aiList(hit);if(ws.length)return nope('whether a '+aiEsc(ws.join(' '))+' comes with it')}
   if(name==='warranty')return 'The product details don\'t mention a warranty. If it arrives damaged or faulty, you get a replacement within 5 days of delivery. '+help;
   return nope({material:'what it is made of',colour:'colour options',size:'its size or dimensions',weight:'its weight',capacity:'its capacity',power:'power or battery details',brand:'the brand or model',contents:'what comes in the box',age:'an age range',compat:'compatibility',care:'care or cleaning steps',use:'setup or usage steps'}[name])}
  if(!aiHasTopic(Q)&&/feature|highlight|special|key|benefit|why (should|buy)|good|worth|best thing/.test(Q)){let fs=aiSec(F.I,/feature|highlight/i);if(fs.length<3)fs=fs.concat(F.I.filter(z=>!/^["“]/.test(z.v)).map(z=>z.k?z.k+': '+z.v:z.v));if(fs.length<3)fs=fs.concat(hl);fs=[...new Set(fs)];const h=(fs.length?fs:hl.length?hl:ss).slice(0,6);{const kb=aiBits(x.n).slice(1,5);const h2=h.length?h:kb.concat(aiKnown(k,x,pj).slice(kb.length?kb.length:0));return `Here's what stands out about ${h.length?nm:aiEsc(aiBits(x.n)[0]||x.n)}:`+aiList(h2.slice(0,6))}}
@@ -1490,7 +1493,7 @@ const aiSay=(k,q,label)=>{const L=window.__aiLog[k]=window.__aiLog[k]||[];let A;
  const last=T.lastElementChild;if(last){last.classList.add('aiNew')}};
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-aiq]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();const l=AIQ.find(a=>a[0]===b.dataset.aiq);aiSay(S.prod,l?l[1]:b.textContent,l&&l[1])},true);
 window.__aiAsk=(k,q)=>aiAns(k,q);
-window.__aiTest=()=>{const Qs=['What are the specifications?','What is it made of?','What comes in the box?','Is it waterproof?','Does it come with a remote control?'];let i=0;(function nx(){const f=document.querySelector('[data-aiform]'),inp=document.getElementById('aiIn');if(!f||!inp){if(i++<80)setTimeout(nx,500);return}
+window.__aiTest=h=>{const Qs=['What are the specifications?','What is it made of?','What comes in the box?','Is it waterproof?','Does it come with a remote control?'];let i=0;(function nx(){const f=document.querySelector('[data-aiform]'),inp=document.getElementById('aiIn');if(!f||!inp||(h&&!(P[S.prod]&&P[S.prod].h===h))){if(i++<80)setTimeout(nx,500);return}
  const q=Qs.shift();if(!q)return;inp.value=q;f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
  /* one question every 4 s, each answer scrolled to the top of the answer list so a screenshot shows it whole */
  setTimeout(()=>{const T=document.getElementById('aiA');if(T)T.scrollIntoView({block:'start'});const L=document.querySelector('#aiA .aiT');const m=L&&L.querySelectorAll('.aiM');if(L&&m&&m.length>1)L.scrollTop+=m[m.length-2].getBoundingClientRect().top-L.getBoundingClientRect().top},700);setTimeout(nx,4000)})()};

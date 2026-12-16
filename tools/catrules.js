@@ -21,9 +21,11 @@ const CR_CLS=[
  ['fitness',/\b(yoga|gym|dumbbell|resistance band|skipping|exercise|workout|fitness|abs|push ?up|track ?suit|track pants)\b/],
  ['car',/\b(car|cars|vehicle|tyre|tire|windshield|wiper|dashboard|steering|car seat|dash cam|bike|motorcycle|scooter|helmet)\b/],
  ['phone',/\b(earbuds?|earphones?|headphones?|neckband|bluetooth|speaker|charger|charging|cable|power ?bank|phone|mobile|selfie|tripod|smart ?watch|smartwatch|usb|adapter|airpods)\b/],
+ ['torch',/\b(torch|torches|flashlights?|headlamps?|head lamps?|lanterns?|search ?lights?)\b/],
+ ['festive',/\b(diyas?|candles?|rangoli|puja|pooja|toran|diwali|deepawali|akhand jyoti)\b/],
  ['lights',/\b(led|lamp|night light|string light|fairy light|lights|light|projector|lantern|torch|flashlight|candle|diya)\b/],
  ['xmasdecor',/\b(christmas|xmas|santa|snowman|reindeer|ornament|garland|wreath|tinsel)\b/],
- ['kids',/\b(kids?|child|children|toy|toys|puzzle|plush|teddy|doll|lego|blocks|rubik|slime|crayon|drawing|writing (?:tablet|board|pad)|lcd writing|colou?ring|baby|toddler|infant|feeding bottle|diaper|school)\b/],
+ ['kids',/\b(drones?|rc cars?|remote control (?:car|toy|helicopter)|kids?|child|children|toy|toys|puzzle|plush|teddy|doll|lego|blocks|rubik|slime|crayon|drawing|writing (?:tablet|board|pad)|lcd writing|colou?ring|baby|toddler|infant|feeding bottle|diaper|school)\b/],
  ['kitchen',/\b(kitchen|chopper|knife|knives|peeler|grater|slicer|cutter|spatula|ladle|spoon|pan|tawa|kadai|cookware|container|lunch box|bottle|jar|juicer|blender|mixer|grinder|whisk|strainer|oil|spice|masala|dispenser|tray|mould|mold|baking)\b/],
  ['cleaning',/\b(clean|cleaning|cleaner|mop|broom|duster|scrub|scrubber|sponge|brush|wipes?|stain|drain|detergent|lint|vacuum|dustbin|garbage|pest|mosquito|cockroach)\b/],
  ['bathroom',/\b(bath|bathroom|shower|towel|soap|toilet|washroom|basin|tap|faucet|commode)\b/],
@@ -37,16 +39,16 @@ const CR_CLS=[
  ['tools',/\b(tool|tools|drill|screwdriver|wrench|plier|tape|glue|sealant|adhesive|measuring|spanner|hammer|saw|repair|insulation|wd-?40)\b/],
  ['stationery',/\b(pen|pencil|notebook|diary|stationery|marker|highlighter|eraser|sharpener|calculator)\b/],
 ];
-const CR_NAME={heater:'Room heaters',hotbag:'Hot water bags and heat pads',hotcook:'Kettles and hot cooking',blanket:'Blankets and quilts',thermal:'Thermal and warm wear',kneewarm:'Knee and joint warmers',socks:'Socks',footcare:'Foot care',lipcare:'Lip care',skincare:'Skin care',haircare:'Hair care',grooming:'Grooming',oral:'Oral care',health:'Health and pain relief',fitness:'Fitness',car:'Car and bike',phone:'Mobile and gadgets',lights:'Lights',xmasdecor:'Christmas decor',kids:'Kids and toys',kitchen:'Kitchen',cleaning:'Cleaning',bathroom:'Bathroom',storage:'Storage',home:'Home and decor',garden:'Garden',pets:'Pets',fashion:'Fashion and accessories',perfume:'Perfume',makeup:'Makeup',tools:'Tools and repair',stationery:'Stationery'};
+const CR_NAME={heater:'Room heaters',hotbag:'Hot water bags and heat pads',hotcook:'Kettles and hot cooking',blanket:'Blankets and quilts',thermal:'Thermal and warm wear',kneewarm:'Knee and joint warmers',socks:'Socks',footcare:'Foot care',lipcare:'Lip care',skincare:'Skin care',haircare:'Hair care',grooming:'Grooming',oral:'Oral care',health:'Health and pain relief',fitness:'Fitness',car:'Car and bike',phone:'Mobile and gadgets',torch:'Torches and lanterns',festive:'Diyas and festive',lights:'Lights',xmasdecor:'Christmas decor',kids:'Kids and toys',kitchen:'Kitchen',cleaning:'Cleaning',bathroom:'Bathroom',storage:'Storage',home:'Home and decor',garden:'Garden',pets:'Pets',fashion:'Fashion and accessories',perfume:'Perfume',makeup:'Makeup',tools:'Tools and repair',stationery:'Stationery'};
 /* what someone buys together with each kind of product, best match first */
 const CR_COMP={
  heater:['hotbag','blanket','thermal','hotcook','kneewarm'],hotbag:['kneewarm','heater','thermal','health','socks'],hotcook:['kitchen','hotcook','heater'],
  blanket:['heater','hotbag','thermal','socks'],thermal:['socks','kneewarm','hotbag','lipcare','thermal'],kneewarm:['hotbag','health','socks','thermal'],
  socks:['footcare','skincare','lipcare','kneewarm','thermal','socks'],footcare:['socks','skincare','lipcare','footcare'],lipcare:['skincare','footcare','makeup','lipcare'],
  skincare:['lipcare','footcare','skincare','haircare','makeup'],haircare:['haircare','grooming','skincare'],grooming:['grooming','haircare','perfume','oral'],oral:['oral','grooming','skincare'],
- health:['health','kneewarm','hotbag','fitness'],fitness:['fitness','health','socks'],car:['car','phone','cleaning'],phone:['phone','lights'],lights:['lights','xmasdecor','home'],
- xmasdecor:['xmasdecor','lights','kids'],kids:['kids','stationery','lights'],kitchen:['kitchen','storage','cleaning'],cleaning:['cleaning','bathroom','storage'],
- bathroom:['bathroom','cleaning','storage'],storage:['storage','home','cleaning'],home:['home','lights','storage'],garden:['garden','tools'],pets:['pets','cleaning'],
+ health:['health','kneewarm','hotbag','fitness'],fitness:['fitness','health','socks'],car:['car','phone','cleaning'],phone:['phone'],torch:['torch','tools','car'],festive:['festive','xmasdecor','lights'],lights:['lights','xmasdecor'],
+ xmasdecor:['xmasdecor','lights','festive'],kids:['kids','stationery'],kitchen:['kitchen','storage','cleaning'],cleaning:['cleaning','bathroom','storage'],
+ bathroom:['bathroom','cleaning','storage'],storage:['storage','home','cleaning'],home:['home','storage'],garden:['garden','tools'],pets:['pets','cleaning'],
  fashion:['fashion','perfume','makeup'],perfume:['perfume','grooming','fashion'],makeup:['makeup','skincare','lipcare'],tools:['tools','cleaning','car'],stationery:['stationery','kids'],
 };
 /* search words used to fetch more of a group from the store's own search */
@@ -55,7 +57,7 @@ const CR_Q={heater:['room heater','charcoal heater','heater','blower heater','fa
  kneewarm:['knee warmer','knee sleeves','knee cap'],socks:['socks','heel socks','winter socks','moisturizing socks','woolen socks'],footcare:['foot cream','crack heel','foot file','heel pad'],lipcare:['lip balm','lip care','lip therapy'],
  skincare:['moisturizer','body lotion','face cream','serum'],haircare:['hair oil','hair brush','hair dryer'],grooming:['trimmer','shaver'],oral:['toothbrush','teeth whitening'],
  health:['massager','pain relief','posture corrector'],fitness:['yoga','resistance band','gym'],car:['car accessories','car','tyre inflator','bike'],phone:['earbuds','charger','power bank','bluetooth speaker'],
- lights:['led light','lamp','string lights'],xmasdecor:['christmas','santa','christmas tree'],kids:['kids toy','toys','puzzle','baby'],kitchen:['kitchen','chopper','juicer','container'],
+ torch:['torch','flashlight','lantern'],festive:['diya','candle','rangoli'],lights:['led light','lamp','string lights'],xmasdecor:['christmas','santa','christmas tree'],kids:['kids toy','toys','puzzle','baby'],kitchen:['kitchen','chopper','juicer','container'],
  cleaning:['cleaning brush','mop','cleaner'],bathroom:['bathroom','shower','towel'],storage:['organizer','storage box','rack'],home:['home decor','curtain','wall sticker'],
  garden:['garden','seeds','planter'],pets:['pet','dog'],fashion:['watch','jewellery','wallet'],perfume:['perfume'],makeup:['makeup','lipstick'],tools:['tool kit','glue','tape'],stationery:['pen','notebook']};
 const CR_SEASON={winter:['heater','hotbag','hotcook','blanket','thermal','kneewarm','socks','footcare','lipcare']};

@@ -158,7 +158,7 @@ export default function AppWebView() {
         const addH = ad ? `setTimeout(function(){window.__addH&&window.__addH(${JSON.stringify(ad)})},300);` : '';
         const pre = (pk ? `S.prod=${JSON.stringify(pk[1])};` : '') + (ht ? `S.htab=${JSON.stringify(ht[1])};` : '') + (pv ? `S.pv=${Number(pv[1])};S.pty='';S.pn=24;` : '') + (lc ? `S.lc={h:${JSON.stringify(lc[1])},n:''};S.lty='';S.lmax=0;S.nn={};` : '');
         // phone check only: asks the assistant's fixed question set through its own form
-        const aq = /[?&]aq=1\b/.test(u) ? `setTimeout(function(){window.__aiTest&&window.__aiTest()},6000);` : '';
+        const aq = /[?&]aq=1\b/.test(u) ? `setTimeout(function(){window.__aiTest&&window.__aiTest(${ph ? JSON.stringify(ph[1]) : ''})},6000);` : '';
         // phone check only: presses the cart's own Proceed to checkout button once the cart has loaded
         const cq = st[1] === 'cart' && /[?&]co=1\b/.test(u) ? `(function w(n){var full=false;try{full=Object.keys(S.cart||{}).length>0}catch(e){}if(full){setTimeout(function(){var b=document.querySelector('[data-fast]');if(b)b.click()},2500);return}if(n<40)setTimeout(function(){w(n+1)},1000)})(0);` : '';
         const after = cq + aq + (yv ? `setTimeout(function(){var b=document.querySelector('.screen .body');if(b)b.scrollTop=${Number(yv[1])}},${ph ? 3000 : 1200});` : '') + (of ? `setTimeout(function(){var o=document.querySelector('[data-ofall]');if(o)o.click()},1600);` : '');
