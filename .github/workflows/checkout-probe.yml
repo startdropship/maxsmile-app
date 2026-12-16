@@ -1,0 +1,28 @@
+# A quick look at how the store's hosted checkout opens on a phone-sized screen.
+# Read-only: no details typed, no order placed.
+name: Checkout probe
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - run: npm i --no-save --ignore-scripts puppeteer-core@24 >/dev/null 2>&1 && node tools/emu/coprobe.mjs
+      - name: Print small copies
+        if: always()
+        run: |
+          python3 -m pip install -q pillow >/dev/null 2>&1 || true
+          python3 - <<'PY'
+          import glob,base64,io
+          from PIL import Image
+          for f in sorted(glob.glob('shots/*.png')):
+              im=Image.open(f).convert('RGB');im.thumbnail((400,900));b=io.BytesIO();im.save(b,'JPEG',quality=60)
+              print('==SHOT',f.split('/')[-1].replace('.png','.jpg'),base64.b64encode(b.getvalue()).decode())
+          PY
