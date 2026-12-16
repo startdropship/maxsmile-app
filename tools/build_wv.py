@@ -328,7 +328,7 @@ function pstore(){const v=S.pv||199,{t,ks,wait,g}=pst(v),[,,bg,ink,acc]=t;S.pn=S
 function lcol(){const c=S.lc||{h:SC.bestsellers||'best-seller',n:'Bestsellers'};const h=c.h,g=pgOf(h);if(!g.page&&!g.busy)pgMore(h);colsLoad();
  const meta=COLS[h]||{},name=c.n||meta.t||'Shop',total=meta.n||(g.done?g.ks.length:0);
  const ks=g.ks.filter(k=>P[k]),inS=ks.filter(k=>!P[k].oos);
- /* types as the store spells them, merged regardless of case, never the category's own name */const ty={},tyN={},cn=String(name).toLowerCase().trim();inS.forEach(k=>{const r=String(P[k].ty||'').replace(/\s+/g,' ').trim();if(!r||r.length>32)return;const lk=r.toLowerCase();if(lk===cn)return;const y=tyN[lk]||(tyN[lk]=r.replace(/\b[a-z]/g,c=>c.toUpperCase()));(ty[y]=ty[y]||[]).push(k)});const TY=Object.keys(ty).filter(y=>ty[y].length>=2).sort((a,b)=>ty[b].length-ty[a].length).slice(0,8);
+ /* types as the store spells them, merged regardless of case, never the category's own name */const ty={},tyN={},un=v=>String(v||'').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim(),cn=un(name).toLowerCase();inS.forEach(k=>{const r=un(P[k].ty);if(!r||r.length>32)return;const lk=r.toLowerCase();if(lk===cn)return;const y=tyN[lk]||(tyN[lk]=r.replace(/\b[a-z]/g,c=>c.toUpperCase()));(ty[y]=ty[y]||[]).push(k)});const TY=Object.keys(ty).filter(y=>ty[y].length>=2).sort((a,b)=>ty[b].length-ty[a].length).slice(0,8);
  let shown=(S.lty&&ty[S.lty]?ty[S.lty]:inS);if(S.lmax)shown=shown.filter(k=>P[k].p<=S.lmax);if(!S.lty&&!S.lmax)shown=shown.concat(ks.filter(k=>P[k].oos));
  const byOff=inS.filter(hasM).slice().sort((a,b)=>off(b)-off(a)).slice(0,10),mx=byOff.length?off(byOff[0]):0;
  const lo=inS.length?Math.min(...inS.map(k=>P[k].p)):0;const key='l'+h+(S.lty||'')+(S.lmax||'');const wait=!ks.length&&!g.done&&!g.err;
@@ -1512,6 +1512,7 @@ must('</head>', '<style id="aiAsk">.aiA{padding:14px;border:1.5px solid #f1d7da;
  '.aiF input:focus{outline:none;border-color:var(--brand,#ca0914)}.aiF button{width:42px;height:42px;border-radius:50%;border:0;background:var(--brand,#ca0914);display:grid;place-items:center;flex:none}'
  '.aiC{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.aiC button{border:1px solid #ecd9db;background:#fff;color:#8f0410;border-radius:18px;padding:9px 14px;font:inherit;font-size:14px;font-weight:600;min-height:40px}'
  '.aiWa,.aiLink{display:block;margin-top:8px;line-height:1.4;border:0;background:none;color:var(--brand,#ca0914);font:inherit;font-weight:700;padding:0;text-decoration:underline}'
+ '/* category list: keep drawing memory low */.lcp .pstV,.lcp .pstPh img,.lcp .pstHead::before{animation:none!important}.lcp .pstPh img{box-shadow:0 4px 10px rgba(0,0,0,.14)}.lcp .pstV{text-shadow:none}.lcp .sec~.sec{content-visibility:auto;contain-intrinsic-size:auto 640px}'
  '</style>\n</head>')
 
 # 8. Security (audit M1, M3, L3, L8). Runs last, on the finished page.
@@ -1578,6 +1579,7 @@ for _n in _ADM:
 must('<div class="coBar"><div class="tt"><b>${r(tot)}</b>', '<div class="coBar"${tot>0?\'\':\' style="display:none"\'}><div class="tt"><b>${r(tot)}</b>')  # no checkout bar on an empty cart
 must("cart,wish,login,orders,track}", "cart,wish,orders,track}")
 must('["login","Sign in"],', '')
+must('app.innerHTML=SCR[S.scr]()+\'<div class="toast" id="toast"></div>\';', 'app.innerHTML=(function(h){var n=0;return h.replace(/<img (?![^>]*loading=)/g,function(m){return ++n>6?\'<img loading="lazy" decoding="async" \':m})})(SCR[S.scr]())+\'<div class="toast" id="toast"></div>\';')
 for _n in _ADM:
     if _n in ('renderAdm', 'admVideos'): continue
     assert not re.search(r'(?<![\w$.\'"-])' + _n + r'(?![\w$])', s), 'still referenced: ' + _n
