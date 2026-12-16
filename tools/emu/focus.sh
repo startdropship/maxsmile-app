@@ -19,6 +19,8 @@ for spot in 18:teddy 49:perfume 79:couple; do
 done
 echo "==FOCUS CHECKOUT"
 echo "==CHECKOUT HOST from the test machine"; curl -s -o /dev/null -m 20 -w "script %{http_code} %{time_total}s\n" https://fastrr-boost-ui.pickrr.com/assets/js/channels/shopify.js || echo "script unreachable"
+echo "==CHECKOUT HOST from inside the test phone"
+for h in fastrr-boost-ui.pickrr.com pickrr.com maxsmile.in cdn.shopify.com; do echo "ping $h: $(timeout 8 adb shell ping -c 1 -W 3 $h 2>&1 | head -2 | tr '\n' ' ')"; done
 adb logcat -c || true
 run co "/--/?start=cart" 0
 if ! timeout 20 adb shell dumpsys window | grep -q "mCurrentFocus.*exponent"; then echo "Expo Go not in front for co, starting again"; run co "/--/?start=cart" 0; fi
@@ -39,6 +41,7 @@ fi
 sleep 15; cap shots/and_co_late.png
 pick sheet && echo "checkout screen seen" || echo "checkout screen not seen"
 echo "==LOG"; timeout 30 adb logcat -d -s ReactNativeJS:V chromium:V ExpoModulesCore:V | grep -v "^-" | tail -40
+echo "==NETERR"; timeout 20 adb logcat -d | grep -iE "pickrr|ERR_|net_error|SSL|certificate" | tail -25
 tapPick '^Back$' native && sleep 3 && cap shots/and_co_closed.png
 adb shell am force-stop host.exp.exponent || true
 echo "==ALIVE"; adb shell getprop sys.boot_completed || echo "emulator gone"
