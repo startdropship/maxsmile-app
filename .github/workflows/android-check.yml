@@ -89,6 +89,7 @@ jobs:
           free -m || true
           sudo dmesg | grep -iE "oom|killed process|qemu|emulator" | tail -20 || true
           ls -la /tmp/android-runner 2>/dev/null | tail -5 || true
+          for d in $(find /tmp/android-runner -type f -size +20k 2>/dev/null | head -4); do echo "== dump $d $(stat -c %s "$d")"; strings -n 12 "$d" | grep -iE 'fatal|abort|assert|check failed|out of memory|exhaust|failed to alloc|gfxstream|swiftshader|vulkan|egl' | sort | uniq -c | sort -rn | head -25; done || true
       - name: Print small copies
         if: always()
         run: |

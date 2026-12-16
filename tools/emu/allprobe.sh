@@ -13,7 +13,9 @@ LCP=$!
 SHP=$!
 echo "==ONE CATEGORY"
 echo "hide part: ${HIDE:-none}"
-if [ "${HIDE:-}" = p99 ]; then run kit "/--/?start=pstore&pv=99" 0; else run kit "/--/?start=lcol&lc=home-kitchen${HIDE:+&hide=$HIDE}" 0; fi
+LC=home-kitchen; case "${HIDE:-}" in lc-*) LC="${HIDE#lc-}"; HIDE="";; esac
+echo "collection: $LC"
+if [ "${HIDE:-}" = p99 ]; then run kit "/--/?start=pstore&pv=99" 0; else run kit "/--/?start=lcol&lc=$LC${HIDE:+&hide=$HIDE}" 0; fi
 for i in $(seq 1 12); do sleep 5; ms kit_$i; done
 kill $SHP 2>/dev/null || true; kill $LCP 2>/dev/null || true
 echo "==STREAM size $(wc -l < /tmp/lc_stream.txt) lines"
