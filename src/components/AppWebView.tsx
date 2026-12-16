@@ -195,6 +195,9 @@ export default function AppWebView() {
         onMessage={onMessage}
         onShouldStartLoadWithRequest={onShouldStart}
         onLoadEnd={() => {
+          // On some Android phones the start-of-page script runs late, so the page may not have
+          // its key yet; give it once more here (the page keeps the first key it gets).
+          ref.current?.injectJavaScript(`window.__setBK&&window.__setBK(${JSON.stringify(BRIDGE_KEY)});true;`);
           setReady(true);
           applySet(latestSet.current); // also after the page reloads
         }}

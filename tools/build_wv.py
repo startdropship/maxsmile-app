@@ -1491,7 +1491,7 @@ must("window.__post=function(m){try{if(window.ReactNativeWebView)",
      "if(location.hostname==='localhost'&&/^http:\\/\\/localhost(:\\d+)?\\/[^\\s\"'<>()\\\\`]+$/.test(u))return u;return ''};\n"
      "window.__HOK=/^(?!__proto__$)[\\p{L}\\p{N}_-]{1,255}$/u;\n"
      # M3: every message to the app carries the key only this page was given
-     "(function(){var bk=window.__BK;try{delete window.__BK}catch(e){}window.__bk=function(m){if(m&&typeof m==='object')m.k=bk;return m}})();\n"
+     "(function(){var bk=window.__BK;try{delete window.__BK}catch(e){}window.__bk=function(m){if(m&&typeof m==='object')m.k=bk;return m};window.__setBK=function(v){if(!bk&&typeof v==='string'&&v)bk=v}})();\n"
      "window.__post=function(m){try{__bk(m);if(window.ReactNativeWebView)")
 must("if(!v||!p.images||!p.images.length)return null;const k='s'+p.id;",
      "if(!v||!p.images||!p.images.length)return null;if(!/^\\d{1,20}$/.test(String(p.id))||!/^\\d{1,20}$/.test(String(v.id))||!__HOK.test(String(p.handle||'')))return null;const ims=p.images.slice(0,8).map(i=>__okImg(i&&i.src)).filter(Boolean);if(!ims.length)return null;const k='s'+p.id;")
