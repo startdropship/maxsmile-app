@@ -1125,7 +1125,7 @@ window.addEventListener('error',function(e){__post({t:'error',m:String(e.message
     if(d.pageInfo.hasNextPage&&sfPage<200)setTimeout(function(){sf(d.pageInfo.endCursor)},60);else if(typeof S!=='undefined'&&S.scr==='search'){var l=document.getElementById('sRes');if(l&&typeof sResults==='function')l.innerHTML=sResults()}
    }).catch(function(e){__post({t:'catalog',error:String(e).slice(0,40),src:'sf',pages:sfPage,count:Object.keys(P).length});if(sfPage<=1)next()})}
   if(window.__SFT)sf(null);else next()}
- var started=0;function go1(){if(started)return;started=1;load()}window.__catLoad=go1;if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(go1,3500)});else setTimeout(go1,3500);
+ var started=0;function go1(){if(started||window.__noCat)return;started=1;load()}window.__catLoad=go1;if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(go1,3500)});else setTimeout(go1,3500);
 })();
 (function(){
  /* Real checkout: hand the cart to the store's own checkout (the same one the website uses), opened by the app in a secure sheet. */

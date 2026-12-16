@@ -164,7 +164,8 @@ export default function AppWebView() {
         // phone check only: hides one part of a list page, to find which part a test phone cannot draw
         const HIDE: Record<string, string> = { hero: '.pstHero', ty: '.pstTy', row: '.lcp .row', grid: '.lcp .grid', chips: '.pstChips', imgs: '.lcp img', body: '.lcp .sec' };
         const hd = /[?&]hide=([a-z]{2,6})\b/.exec(u);
-        const hideCss = hd && HIDE[hd[1]] ? `(function(){var st=document.createElement('style');st.textContent=${JSON.stringify(HIDE[hd[1]] + '{display:none!important}')};document.head.appendChild(st)})();` : '';
+        const noCat = hd && hd[1] === 'nocat' ? 'window.__noCat=1;' : '';
+        const hideCss = noCat + (hd && HIDE[hd[1]] ? `(function(){var st=document.createElement('style');st.textContent=${JSON.stringify(HIDE[hd[1]] + '{display:none!important}')};document.head.appendChild(st)})();` : '');
         const after = hideCss + cq + aq + (yv ? `setTimeout(function(){var b=document.querySelector('.screen .body');if(b)b.scrollTop=${Number(yv[1])}},${ph ? 3000 : 1200});` : '') + (of ? `setTimeout(function(){var o=document.querySelector('[data-ofall]');if(o)o.click()},1600);` : '');
         const jump = after + (vi ? `setTimeout(function(){var r=document.getElementById('reel');var x=r&&r.querySelectorAll('.rl')[${vi[1]}];if(x)r.scrollTop=x.offsetTop},1500);` : '');
         ref.current?.injectJavaScript(
