@@ -86,7 +86,7 @@ Promise.all(items.map(fix)).then(function(fixed){items=fixed;return fetch('/cart
 // only the checkout's own frame (added later) is ever shown in the checkout screen.
 // Everything else the store page adds, such as a chat bubble or a pop-up, is taken
 // out of the page, wherever it is attached.
-export const BLANK_SCRIPT = `(function(){if(location.hostname!==${JSON.stringify(DOMAIN)})return;var st=document.createElement('style');st.id='msBlank';st.textContent='html{background:#fff!important}body{visibility:hidden!important;background:#fff!important}#headless-iframe,iframe[src*="boost-ui.pickrr"]{visibility:visible!important}html>*:not(head):not(body){display:none!important}body>*:not(:has(#headless-iframe)):not(:has(iframe[src*="boost-ui.pickrr"])):not(#headless-iframe):not(iframe[src*="boost-ui.pickrr"]){display:none!important}';(document.head||document.documentElement).appendChild(st)})();true;`;
+export const BLANK_SCRIPT = `(function(){if(location.hostname!==${JSON.stringify(DOMAIN)})return;var st=document.createElement('style');st.id='msBlank';st.textContent='html{background:#fff!important}body{visibility:hidden!important;background:#fff!important}body *{visibility:hidden!important}#headless-iframe,iframe[src*="boost-ui.pickrr"]{visibility:visible!important}html>*:not(head):not(body){display:none!important}body>*:not(:has(#headless-iframe)):not(:has(iframe[src*="boost-ui.pickrr"])):not(#headless-iframe):not(iframe[src*="boost-ui.pickrr"]){display:none!important}';(document.head||document.documentElement).appendChild(st)})();true;`;
 
 // The order confirmation, on the store's own checkout only (any other site could
 // put the same words in its address).
