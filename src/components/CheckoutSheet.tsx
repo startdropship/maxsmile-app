@@ -117,6 +117,8 @@ export default function CheckoutSheet({
       // the checkout's own back arrow was pressed: go back to the cart
       onCloseRef.current();
     } else if (m.t === 'error') {
+      // shown in the phone's log only, to find the cause; the shopper sees plain words
+      console.warn('[checkout] ' + String(m.d || '').slice(0, 300));
       active.current = null;
       setState('error');
       setErr(String(m.d || '').slice(0, 160));
