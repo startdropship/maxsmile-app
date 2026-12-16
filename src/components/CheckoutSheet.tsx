@@ -58,6 +58,8 @@ export default function CheckoutSheet({
     setHost(hostNow.current);
   }, []);
 
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const start = useCallback((ls: CheckoutLine[]) => {
     run.current += 1;
     active.current = ls;
@@ -111,6 +113,9 @@ export default function CheckoutSheet({
     if (m.t === 'opened') {
       active.current = null;
       setState('opened');
+    } else if (m.t === 'closed') {
+      // the checkout's own back arrow was pressed: go back to the cart
+      onCloseRef.current();
     } else if (m.t === 'error') {
       active.current = null;
       setState('error');

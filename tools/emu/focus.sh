@@ -25,6 +25,8 @@ sleep 14
 # adds one gift-row product to this test phone's own cart (nothing is ordered)
 adb shell input tap $((W*18/100)) $((H*60/100)); echo "tapped Add"
 sleep 4; cap shots/and_co_0cart.png
+# scroll the cart to its payment choice (pictures only; nothing is pressed)
+swf cart 4
 tapPick '^Proceed to checkout' page || { adb shell input tap $((W*57/100)) $((H*91/100)); echo "tapped Proceed to checkout by position"; }
 for t in 1 1 1 2 2 3 4 6 8 10; do sleep $t; cap "shots/and_co_$SECONDS.png"; done
 if pick sheet; then echo "checkout screen seen after the tap"; else
