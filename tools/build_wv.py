@@ -281,6 +281,8 @@ const PG={},COLS={},LST={};let colsP=null;
 const pgOf=h=>PG[h]||(PG[h]={ks:[],page:0,done:false,busy:null});
 function pgMore(h,cid){const g=pgOf(h);if(g.done)return Promise.resolve(g);if(g.busy)return g.busy;const n=g.page+1;
  if(/^q:/.test(h)){g.busy=crGroup(h.slice(2),200).then(ks=>{g.ks=ks;g.page=1;g.done=true;g.busy=null;clearTimeout(liveT);liveT=setTimeout(()=>{if(['home','cats','pstore','lcol'].includes(S.scr))render(false)},60);return g});return g.busy}
+ if(window.__SFT&&window.__sfCol&&!g.json){g.busy=window.__sfCol(h,g.cur).then(r=>{const seen=new Set(g.ks);r.ks.forEach(k=>{if(!seen.has(k)){seen.add(k);g.ks.push(k)}});g.cur=r.next;g.page=n;if(!r.next||n>=120)g.done=true;if(r.none&&n===1){g.json=1;g.done=false;g.page=0}g.busy=null;g.err=0;
+  clearTimeout(liveT);liveT=setTimeout(()=>{if(['home','cats','pstore','lcol'].includes(S.scr))render(false)},60);return g}).catch(()=>{g.busy=null;g.err=1;clearTimeout(liveT);liveT=setTimeout(()=>{if(S.scr==='lcol')render(false)},60);return g});return g.busy}
  g.busy=fetch('/collections/'+h+'/products.json?limit=250&page='+n,{credentials:'omit'}).then(r=>r.ok?r.json():Promise.reject(r.status)).then(d=>{const ps=(d&&d.products)||[],seen=new Set(g.ks);
   ps.forEach(p=>{const k=liveReg(p,cid);if(k&&!seen.has(k)){seen.add(k);g.ks.push(k)}});g.page=n;if(ps.length<250||n>=80)g.done=true;g.busy=null;
   clearTimeout(liveT);liveT=setTimeout(()=>{if(['home','cats','pstore','lcol'].includes(S.scr))render(false)},60);return g}).catch(()=>{g.busy=null;g.err=1;return g});return g.busy}
@@ -326,8 +328,8 @@ function pstore(){const v=S.pv||199,{t,ks,wait,g}=pst(v),[,,bg,ink,acc]=t;S.pn=S
  <div class="sec"><div class="secH"><h4>${S.pty||'All under ₹'+v}</h4><span class="pstN">${nIN(shown.length)}${g&&!g.done?'+':''} items</span></div>${wait?skel(4):`<div class="grid" data-gl="p${v}${S.pty||''}">${shownOf('p'+v+(S.pty||''),shown,24).map(cardT).join('')}</div>${more('p'+v+(S.pty||''),shown,24,cardT,t[1])}`}</div>
  </div>`+tabs('home')}
 function lcol(){const c=S.lc||{h:SC.bestsellers||'best-seller',n:'Bestsellers'};const h=c.h,g=pgOf(h);if(!g.page&&!g.busy)pgMore(h);colsLoad();
- const meta=COLS[h]||{},name=c.n||meta.t||'Shop',total=meta.n||(g.done?g.ks.length:0);
- const ks=g.ks.filter(k=>P[k]),inS=ks.filter(k=>!P[k].oos);
+ const meta=COLS[h]||{},name=c.n||meta.t||'Shop';
+ const ks=g.ks.filter(k=>P[k]),inS=ks.filter(k=>!P[k].oos);const total=g.done?inS.length:meta.n||0;
  /* types as the store spells them, merged regardless of case, never the category's own name */const ty={},tyN={},un=v=>String(v||'').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim(),cn=un(name).toLowerCase();inS.forEach(k=>{const r=un(P[k].ty);if(!r||r.length>32)return;const lk=r.toLowerCase();if(lk===cn)return;const y=tyN[lk]||(tyN[lk]=r.replace(/\b[a-z]/g,c=>c.toUpperCase()));(ty[y]=ty[y]||[]).push(k)});const TY=Object.keys(ty).filter(y=>ty[y].length>=2).sort((a,b)=>ty[b].length-ty[a].length).slice(0,8);
  let shown=(S.lty&&ty[S.lty]?ty[S.lty]:inS);if(S.lmax)shown=shown.filter(k=>P[k].p<=S.lmax);if(!S.lty&&!S.lmax)shown=shown.concat(ks.filter(k=>P[k].oos));
  const byOff=inS.filter(hasM).slice().sort((a,b)=>off(b)-off(a)).slice(0,10),mx=byOff.length?off(byOff[0]):0;
@@ -340,7 +342,7 @@ function lcol(){const c=S.lc||{h:SC.bestsellers||'best-seller',n:'Bestsellers'};
  ${TY.length>1?`<div class="sec"><div class="secH"><h4>Shop by type</h4>${S.lty?'<button data-lty="">Show all</button>':''}</div><div class="pstTy">${TY.map(y=>`<button data-lty="${y.replace(/"/g,'&quot;')}" class="${S.lty===y?'on':''}"><img src="${img(ty[y][0],240)}" alt=""><span>${y}</span></button>`).join('')}</div></div>`:''}
  ${!S.lty&&!S.lmax&&byOff.length>=4?`<div class="sec"><div class="secH"><h4>${ic('bolt')}Biggest discounts</h4></div><div class="row">${byOff.map(cardT).join('')}</div></div>`:''}
  ${!S.lty&&!S.lmax&&inS.length>=2?`<div class="sec"><div class="pstOff"><b>Buy 2, get 15% off</b><span>Buy 3 Get 4: the 4th is free. Mix anything from ${name}.</span></div></div>`:''}
- <div class="sec"><div class="secH"><h4>${S.lty||(S.lmax?'Under ₹'+S.lmax:'All products')}</h4><span class="pstN">${nIN(shown.length)}${g.done?'':'+'} items</span></div>${wait?skel(4):shown.length?`<div class="grid" data-gl="${key}">${shownOf(key,shown,24).map(cardT).join('')}</div>${more(key,shown,24,cardT,h)}`:g.done?'<p class="lEmpty">No products at this price yet. Showing all prices is one tap away.</p><div style="text-align:center"><button class="lAll" data-lmax="0">Show all prices</button></div>':skel(4)}</div>
+ <div class="sec"><div class="secH"><h4>${S.lty||(S.lmax?'Under ₹'+S.lmax:'All products')}</h4><span class="pstN">${nIN(shown.length)}${g.done?'':'+'} items</span></div>${wait?skel(4):shown.length?`<div class="grid" data-gl="${key}">${shownOf(key,shown,24).map(cardT).join('')}</div>${more(key,shown,24,cardT,h)}`:g.done?'<p class="lEmpty">No products at this price yet. Showing all prices is one tap away.</p><div style="text-align:center"><button class="lAll" data-lmax="0">Show all prices</button></div>':g.err?'<p class="lEmpty">These products didn\'t load. Check your internet and try again.</p><div style="text-align:center"><button class="lAll" data-lretry="1">Try again</button></div>':skel(4)}</div>
  </div>`+tabs('home')}
 /* each home tab gets its own tiles and rows */
 const TABX={};Object.keys(SC.tabs||{}).forEach(k=>{const t=SC.tabs[k];TABX[k]={tiles:t.tiles,secs:t.rows||[]}});if(!TABX.default)TABX.default={secs:[[ 'Bestsellers',SC.bestsellers||'best-seller']]};
@@ -397,8 +399,9 @@ HS.newin=()=>{const nw=(window.__SFNEW||[]).filter(k=>P[k]&&!P[k].oos);const ks=
  HS.cats=d=>{const k=tabKey(d);if(k!=='default'&&TABX[k]&&TABX[k].tiles)return CRGOLD+crBlock(k);if(d)return _c(d);const se=seasonOf(simNow());return CRGOLD+crCats()+(TABX[se]?crBlock(se):'')};
  HS.hero=d=>crHero(d)+(d?'':tabSecs(tabKey(d)));
  gen.forEach(g=>{if(HS[g]){const f=HS[g];HS[g]=d=>tabKey(d)==='default'?f(d):''}})}
-document.addEventListener('click',e=>{const t=e.target.closest('[data-pv],[data-lcol],[data-pty],[data-pmore],[data-lmax],[data-lty]');if(!t||!document.getElementById('app').contains(t))return;e.preventDefault();e.stopPropagation();const d=t.dataset;
+document.addEventListener('click',e=>{const t=e.target.closest('[data-pv],[data-lcol],[data-pty],[data-pmore],[data-lmax],[data-lty],[data-lretry]');if(!t||!document.getElementById('app').contains(t))return;e.preventDefault();e.stopPropagation();const d=t.dataset;
  if(d.pv){const same=S.scr==='pstore';S.pv=+d.pv;S.pty='';S.pn=24;S.nn={};same?render(true):go('pstore');return}
+ if(d.lretry&&S.lc){const g=pgOf(S.lc.h);g.err=0;pgMore(S.lc.h);render(false);return}
  if(d.lcol){S.lc={h:d.lcol,n:d.ln||''};S.lty='';S.lmax=0;S.nn={};go('lcol');return}
  if(d.lmax!==undefined){S.lmax=+d.lmax;render(false);const lh=S.lc&&S.lc.h;if(lh&&window.__pgAll&&!pgOf(lh).done)window.__pgAll(lh);return}
  if(d.lty!==undefined){S.lty=d.lty;S.lmax=0;render(false);return}
@@ -1097,6 +1100,20 @@ window.addEventListener('error',function(e){__post({t:'error',m:String(e.message
 (function(){
  /* Live catalogue: the store's public product list, same origin as the app page (maxsmile.in). Adds every product the bundle doesn't have, so search and product pages cover the whole store. */
  function norm(t){return String(t||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
+  var gid=function(g){return +String(g||'').replace(/\D/g,'')};var esc=function(t){return String(t||'').replace(/[&<>]/g,function(c){return c==='&'?'&amp;':c==='<'?'&lt;':'&gt;'})};
+  /* Storefront API (public token from the app): only products that are for sale, 100 at a time with cursors, light fields */
+  function sfMap(n){return {id:gid(n.id),title:n.title,handle:n.handle,product_type:n.productType,tags:n.tags||[],
+      body_html:'<p>'+esc(n.description).replace(/\s*\n+\s*/g,'</p><p>')+'</p>',
+      options:(n.options||[]).map(function(o){return {name:o.name,values:(o.optionValues||[]).map(function(v){return v.name})}}),
+      images:(function(a){/* sharp first: the first picture at least 480px wide leads, else the widest */a=a.filter(function(i){return i&&i.url});var b=-1;for(var q=0;q<a.length;q++)if((a[q].width||0)>=480){b=q;break}if(b<0){var mw=-1;a.forEach(function(i,q){if((i.width||0)>mw){mw=i.width||0;b=q}})}if(b>0)a.unshift(a.splice(b,1)[0]);return a.map(function(i){return {src:i.url,w:i.width||0}})})((n.images&&n.images.nodes)||[]),
+      variants:((n.variants&&n.variants.nodes)||[]).map(function(v){return {id:gid(v.id),title:v.title,available:!!v.availableForSale,price:v.price&&v.price.amount,compare_at_price:v.compareAtPrice&&v.compareAtPrice.amount}})}}
+  var NF='id handle title productType tags description(truncateAt:900) options{name optionValues{name}} images(first:6){nodes{url width}} variants(first:40){nodes{id title availableForSale price{amount} compareAtPrice{amount}}}';
+  /* one collection, 60 at a time, through the light Storefront API (far smaller than products.json) */
+  window.__sfCol=function(h,c,nf){var q='query($h:String!,$c:String){collection(handle:$h){products(first:60,after:$c'+(nf?'':',filters:[{available:true}]')+'){pageInfo{hasNextPage endCursor} nodes{'+NF+'}}}}';
+   return fetch('/api/'+(window.__SFV||'2026-10')+'/graphql.json',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json','X-Shopify-Storefront-Access-Token':window.__SFT},body:JSON.stringify({query:q,variables:{h:h,c:c||null}})})
+   .then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(j){if(j&&j.errors&&!nf)return window.__sfCol(h,c,1);var d=j&&j.data&&j.data.collection;if(!d)return {ks:[],next:null,none:1};var ks=[];
+    d.products.nodes.forEach(function(n){var x=sfMap(n);if(!x.title||!x.images.length||!x.variants.some(function(v){return v.available}))return;var kk=window.__liveReg&&window.__liveReg(x);if(kk){(window.__IW=window.__IW||{})[kk]=x.images[0].w||0;ks.push(kk)}});
+    return {ks:ks,next:d.products.pageInfo.hasNextPage?d.products.pageInfo.endCursor:null}})};
  function load(){if(typeof P==='undefined'||location.protocol!=='https:')return;var have={};Object.keys(P).forEach(function(k){have[norm(P[k].n)]=1});
   window.__IMG=window.__IMG||{};var added=0,page=1;
   function next(){fetch('/products.json?limit=250&page='+page,{credentials:'omit'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){var ps=(j&&j.products)||[];
@@ -1107,17 +1124,11 @@ window.addEventListener('error',function(e){__post({t:'error',m:String(e.message
     window.__LIVE={count:Object.keys(P).length,added:added,pages:page};__post({t:'catalog',count:Object.keys(P).length,added:added});
     if(ps.length===250&&page<80){page++;setTimeout(next,120)}else if(typeof S!=='undefined'&&S.scr==='search'){var l=document.getElementById('sRes');if(l&&typeof sResults==='function')l.innerHTML=sResults()}
    }).catch(function(){window.__LIVE={count:Object.keys(P).length,added:added,pages:page,error:1};__post({t:'catalog',error:1,added:added})})}
-  /* Storefront API (public token from the app): only products that are for sale, 100 at a time with cursors, light fields */
   var SQ='query($c:String){products(first:100,after:$c,sortKey:CREATED_AT,reverse:true){pageInfo{hasNextPage endCursor} nodes{id handle title productType tags description(truncateAt:900) options{name optionValues{name}} images(first:6){nodes{url width}} variants(first:40){nodes{id title availableForSale price{amount} compareAtPrice{amount}}}}}}';
-  var gid=function(g){return +String(g||'').replace(/\D/g,'')};var esc=function(t){return String(t||'').replace(/[&<>]/g,function(c){return c==='&'?'&amp;':c==='<'?'&lt;':'&gt;'})};
   var sfN=0,sfPage=0,sfNew=[],sfOos=0,sfNoImg=0,sfDup=0;
   function sf(c){sfPage++;fetch('/api/'+(window.__SFV||'2026-10')+'/graphql.json',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json','X-Shopify-Storefront-Access-Token':window.__SFT},body:JSON.stringify({query:SQ,variables:{c:c||null}})})
    .then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(j){var d=j&&j.data&&j.data.products;if(!d)throw 'nodata';
-    d.nodes.forEach(function(n){sfN++;var x={id:gid(n.id),title:n.title,handle:n.handle,product_type:n.productType,tags:n.tags||[],
-      body_html:'<p>'+esc(n.description).replace(/\s*\n+\s*/g,'</p><p>')+'</p>',
-      options:(n.options||[]).map(function(o){return {name:o.name,values:(o.optionValues||[]).map(function(v){return v.name})}}),
-      images:(function(a){/* sharp first: the first picture at least 480px wide leads, else the widest */a=a.filter(function(i){return i&&i.url});var b=-1;for(var q=0;q<a.length;q++)if((a[q].width||0)>=480){b=q;break}if(b<0){var mw=-1;a.forEach(function(i,q){if((i.width||0)>mw){mw=i.width||0;b=q}})}if(b>0)a.unshift(a.splice(b,1)[0]);return a.map(function(i){return {src:i.url,w:i.width||0}})})((n.images&&n.images.nodes)||[]),
-      variants:((n.variants&&n.variants.nodes)||[]).map(function(v){return {id:gid(v.id),title:v.title,available:!!v.availableForSale,price:v.price&&v.price.amount,compare_at_price:v.compareAtPrice&&v.compareAtPrice.amount}})};
+    d.nodes.forEach(function(n){sfN++;var x=sfMap(n);
      if(!x.title)return;if(!x.variants.some(function(v){return v.available})){sfOos++;return}if(!x.images.length){sfNoImg++;return}if(have[norm(x.title)]===1&&!P['s'+x.id]){sfDup++;return}var pre=!!P['s'+x.id];var kk=window.__liveReg&&window.__liveReg(x);if(kk)(window.__IW=window.__IW||{})[kk]=x.images[0].w||0;if(kk&&!pre){added++;if(sfNew.length<60)sfNew.push(kk)}});
     window.__SFNEW=sfNew;var lv=Object.keys(P).filter(function(k){return P[k].live&&!P[k].oos}).length;window.__LIVE={count:Object.keys(P).length,live:lv,added:added,pages:sfPage,src:'sf',seen:sfN,oos:sfOos,noimg:sfNoImg,dup:sfDup,done:!d.pageInfo.hasNextPage};
     __post({t:'catalog',count:Object.keys(P).length,live:lv,added:added,seen:sfN,pages:sfPage,src:'sf',oos:sfOos,noimg:sfNoImg,dup:sfDup,done:!d.pageInfo.hasNextPage});
