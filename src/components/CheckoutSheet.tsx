@@ -8,6 +8,15 @@ import { APP_SCHEMES, type CheckoutLine, checkoutScript, hostOf, isOrderDone, is
 
 export type { CheckoutLine };
 
+// Plain words for the shopper; the raw store error is never shown.
+export function friendlyError(e: string): string {
+  const t = (e || '').toLowerCase();
+  if (t.startsWith('soldout:')) return `${e.slice(8) || 'An item in your cart'} just sold out. Remove it from your cart and try again.`;
+  if (/sold out|not available|cannot find variant|out of stock|already sold/.test(t)) return 'An item in your cart is no longer available. Remove it from your cart and try again.';
+  if (/did not load|network|failed to fetch|timeout|offline/.test(t)) return 'The connection is slow. Check your internet and try again.';
+  return 'Something went wrong on our side. Please try again.';
+}
+
 const W = Dimensions.get('window').width;
 const WARM_URL = `${STORE}/products/${WARM_HANDLE}`;
 
@@ -182,7 +191,7 @@ export default function CheckoutSheet({
         style={s.web}
       />
       {lines && state !== 'opened' && state !== 'error' && (
-        <View style={s.cover} pointerEvents="none">
+        <View style={[s.cover, { top: insets.top + 48 }]} pointerEvents="none">
           <View style={s.sk1} />
           <View style={s.sk2} />
           <View style={s.sk3} />
@@ -194,10 +203,10 @@ export default function CheckoutSheet({
         </View>
       )}
       {lines && state === 'error' && (
-        <View style={s.cover}>
+        <View style={[s.cover, { top: insets.top + 48 }]}>
           <View style={s.errBox}>
             <Text style={s.errT}>Checkout didn't open</Text>
-            <Text style={s.errD}>Check your internet and try again.{err ? `\n${err}` : ''}</Text>
+            <Text style={s.errD}>{friendlyError(err)}</Text>
             <Pressable accessibilityRole="button" onPress={() => lines && start(lines)} style={s.btn}>
               <Text style={s.btnT}>Try again</Text>
             </Pressable>
@@ -213,7 +222,7 @@ export default function CheckoutSheet({
 
 const s = StyleSheet.create({
   root: { ...StyleSheet.absoluteFill, backgroundColor: '#fff' },
-  head: { height: 48, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#e4dde0' },
+  head: { height: 48, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#e4dde0' },
   back: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   backT: { fontSize: 34, lineHeight: 36, color: '#18141d', marginTop: -4 },
   title: { flex: 1, fontSize: 17, fontWeight: '700', color: '#18141d' },

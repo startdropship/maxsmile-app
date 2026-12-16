@@ -1,6 +1,6 @@
 // Builds the script that hands the app's cart to the store's own hosted checkout.
 // Holds the checkout script's web address only; none of it is shown to shoppers.
-export type CheckoutLine = { id: number; quantity: number };
+export type CheckoutLine = { id: number; quantity: number; h?: string };
 
 import store from '../../stores/active';
 
@@ -47,7 +47,7 @@ export function checkoutScript(lines: CheckoutLine[], run = 1): string {
   const safe = lines
     .filter((l) => Number.isSafeInteger(l.id) && l.id > 0 && Number.isInteger(l.quantity) && l.quantity > 0)
     .slice(0, 50)
-    .map((l) => ({ id: l.id, quantity: Math.min(l.quantity, 10) }));
+    .map((l) => ({ id: l.id, quantity: Math.min(l.quantity, 10), h: typeof l.h === 'string' && /^[a-z0-9][a-z0-9-]{0,199}$/.test(l.h) ? l.h : '' }));
   const rid = Number.isSafeInteger(run) ? run : 1;
   return `(function(){if(window.__msco===${rid})return;window.__msco=${rid};
 var post=function(t,d){try{window.ReactNativeWebView.postMessage(JSON.stringify({t:t,d:d||''}))}catch(e){}};
@@ -59,11 +59,16 @@ function ensure(){if(window.HeadlessCheckout&&window.HeadlessCheckout.checkout)r
  window.checkoutBuyer=window.checkoutBuyer||'https://fastrr-boost-ui.pickrr.com/';
  if(!document.querySelector('script[src*="fastrr-boost-ui.pickrr.com"]')){var l=document.createElement('link');l.rel='stylesheet';l.href='https://fastrr-boost-ui.pickrr.com/assets/styles/shopify.css';document.head.appendChild(l);
   var s=document.createElement('script');s.src='https://fastrr-boost-ui.pickrr.com/assets/js/channels/shopify.js';document.head.appendChild(s)}}
-function hide(){if(document.getElementById('msHide'))return;var st=document.createElement('style');st.id='msHide';st.textContent='html,body{background:#fff!important}body *{visibility:hidden!important}iframe{visibility:visible!important}';document.head.appendChild(st)}
+function hide(){if(document.getElementById('msHide'))return;var st=document.createElement('style');st.id='msHide';st.textContent='html,body{background:#fff!important;overflow:hidden!important;height:100%!important}body *{visibility:hidden!important}iframe{visibility:visible!important}iframe[src*="pickrr"],iframe[src*="shiprocket"],iframe[src*="boost-ui"]{position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100%!important;max-width:none!important;max-height:none!important;min-height:100%!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;transform:none!important;z-index:2147483647!important;background:#fff!important}';document.head.appendChild(st)}
 var tries=0;function open(){if(window.HeadlessCheckout&&typeof window.HeadlessCheckout.checkout==='function'){hide();window.HeadlessCheckout.checkout();var w=0;(function seen(){if(document.querySelector('iframe[src*="pickrr"],iframe[src*="shiprocket"],iframe[src*="boost-ui"]')||w>24){post('opened');return}w++;setTimeout(seen,120)})();return}
  if(tries===8)ensure();if(tries===130){var o=document.querySelector('script[src*="fastrr-boost-ui.pickrr.com"]');if(o)o.remove();ensure()}if(tries++<260)setTimeout(open,100);else post('error','checkout did not load')}
 if(sessionStorage.getItem('msGo')==='${rid}'){sessionStorage.removeItem('msGo');open();return}
-fetch('/cart/clear.js',{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json'}})
+/* re-check every item against the live product first: a saved variant id can go stale when the store edits a product */
+function fix(it){if(!it.h)return Promise.resolve({id:it.id,quantity:it.quantity});
+ return fetch('/products/'+it.h+'.js',{credentials:'omit',headers:{'Accept':'application/json'}}).then(function(r){return r.ok?r.json():null}).then(function(p){var vs=(p&&p.variants)||[];if(!vs.length)return {id:it.id,quantity:it.quantity};
+  var same=vs.filter(function(v){return v.id===it.id})[0];if(same&&same.available)return {id:same.id,quantity:it.quantity};
+  var av=vs.filter(function(v){return v.available})[0];if(!av)throw new Error('SOLDOUT:'+(p.title||''));return {id:av.id,quantity:it.quantity}}).catch(function(e){if(String(e&&e.message).indexOf('SOLDOUT:')===0)throw e;return {id:it.id,quantity:it.quantity}})}
+Promise.all(items.map(fix)).then(function(fixed){items=fixed;return fetch('/cart/clear.js',{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json'}})})
 .then(function(){return fetch('/cart/add.js',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({items:items})})})
 .then(function(r){if(!r.ok)return r.json().then(function(j){throw new Error((j&&(j.description||j.message))||('add '+r.status))});return fetch('/cart.js',{credentials:'same-origin',headers:{'Accept':'application/json'}})})
 .then(function(r){return r.json()}).then(function(c){if(!c||!c.item_count)throw new Error('The items did not reach the cart');post('cart',String(c.item_count));

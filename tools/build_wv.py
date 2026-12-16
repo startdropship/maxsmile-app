@@ -328,11 +328,11 @@ function lcol(){const c=S.lc||{h:SC.bestsellers||'best-seller',n:'Bestsellers'};
  <div class="pstHead"><div class="pstBar"><button class="fab" data-go="back" aria-label="Back">${ic('back')}</button><b>${name}</b><span data-go="search">${ic('search')}</span><span data-go="cart">${ic('bag')}</span></div>
  <div class="pstHero"><div class="pstT"><small>${total?nIN(total)+' products':wait?'Loading the store...':nIN(ks.length)+(g.done?'':'+')+' products'}</small><b class="lcT">${name}</b>${lo||mx?`<span>${lo?'From ₹'+lo:''}${mx?(lo?' · ':'')+'up to '+mx+'% off':''}</span>`:''}</div>
  <div class="pstPh">${inS.slice(0,3).map((k,i)=>`<img class="p${i}" src="${img(k,360)}" alt="">`).join('')}</div></div>
- <div class="pstChips">${[[0,'All prices'],[199,'Under ₹199'],[299,'Under ₹299'],[499,'Under ₹499'],[999,'Under ₹999']].map(([x,n])=>`<button data-lmax="${x}" class="${(S.lmax||0)===x?'on':''}">${n}</button>`).join('')}</div></div>
+ ${(()=>{/* only offer prices that really have products in this category, with the count */const src=S.lty&&ty[S.lty]?ty[S.lty]:inS;let prev=-1;const ch=[199,299,499,999,1499,1999,2999].map(x=>[x,src.filter(k=>P[k].p<=x).length]).filter(([x,n])=>{if(!n||n>=src.length||n===prev)return false;prev=n;return true});if(S.lmax&&!ch.some(c=>c[0]===S.lmax))ch.push([S.lmax,src.filter(k=>P[k].p<=S.lmax).length]);return ch.length||S.lmax?`<div class="pstChips"><button data-lmax="0" class="${!S.lmax?'on':''}">All prices <i>${nIN(src.length)}${g.done?'':'+'}</i></button>${ch.map(([x,n])=>`<button data-lmax="${x}" class="${S.lmax===x?'on':''}">Under ₹${x} <i>${nIN(n)}</i></button>`).join('')}</div>`:''})()}</div>
  ${TY.length>1?`<div class="sec"><div class="secH"><h4>Shop by type</h4>${S.lty?'<button data-lty="">Show all</button>':''}</div><div class="pstTy">${TY.map(y=>`<button data-lty="${y.replace(/"/g,'&quot;')}" class="${S.lty===y?'on':''}"><img src="${img(ty[y][0],240)}" alt=""><span>${y}</span></button>`).join('')}</div></div>`:''}
  ${!S.lty&&!S.lmax&&byOff.length>=4?`<div class="sec"><div class="secH"><h4>${ic('bolt')}Biggest discounts</h4></div><div class="row">${byOff.map(cardT).join('')}</div></div>`:''}
  ${!S.lty&&!S.lmax&&inS.length>=2?`<div class="sec"><div class="pstOff"><b>Buy 2, get 15% off</b><span>Buy 3 Get 4: the 4th is free. Mix anything from ${name}.</span></div></div>`:''}
- <div class="sec"><div class="secH"><h4>${S.lty||(S.lmax?'Under ₹'+S.lmax:'All products')}</h4><span class="pstN">${nIN(shown.length)}${g.done?'':'+'} items</span></div>${wait?skel(4):shown.length?`<div class="grid" data-gl="${key}">${shownOf(key,shown,24).map(cardT).join('')}</div>${more(key,shown,24,cardT,h)}`:g.done?'<p class="lEmpty">Nothing here at this price yet. Try another price.</p>':skel(4)}</div>
+ <div class="sec"><div class="secH"><h4>${S.lty||(S.lmax?'Under ₹'+S.lmax:'All products')}</h4><span class="pstN">${nIN(shown.length)}${g.done?'':'+'} items</span></div>${wait?skel(4):shown.length?`<div class="grid" data-gl="${key}">${shownOf(key,shown,24).map(cardT).join('')}</div>${more(key,shown,24,cardT,h)}`:g.done?'<p class="lEmpty">No products at this price yet. Showing all prices is one tap away.</p><div style="text-align:center"><button class="lAll" data-lmax="0">Show all prices</button></div>':skel(4)}</div>
  </div>`+tabs('home')}
 /* each home tab gets its own tiles and rows */
 const TABX={};Object.keys(SC.tabs||{}).forEach(k=>{const t=SC.tabs[k];TABX[k]={tiles:t.tiles,secs:t.rows||[]}});if(!TABX.default)TABX.default={secs:[[ 'Bestsellers',SC.bestsellers||'best-seller']]};
@@ -391,8 +391,8 @@ const CRGOLD=`<svg width="0" height="0" style="position:absolute" aria-hidden="t
 document.addEventListener('click',e=>{const t=e.target.closest('[data-pv],[data-lcol],[data-pty],[data-pmore],[data-lmax],[data-lty]');if(!t||!document.getElementById('app').contains(t))return;e.preventDefault();e.stopPropagation();const d=t.dataset;
  if(d.pv){const same=S.scr==='pstore';S.pv=+d.pv;S.pty='';S.pn=24;S.nn={};same?render(true):go('pstore');return}
  if(d.lcol){S.lc={h:d.lcol,n:d.ln||''};S.lty='';S.lmax=0;S.nn={};go('lcol');return}
- if(d.lmax!==undefined){S.lmax=+d.lmax;render(false);return}
- if(d.lty!==undefined){S.lty=d.lty;render(false);return}
+ if(d.lmax!==undefined){S.lmax=+d.lmax;render(false);const lh=S.lc&&S.lc.h;if(lh&&window.__pgAll&&!pgOf(lh).done)window.__pgAll(lh);return}
+ if(d.lty!==undefined){S.lty=d.lty;S.lmax=0;render(false);return}
  if(d.pty!==undefined){S.pty=d.pty;S.pn=24;S.nn={};render(false);return}
  if(d.pmore!==undefined){S.pn=(S.pn||24)+24;render(false);return}},true);
 setTimeout(()=>{[SC.bestsellers,SC.deals].filter(Boolean).forEach(h=>liveGet(h,24));if(PST[0])pgMore(PST[0][1])},400);setTimeout(colsLoad,1500);
@@ -750,7 +750,7 @@ html.and .tabs{margin:0!important;border-radius:18px 18px 0 0!important;padding:
 .pstOff b{font-size:17px;font-weight:900}.pstOff span{font-size:12.5px;opacity:.95}
 .pstN{font-size:12px;font-weight:700;color:var(--mute,#6b6470)}
 .pstMore{display:block;margin:14px auto 4px;border-radius:99px;padding:11px 22px;font-weight:800;background:#fff;color:var(--ink);box-shadow:0 2px 10px rgba(0,0,0,.08);border:0}
-.lEmpty{padding:30px 10px;text-align:center;color:#6b6470}
+.lEmpty{padding:30px 10px 10px;text-align:center;color:#6b6470}.lAll{margin:0 auto 20px;padding:10px 18px;border-radius:22px;border:0;background:var(--brand,#ca0914);color:#fff;font-weight:700}.pstChips button i{font-style:normal;opacity:.7;font-size:.86em;margin-left:3px}
 .moreL{display:flex;justify-content:center;gap:7px;padding:22px 0 26px}
 .moreL i{width:8px;height:8px;border-radius:50%;background:var(--brand,#ca0914);opacity:.25;animation:moreB 1s ease-in-out infinite}
 .moreL i:nth-child(2){animation-delay:.15s}.moreL i:nth-child(3){animation-delay:.3s}
@@ -1102,7 +1102,7 @@ window.addEventListener('error',function(e){__post({t:'error',m:String(e.message
   var f=e.target.closest&&(e.target.closest('[data-fast]')||e.target.closest('[data-buy]')||e.target.closest('[data-place]'));if(!f)return;
   e.preventDefault();e.stopImmediatePropagation();var only=f.getAttribute('data-buy');if(only){S.cart[only]=Math.max(S.cart[only]||0,(S.scr==='prod'&&S.qb)||1);if(typeof render==='function')render()}
   var ls=lines(only);if(!ls.length){if(typeof toast==='function')toast('Your cart is empty');return}
-  __post({t:'checkout',lines:ls.map(function(x){return {id:x.id,quantity:x.quantity}}),handle:ls[0].h})},true);
+  __post({t:'checkout',lines:ls.map(function(x){return {id:x.id,quantity:x.quantity,h:x.h}}),handle:ls[0].h})},true);
 
  function sharp(){try{var w=document.querySelector('.pdTop [data-w]');if(!w)return;var k=w.getAttribute('data-w');var m=(window.__VID||{})[k];if(!m||!m.i)return;var g=document.querySelector('#gal > img');if(!g||g.dataset.hd)return;g.dataset.hd=1;var u=m.i+(m.i.indexOf('?')<0?'?':'&')+'width=1200';var t=new Image();t.onload=function(){g.src=u};t.src=u}catch(e){}}
  document.addEventListener('DOMContentLoaded',function(){var a=document.getElementById('app');if(a)new MutationObserver(function(){requestAnimationFrame(sharp)}).observe(a,{childList:true,subtree:true})});
@@ -1346,12 +1346,12 @@ must('<span style="color:var(--mute);font-size:13px">${ks.length} items</span>',
 must('<div class="body"><div class="sec wl"><div class="grid">${ks.map(k=>`<div class="pc">',
      '<div class="body">${ks.length?\'\':`<div class="ordIn wEmpty"><span class="ordInI">${ic(\'heart\')}</span><b>Your wishlist is empty</b><p>Tap the heart on a product to save it here.</p><button class="btn p" data-go="home">Start shopping</button></div>`}<div class="sec wl"><div class="grid">${ks.map(k=>`<div class="pc">')
 # no "0" on the cart tab while the cart is empty
-must('${s==="cart"?`<span class="badge">${cartN()}</span>`:\'\'}', '${s==="cart"?`<span class="badge">${cartN()||\'\'}</span>`:\'\'}')
-must(".forEach(b=>b.textContent=cartN())};", ".forEach(b=>b.textContent=cartN()||'')};")
+must('${s==="cart"?`<span class="badge">${cartN()}</span>`:\'\'}', '${s==="cart"?`<span class="badge">${(n=>n>99?\'99+\':n||\'\')(cartN())}</span>`:\'\'}')
+must(".forEach(b=>b.textContent=cartN())};", ".forEach(b=>{const n=cartN();b.textContent=n>99?'99+':n||''})};")
 must('</head>', '<style id="shopperData">.loc[data-pined]{cursor:pointer}.locPin{margin:8px 16px 0}.cPin{margin:8px 14px 0}'
      '.sRsH{display:flex;align-items:center;justify-content:space-between;margin:14px 0 8px}.sEmpty .sRsH h5{margin:0}'
      '.sRsH button{border:0;background:none;color:var(--brand);font:inherit;font-size:13px;font-weight:700;cursor:pointer;padding:4px 0}'
-     '.nEmpty{padding:6px 0 2px}.tabs .badge:empty{display:none}</style>\n</head>')
+     '.nEmpty{padding:6px 0 2px}.tabs .badge:empty{display:none}.tabs .badge{min-width:16px;height:16px;box-sizing:border-box;padding:0 4px;text-align:center;white-space:nowrap;font-size:10px!important;line-height:16px!important;font-weight:700;right:calc(50% - 27px)!important;top:-5px!important;border:1.5px solid #fff}.cbT{min-width:0}.cbT b,.cbT small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.cbV{flex:none;white-space:nowrap}.payPick .pl{flex:none;height:16px!important;width:auto!important;max-width:48px;object-fit:contain}.payPick .pl-upi{height:15px!important}.app:not(.fest) .ht{opacity:1;color:#4a4350}.app:not(.fest) .ht.on{color:#18141d}.app:not(.fest) .htI{width:46px;height:46px;border-radius:15px;background:#f3eee9;box-shadow:inset 0 0 0 1px rgba(24,20,29,.06)}.app:not(.fest) .ht.on .htI{background:#fde8ea;box-shadow:inset 0 0 0 1.5px var(--brand,#ca0914)}.app:not(.fest) .htI svg.mo{width:30px;height:30px;filter:saturate(1.35) contrast(1.12)}.app:not(.fest) .ht[data-htab=winter] svg.mo{filter:saturate(2.2) brightness(.72)}.app:not(.fest) .htI .ic{width:24px;height:24px}</style>\n</head>')
 
 # 8. Security (audit M1, M3, L3, L8). Runs last, on the finished page.
 # M1: text from the store (product, type, tag and collection names, description text) is
