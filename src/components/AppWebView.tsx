@@ -162,10 +162,12 @@ export default function AppWebView() {
         // phone check only: presses the cart's own Proceed to checkout button once the cart has loaded
         const cq = st[1] === 'cart' && /[?&]co=1\b/.test(u) ? `(function w(n){var full=false;try{full=Object.keys(S.cart||{}).length>0}catch(e){}if(full){setTimeout(function(){var b=document.querySelector('[data-fast]');if(b)b.click()},2500);return}if(n<40)setTimeout(function(){w(n+1)},1000)})(0);` : '';
         // phone check only: hides one part of a list page, to find which part a test phone cannot draw
-        const HIDE: Record<string, string> = { hero: '.pstHero', ty: '.pstTy', row: '.lcp .row', grid: '.lcp .grid', chips: '.pstChips', imgs: '.lcp img', body: '.lcp .sec' };
-        const hd = /[?&]hide=([a-z]{2,6})\b/.exec(u);
-        const noCat = hd && hd[1] === 'nocat' ? 'window.__noCat=1;' : '';
-        const hideCss = noCat + (hd && HIDE[hd[1]] ? `(function(){var st=document.createElement('style');st.textContent=${JSON.stringify(HIDE[hd[1]] + '{display:none!important}')};document.head.appendChild(st)})();` : '');
+        const HIDE: Record<string, string> = { hero: '.pstHero{display:none!important}', ty: '.pstTy{display:none!important}', row: '.lcp .row{display:none!important}', grid: '.lcp .grid{display:none!important}', chips: '.pstChips{display:none!important}', imgs: '.lcp img{display:none!important}', body: '.lcp .sec{display:none!important}', off: '.pstOff{display:none!important}', more: '.moreL{display:none!important}', anim: '*,*::before,*::after{animation:none!important;transition:none!important}', shad: '.lcp *{box-shadow:none!important;text-shadow:none!important}', rad: '.lcp *{border-radius:0!important}' };
+        const hm = /[?&]hide=([a-z.]{2,40})(?:&|$)/.exec(u);
+        const hcss = hm ? hm[1].split('.').map((x) => HIDE[x] || '').join('') : '';
+        const hd = hcss ? [hm![0], ''] : null;
+        const noCat = /[?&]hide=nocat\b/.test(u) ? 'window.__noCat=1;' : '';
+        const hideCss = noCat + (hd ? `(function(){var st=document.createElement('style');st.textContent=${JSON.stringify(hcss)};document.head.appendChild(st)})();` : '');
         const after = hideCss + cq + aq + (yv ? `setTimeout(function(){var b=document.querySelector('.screen .body');if(b)b.scrollTop=${Number(yv[1])}},${ph ? 3000 : 1200});` : '') + (of ? `setTimeout(function(){var o=document.querySelector('[data-ofall]');if(o)o.click()},1600);` : '');
         const jump = after + (vi ? `setTimeout(function(){var r=document.getElementById('reel');var x=r&&r.querySelectorAll('.rl')[${vi[1]}];if(x)r.scrollTop=x.offsetTop},1500);` : '');
         ref.current?.injectJavaScript(
