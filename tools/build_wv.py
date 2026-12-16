@@ -1462,16 +1462,16 @@ document.addEventListener('submit',e=>{const f=e.target.closest&&e.target.closes
 function orders(){""")
 must('</head>', '<style id="aiAsk">.aiA{padding:14px;border:1.5px solid #f1d7da;background:linear-gradient(180deg,#fff7f7,#fff)}'
  '.aiH{display:flex;gap:10px;align-items:center}.aiS{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--brand,#ca0914),#8f0410);display:grid;place-items:center;flex:none}'
- '.aiH b{display:block;font-size:14.5px;color:#18141d}.aiH small{color:#5a5360;font-size:12px}'
+ '.aiH b{display:block;font-size:14.5px;color:#18141d}.aiH small{color:#5a5360;font-size:13px}'
  '.aiT{max-height:300px;overflow:auto;margin-top:12px;display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain}'
- '.aiM{font-size:13px;line-height:1.45;padding:9px 12px;border-radius:14px;max-width:88%;word-wrap:break-word}'
+ '.aiM{font-size:15px;line-height:1.5;padding:9px 12px;border-radius:14px;max-width:88%;word-wrap:break-word}'
  '.aiM.u{align-self:flex-end;background:var(--brand,#ca0914);color:#fff;border-bottom-right-radius:4px}'
- '.aiM.b{align-self:flex-start;background:#f4efeb;color:#18141d;border-bottom-left-radius:4px}.aiM ul{margin:4px 0 0;padding-left:18px}.aiM li{margin:2px 0}'
+ '.aiM.b{align-self:flex-start;background:#f4efeb;color:#18141d;border-bottom-left-radius:4px}.aiM ul{margin:4px 0 0;padding-left:18px}.aiM li{margin:3px 0}.aiM h3{font-size:15px;font-weight:700;margin:8px 0 2px}.aiM p{margin:3px 0}'
  '.aiR{list-style:none;padding-left:0!important}.aiR li{padding:3px 0;border-bottom:1px solid rgba(24,20,29,.06)}.aiR li:last-child{border-bottom:0}.aiR b{font-weight:700}.aiR small{color:#7a727f}'
  '.aiNew{animation:aiIn .3s ease both}@keyframes aiIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}'
- '.aiF{display:flex;gap:8px;margin-top:12px}.aiF input{flex:1;min-width:0;height:42px;border:1.5px solid #e6dcd6;border-radius:21px;padding:0 14px;font:inherit;font-size:13.5px;background:#fff;color:#18141d}'
+ '.aiF{display:flex;gap:8px;margin-top:12px}.aiF input{flex:1;min-width:0;height:46px;border:1.5px solid #e6dcd6;border-radius:23px;padding:0 16px;font:inherit;font-size:16px;background:#fff;color:#18141d}'
  '.aiF input:focus{outline:none;border-color:var(--brand,#ca0914)}.aiF button{width:42px;height:42px;border-radius:50%;border:0;background:var(--brand,#ca0914);display:grid;place-items:center;flex:none}'
- '.aiC{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.aiC button{border:1px solid #ecd9db;background:#fff;color:#8f0410;border-radius:18px;padding:7px 12px;font:inherit;font-size:12.5px;font-weight:600}'
+ '.aiC{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.aiC button{border:1px solid #ecd9db;background:#fff;color:#8f0410;border-radius:18px;padding:9px 14px;font:inherit;font-size:14px;font-weight:600;min-height:40px}'
  '.aiWa,.aiLink{display:inline-block;margin-top:6px;border:0;background:none;color:var(--brand,#ca0914);font:inherit;font-weight:700;padding:0;text-decoration:underline}'
  '</style>\n</head>')
 
@@ -1561,6 +1561,13 @@ def css_esc(t):
     return ''.join(ch if ord(ch) < 128 else '\\%06x' % ord(ch) for ch in t)
 def html_esc(t):
     return ''.join(ch if ord(ch) < 128 else '&#x%x;' % ord(ch) for ch in t)
+# Readability (16 Dec QA, read as a 50-year-old buyer would): only the smallest text grows a
+# little; text of 12px and up is left exactly as designed.
+def _fs(m):
+    v = float(m.group(1))
+    n = 10.5 if v < 10 else 11 if v < 11 else 11.5 if v < 11.5 else 12 if v < 12 else v
+    return 'font-size:%gpx' % n
+s = re.sub(r'(<style[^>]*>)(.*?)(</style>)', lambda m: m.group(1) + re.sub(r'font-size:\s*([\d.]+)px', _fs, m.group(2)) + m.group(3), s, flags=re.S)
 parts = re.split(r'(<script[^>]*>.*?</script>|<style[^>]*>.*?</style>)', s, flags=re.S)
 s = ''.join(js_esc(x) if x.startswith('<script') else css_esc(x) if x.startswith('<style') else html_esc(x) for x in parts)
 assert all(ord(c) < 128 for c in s)
