@@ -1,0 +1,34 @@
+# Builds a release Android app once, only to measure its size (nothing is published or signed
+# with a real key). The arm64 file is close to what one phone downloads from the Play Store.
+name: Android app size
+on:
+  workflow_dispatch:
+
+jobs:
+  size:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci --ignore-scripts
+      - run: npx expo prebuild --platform android --no-install --clean
+      - name: Build release (arm64 phones)
+        working-directory: android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon -q
+      - name: Sizes
+        run: |
+          for f in $(find android/app/build/outputs/apk -name "*.apk"); do echo "==APK $(stat -c %s "$f") $f"; done
+          f=$(find android/app/build/outputs/apk -name "*.apk" | head -1)
+          mkdir -p /tmp/x && cd /tmp/x && unzip -q -o "$GITHUB_WORKSPACE/$f"
+          echo "==PARTS"; du -sk lib/* assets res classes*.dex 2>/dev/null | sort -n | tail -12
+          echo "==LIBS"; du -k lib/arm64-v8a/*.so | sort -n | tail -15
+          echo "==ASSETS"; du -k assets/* | sort -n | tail -8
