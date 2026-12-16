@@ -1145,6 +1145,8 @@ s = s[:_m.end()] + _sv + '\n' + s[_m.end():]
 VIDS = json.load(open(os.path.join(HERE, 'variant-ids.json')))
 s = s.replace(BRIDGE, '<script>window.STORE=' + STORE_JS + ';</script>\n' + BRIDGE, 1)
 s = s.replace(BRIDGE, '<script>window.__VID=' + json.dumps(VIDS, sort_keys=True) + ';</script>\n' + BRIDGE, 1)
+PFACTS = json.load(open(os.path.join(HERE, 'product-facts.json')))
+s = s.replace(BRIDGE, '<script>window.__PF=' + json.dumps(PFACTS, sort_keys=True).replace('</', '<\\/') + ';</script>\n' + BRIDGE, 1)
 s = s.replace(BRIDGE, '<script>window.__IMG=' + json.dumps(imgmap, sort_keys=True) + ';</script>\n' + BRIDGE, 1)
 
 # product questions 15 Dec: a shopper's question reaches the store. It is posted to the store's own
@@ -1369,6 +1371,7 @@ const aiBox=k=>{const L=window.__aiLog[k]||[];return `<div class="box aiA" id="a
 const aiNorm=s=>String(s||'').replace(/ /g,' ').replace(/\s+/g,' ').trim();
 const aiTxt=k=>{if(window.__aiF&&window.__aiF[k])return window.__aiF[k];
  const x=P[k]||{},D=Object.assign({},(typeof DX!=='undefined'&&DX[k])||{},(typeof DESC!=='undefined'&&DESC[k])||{});
+ if(!D.bh&&window.__PF&&Array.isArray(window.__PF[k]))D.bh=window.__PF[k].map(l=>{l=aiEsc(String(l));return /:$/.test(l)&&l.length<=48?'<h3>'+l+'</h3>':'<p>'+l+'</p>'}).join('');
  const it=[];let sec='';const RW=/^([^:：–—]{2,40}?)\s*(?::|：|\s[–—-]\s)\s*(.{2,})$/;
  const add=l=>{l=aiNorm(l).replace(/^[•\-–*✓✔➤►▶·]+\s*/,'');if(l.length<3)return;const m=RW.exec(l);
   if(m&&!/^(note|tip|warning|caution|disclaimer|step \d+)$/i.test(m[1].trim())&&m[1].split(' ').length<=6)it.push({k:m[1].trim(),v:m[2].trim(),sec});
@@ -1423,14 +1426,17 @@ const aiAns=(k,q)=>{const F=aiTxt(k),{x,D,rows,ss,hl,pj}=F,Q=aiNorm(q).toLowerCa
  for(const [name,qre,keyre,txre] of AISYN){if(!qre.test(Q))continue;
   const SR={contents:/includ|package|in the box|what'?s in|box contents|you get/i,use:/how to use|usage|direction|instruction/i,care:/care|clean|wash/i,material:/material/i}[name];
   if(SR){const sc=aiSec(F.I,SR);if(sc.length){if(name==='contents'&&aiHasTopic(Q)){const ws=Q.replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(t=>t.length>2&&!AISTOP.has(t)&&!AIGEN.has(t)).map(aiStem);const all=sc.join(' ').toLowerCase();const hit=ws.filter(t=>all.includes(t));
+    if(!hit.length){const any=ss.filter(z=>ws.every(t=>z.toLowerCase().includes(t))).slice(0,3);if(any.length)return 'Here\'s what the product details say:'+aiList(any)}
     if(!hit.length)return `No ${aiEsc(ws.join(' '))} is listed in the box. The box has:`+aiList(sc.slice(0,8))+'Our team can confirm anything else. '+help;return 'Yes, it\'s listed. The box has:'+aiList(sc.slice(0,8))}
    return (name==='contents'?'In the box:':'From the product details:')+aiList(sc.slice(0,8))}}
   if(name==='colour'||name==='size'){const o=aiOpts(pj,x);const rr=rows.filter(r=>keyre.test(r[0]));if(rr.length||o)return (rr.length?aiRows(rr.slice(0,6)):'')+(o?'Available options:'+o:'');}
   const rr=rows.filter(r=>keyre.test(r[0])||txre.test(r[1])&&keyre.test(r[0]+' '+r[1]));
   const rj=new Set(rr.map(r=>r[0]+': '+r[1]));const ff=ss.filter(s=>txre.test(s)&&!rj.has(s)).slice(0,4);
   if(rr.length||ff.length){const body=(rr.length?aiRows(rr.slice(0,6)):'')+(ff.length?aiList(rr.length?ff.slice(0,2):ff):'');
-   if(name==='care'&&/water ?proof/.test(Q)&&!/water ?proof/i.test(rr.map(r=>r[1]).concat(ff).join(' ')))return 'The details don\'t say it is waterproof. Here is what they say:'+body;
+   if(name==='care'&&/water ?(proof|resist)/.test(Q)&&!/water ?proof/i.test(rr.map(r=>r[1]).concat(ff).join(' '))){const rel=rr.map(r=>r[0]+': '+r[1]).concat(ff).filter(t=>/water|sweat|ipx|\bip\d\d|resist/i.test(t));return rel.length?'The details don\'t say it is waterproof. Here is what they say:'+aiList(rel.slice(0,3)):nope('whether it is waterproof')}
    return 'From the product details:'+body}
+  if(name==='care'&&/water ?(proof|resist)/.test(Q))return nope('whether it is waterproof');
+  if(name==='contents'&&aiHasTopic(Q)){const ws=Q.replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(t=>t.length>2&&!AISTOP.has(t)&&!AIGEN.has(t));const st=ws.map(aiStem);const hit=ss.filter(z=>st.every(t=>z.toLowerCase().includes(t))).slice(0,3);if(hit.length)return 'Here\'s what the product details say:'+aiList(hit);if(ws.length)return `The product details don't mention a ${aiEsc(ws.join(' '))} with it, so I don't want to guess. Our team can confirm it for you. `+help}
   if(name==='warranty')return 'The product details don\'t mention a warranty. If it arrives damaged or faulty, you get a replacement within 5 days of delivery. '+help;
   return nope({material:'what it is made of',colour:'colour options',size:'its size or dimensions',weight:'its weight',capacity:'its capacity',power:'power or battery details',brand:'the brand or model',contents:'what comes in the box',age:'an age range',compat:'compatibility',care:'care or cleaning steps',use:'setup or usage steps'}[name])}
  if(!aiHasTopic(Q)&&/feature|highlight|special|key|benefit|why (should|buy)|good|worth|best thing/.test(Q)){let fs=aiSec(F.I,/feature|highlight/i);if(fs.length<3)fs=fs.concat(F.I.filter(z=>!/^["“]/.test(z.v)).map(z=>z.k?z.k+': '+z.v:z.v));if(fs.length<3)fs=fs.concat(hl);fs=[...new Set(fs)];const h=(fs.length?fs:hl.length?hl:ss).slice(0,6);return h.length?`Here's what stands out about ${nm}:`+aiList(h):nope('its features')}
@@ -1447,6 +1453,7 @@ const aiSay=(k,q,label)=>{const L=window.__aiLog[k]=window.__aiLog[k]||[];let A;
  const T=document.getElementById('aiT');if(!T)return;T.hidden=false;T.innerHTML=L.map(m=>`<div class="aiM ${m[0]}">${m[1]}</div>`).join('');T.scrollTop=T.scrollHeight;
  const last=T.lastElementChild;if(last){last.classList.add('aiNew')}};
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-aiq]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();const l=AIQ.find(a=>a[0]===b.dataset.aiq);aiSay(S.prod,l?l[1]:b.textContent,l&&l[1])},true);
+window.__aiAsk=(k,q)=>aiAns(k,q);
 window.__aiTest=()=>{const Qs=['What are the specifications?','What is it made of?','What comes in the box?','Is it waterproof?','Does it come with a remote control?'];let i=0;(function nx(){const f=document.querySelector('[data-aiform]'),inp=document.getElementById('aiIn');if(!f||!inp){if(i++<80)setTimeout(nx,500);return}
  const q=Qs.shift();if(!q)return;inp.value=q;f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
  /* one question every 4 s, each answer scrolled to the top of the answer list so a screenshot shows it whole */
