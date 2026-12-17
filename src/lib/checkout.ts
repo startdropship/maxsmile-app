@@ -43,7 +43,8 @@ export function isPaymentPage(url: string): boolean {
 
 export const WARM_HANDLE = store.checkout.warmProduct;
 
-export function checkoutScript(lines: CheckoutLine[], run = 1): string {
+export function checkoutScript(lines: CheckoutLine[], run = 1, discount = ''): string {
+  const dc = /^[A-Z0-9-]{4,40}$/.test(discount) ? discount : '';
   const safe = lines
     .filter((l) => Number.isSafeInteger(l.id) && l.id > 0 && Number.isInteger(l.quantity) && l.quantity > 0)
     .slice(0, 50)
@@ -75,7 +76,11 @@ function fix(it){if(!it.h)return Promise.resolve({id:it.id,quantity:it.quantity}
 Promise.all(items.map(fix)).then(function(fixed){items=fixed;return fetch('/cart/clear.js',{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json'}})})
 .then(function(){return fetch('/cart/add.js',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({items:items})})})
 .then(function(r){if(!r.ok)return r.json().then(function(j){throw new Error((j&&(j.description||j.message))||('add '+r.status))});return fetch('/cart.js',{credentials:'same-origin',headers:{'Accept':'application/json'}})})
-.then(function(r){return r.json()}).then(function(c){if(!c||!c.item_count)throw new Error('The items did not reach the cart');post('cart',String(c.item_count));
+.then(function(r){return r.json()})
+/* a code from the app (first app order): put it on the store cart before the checkout reads the cart */
+.then(function(c){var dc=${JSON.stringify(dc)};if(!dc||!c||!c.item_count)return c;
+ return fetch('/cart/update.js',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({discount:dc})}).then(function(){return fetch('/discount/'+encodeURIComponent(dc)+'?redirect=%2Fcart.js',{credentials:'same-origin',headers:{'Accept':'application/json'}})}).then(function(){return fetch('/cart.js',{credentials:'same-origin',headers:{'Accept':'application/json'}})}).then(function(r){return r.json()}).then(function(c2){try{console.log('[disc] cart codes '+JSON.stringify((c2&&c2.discount_codes)||[])+' total '+(c2&&c2.total_price))}catch(e){}return c2||c}).catch(function(){return c})})
+.then(function(c){if(!c||!c.item_count)throw new Error('The items did not reach the cart');post('cart',String(c.item_count));
  /* open straight away on this page, the same way the store's own Buy now does (add to cart, then open the checkout); no page reload */
  open()})
 .catch(function(e){post('error',String(e&&e.message||e))});

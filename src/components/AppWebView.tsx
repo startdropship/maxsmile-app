@@ -61,7 +61,7 @@ export function addHandleFrom(url: string): string | null {
   return m ? m[1] : null;
 }
 
-type BridgeMsg = { k?: string; t?: string; style?: string; text?: string; url?: string; handled?: boolean; lines?: CheckoutLine[]; handle?: string; path?: string; count?: number; added?: number; seen?: number; pages?: number; live?: number; oos?: number; noimg?: number; dup?: number; src?: string; done?: boolean; error?: string };
+type BridgeMsg = { k?: string; t?: string; style?: string; text?: string; url?: string; handled?: boolean; lines?: CheckoutLine[]; handle?: string; dc?: unknown; path?: string; count?: number; added?: number; seen?: number; pages?: number; live?: number; oos?: number; noimg?: number; dup?: number; src?: string; done?: boolean; error?: string };
 
 // Reads a message from the page; null unless it is an object that carries the key.
 export function readBridge(data: string, key: string = BRIDGE_KEY): BridgeMsg | null {
@@ -80,7 +80,7 @@ export default function AppWebView() {
   const ref = useRef<React.ComponentRef<typeof WebView>>(null);
   const [bar, setBar] = useState<StatusBarStyle>('light');
   const [ready, setReady] = useState(false);
-  const [co, setCo] = useState<{ lines: CheckoutLine[] } | null>(null);
+  const [co, setCo] = useState<{ lines: CheckoutLine[]; dc?: string } | null>(null);
   const [warm, setWarm] = useState(false);
   const [acct, setAcct] = useState<string | null>(null);
   useEffect(() => {
@@ -129,7 +129,7 @@ export default function AppWebView() {
     else if (m.t === 'backResult' && !m.handled) BackHandler.exitApp();
     else if (m.t === 'account') setAcct(typeof m.path === 'string' ? m.path : '/orders');
     else if (m.t === 'catalog') console.log('[catalog] ' + JSON.stringify({ count: m.count, live: m.live, oos: m.oos, noimg: m.noimg, dup: m.dup, added: m.added, seen: m.seen, pages: m.pages, src: m.src, done: m.done, error: m.error }));
-    else if (m.t === 'checkout' && Array.isArray(m.lines) && m.lines.length) setCo({ lines: m.lines.slice(0, 50) });
+    else if (m.t === 'checkout' && Array.isArray(m.lines) && m.lines.length) setCo({ lines: m.lines.slice(0, 50), dc: typeof m.dc === 'string' && /^[A-Z0-9-]{4,40}$/.test(m.dc) ? m.dc : '' });
   }, []);
 
   // Open on a given screen from a link, e.g. ...?start=videos or ?start=search&q=juicer
@@ -157,6 +157,7 @@ export default function AppWebView() {
         const addH = ad ? `setTimeout(function(){window.__addH&&window.__addH(${JSON.stringify(ad)})},300);` : '';
         const pre = (pk ? `S.prod=${JSON.stringify(pk[1])};` : '') + (ht ? `S.htab=${JSON.stringify(ht[1])};` : '') + (pv ? `S.pv=${Number(pv[1])};S.pty='';S.pn=24;` : '') + (lc ? `S.lc={h:${JSON.stringify(lc[1])},n:''};S.lty='';S.lmax=0;S.nn={};` : '');
         // phone check only: asks the assistant's fixed question set through its own form
+        const dcp = /[?&]dcp=1\b/.test(u) ? `window.__dcProbe='FIRSTORDER';` : '';
         const aq = /[?&]aq=1\b/.test(u) ? `setTimeout(function(){window.__aiTest&&window.__aiTest(${ph ? JSON.stringify(ph[1]) : ''})},6000);` : '';
         // phone check only: presses the cart's own Proceed to checkout button once the cart has loaded
         const cq = st[1] === 'cart' && /[?&]co=1\b/.test(u) ? `(function w(n){var full=false;try{full=Object.keys(S.cart||{}).length>0}catch(e){}if(full){setTimeout(function(){var b=document.querySelector('[data-fast]');if(b)b.click()},2500);return}if(n<40)setTimeout(function(){w(n+1)},1000)})(0);` : '';
@@ -167,7 +168,7 @@ export default function AppWebView() {
         const hd = hcss ? [hm![0], ''] : null;
         const noCat = /[?&]hide=nocat\b/.test(u) ? 'window.__noCat=1;' : '';
         const hideCss = noCat + (hd ? `(function(){var st=document.createElement('style');st.textContent=${JSON.stringify(hcss)};document.head.appendChild(st)})();` : '');
-        const after = hideCss + cq + aq + (yv ? `setTimeout(function(){var b=document.querySelector('.screen .body');if(b)b.scrollTop=${Number(yv[1])}},${ph ? 3000 : 1200});` : '') + (of ? `setTimeout(function(){var o=document.querySelector('[data-ofall]');if(o)o.click()},1600);` : '');
+        const after = hideCss + dcp + cq + aq + (yv ? `setTimeout(function(){var b=document.querySelector('.screen .body');if(b)b.scrollTop=${Number(yv[1])}},${ph ? 3000 : 1200});` : '') + (of ? `setTimeout(function(){var o=document.querySelector('[data-ofall]');if(o)o.click()},1600);` : '');
         const jump = after + (vi ? `setTimeout(function(){var r=document.getElementById('reel');var x=r&&r.querySelectorAll('.rl')[${vi[1]}];if(x)r.scrollTop=x.offsetTop},1500);` : '');
         ref.current?.injectJavaScript(
           `(function w(n){if(typeof go!=='function'||typeof S==='undefined'||!window.__openH){if(n<40)setTimeout(function(){w(n+1)},500);return}setTimeout(function(){try{if(window.__hasScr&&!window.__hasScr(${JSON.stringify(st[1])}))return;${pre}${qv ? `S.sq=${JSON.stringify(qv)};` : ''}go(${JSON.stringify(st[1])},false);${addH}${openH}${jump}}catch(e){}},${qv ? 6000 : 1500})})(0);true;`,
@@ -235,6 +236,7 @@ export default function AppWebView() {
       <BrandSplash ready={ready} />
       <CheckoutSheet
         lines={co ? co.lines : null}
+        discount={co?.dc || ''}
         warm={warm}
         onClose={() => setCo(null)}
         onDone={() => {

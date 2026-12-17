@@ -27,11 +27,13 @@ const WARM_URL = `${STORE}/products/${WARM_HANDLE}`;
 export default function CheckoutSheet({
   lines,
   warm,
+  discount = '',
   onClose,
   onDone,
 }: {
   lines: CheckoutLine[] | null;
   warm: boolean;
+  discount?: string;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -65,7 +67,7 @@ export default function CheckoutSheet({
     active.current = ls;
     setState('loading');
     setErr('');
-    ref.current?.injectJavaScript(checkoutScript(ls, run.current));
+    ref.current?.injectJavaScript(checkoutScript(ls, run.current, discount));
   }, []);
 
   // open or close
@@ -99,7 +101,7 @@ export default function CheckoutSheet({
       start(ls);
     } else if (active.current) {
       // the cart page loaded after the items were added: open the checkout there
-      ref.current?.injectJavaScript(checkoutScript(active.current, run.current));
+      ref.current?.injectJavaScript(checkoutScript(active.current, run.current, discount));
     }
   }, [start]);
 

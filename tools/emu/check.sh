@@ -31,6 +31,7 @@ run(){ name=$1; q=$2
 if [ "${FOCUS:-}" = 1 ]; then . tools/emu/focus.sh; exit 0; fi
 if [ "${FOCUS:-}" = 2 ]; then . tools/emu/catalog.sh; exit 0; fi
 if [ "${FOCUS:-}" = 4 ]; then . tools/emu/pdx.sh; exit 0; fi
+if [ "${FOCUS:-}" = 5 ]; then . tools/emu/disc.sh; exit 0; fi
 case "${FOCUS:-}" in 3*) HIDE="${FOCUS#3}"; . tools/emu/allprobe.sh; exit 0;; esac
 run home "" 6 20
 echo "==TOP"; timeout 20 adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | head -3
