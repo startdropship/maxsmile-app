@@ -21,8 +21,8 @@ export async function adminToken(shop, now = Date.now()) {
     j = JSON.parse(raw);
   } catch {}
   if (!r.ok || !j || !j.access_token) {
-    const why = j ? [j.error, j.error_description, j.errors && JSON.stringify(j.errors)].filter(Boolean).join(' ') : raw.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
-    throw new Error(`shopify token ${r.status} ${why.slice(0, 140)} (shop ${shop.replace(/\.myshopify\.com$/, '')})`);
+    const why = j ? [j.error, j.error_description, j.errors && JSON.stringify(j.errors)].filter(Boolean).join(' ') : raw.replace(/<(style|script|head)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+    throw new Error(`shopify token ${r.status} ${why.slice(0, 300)} (shop ${shop.replace(/\.myshopify\.com$/, '')})`);
   }
   cached = { token: j.access_token, until: now + Math.max(60, (Number(j.expires_in) || 86399) - 600) * 1000 };
   return cached.token;
