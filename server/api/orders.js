@@ -4,12 +4,16 @@ import { json, sessionOf, tooMany } from '../lib/util.js';
 import { admin } from '../lib/shopify.js';
 
 const M = '{presentmentMoney{amount currencyCode}}';
-const Q = `query($id:ID!){customer(id:$id){displayName defaultEmailAddress{emailAddress} defaultPhoneNumber{phoneNumber}
+// The delivery address needs Shopify's protected customer data permission for addresses. If the
+// store has not granted it, the orders are read without the address instead of failing.
+const ADDR = 'shippingAddress{name address1 address2 city province zip}';
+const query = (withAddr) => `query($id:ID!){customer(id:$id){displayName defaultEmailAddress{emailAddress} defaultPhoneNumber{phoneNumber}
  orders(first:30,sortKey:PROCESSED_AT,reverse:true){nodes{id name processedAt cancelledAt cancelReason displayFinancialStatus displayFulfillmentStatus paymentGatewayNames
   totalPriceSet${M} subtotalPriceSet${M} totalDiscountsSet${M} totalShippingPriceSet${M} totalTaxSet${M}
-  shippingAddress{name address1 address2 city province zip}
+  ${withAddr ? ADDR : ''}
   fulfillments(first:5){createdAt inTransitAt deliveredAt displayStatus estimatedDeliveryAt trackingInfo(first:3){company number url}}
   lineItems(first:20){nodes{name quantity variantTitle image{url} originalUnitPriceSet${M} discountedTotalSet${M} product{handle}}}}}}}`;
+export const ORDERS_QUERY = query;
 
 const money = (x) => (x && x.presentmentMoney) || null;
 
@@ -18,7 +22,14 @@ export async function GET(req) {
   if (!s) return json({ error: 'signedOut' }, 401);
   if (tooMany('ord:' + s.c, 60, 36e5)) return json({ error: 'wait' }, 429);
   try {
-    const d = await admin(Q, { id: `gid://shopify/Customer/${s.c}` });
+    const id = `gid://shopify/Customer/${s.c}`;
+    let d;
+    try {
+      d = await admin(query(true), { id });
+    } catch (e) {
+      console.error('orders with address: ' + String(e).slice(0, 300));
+      d = await admin(query(false), { id });
+    }
     const c = d.customer;
     if (!c) return json({ error: 'signedOut' }, 401);
     const orders = c.orders.nodes.map((o) => ({

@@ -1,5 +1,6 @@
 import { env, ipOf, tooMany } from '../lib/util.js';
-import { storeCheck } from '../lib/shopify.js';
+import { storeCheck, admin } from '../lib/shopify.js';
+import { ORDERS_QUERY } from './orders.js';
 // GET -> which settings are filled in (never their values), to check the setup.
 // GET ?check=store -> also tries the store: 'ok', or why the store refused (no keys shown).
 const NAMES = ['SHOPIFY_SHOP', 'SHOPIFY_CLIENT_ID', 'SHOPIFY_CLIENT_SECRET', 'SESSION_SECRET', 'WA_TOKEN', 'WA_PHONE_ID', 'WA_TEMPLATE', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'SHOPIFY_WEBHOOK_SECRET', 'BREVO_API_KEY', 'MAIL_FROM'];
@@ -8,5 +9,22 @@ export async function GET(req) {
   const out = { ok: true, set };
   const u = new URL(req.url);
   if (u.searchParams.get('check') === 'store') out.store = tooMany('hc:' + ipOf(req), 20, 36e5) ? 'try later' : await storeCheck();
+  // GET ?check=orders -> runs the app's orders query on one customer who has orders: 'ok', or the
+  // store's reason (no customer data is shown).
+  if (u.searchParams.get('check') === 'orders' && !tooMany('ho:' + ipOf(req), 20, 36e5)) {
+    const why = (e) => String((e && e.message) || e).replace(/shpat_\w+/g, '').replace(/gid:\/\/\S+/g, '').slice(0, 220);
+    try {
+      const c = await admin('{customers(first:1,query:"orders_count:>0"){nodes{id}}}');
+      const id = c.customers.nodes[0] && c.customers.nodes[0].id;
+      if (!id) out.orders = 'no customer with orders';
+      else {
+        const r = {};
+        for (const [k, w] of [['withAddress', true], ['withoutAddress', false]]) {
+          try { await admin(ORDERS_QUERY(w), { id }); r[k] = 'ok'; } catch (e) { r[k] = why(e); }
+        }
+        out.orders = r;
+      }
+    } catch (e) { out.orders = why(e); }
+  }
   return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 }
