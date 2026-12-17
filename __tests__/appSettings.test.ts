@@ -246,7 +246,7 @@ describe('what the page gets', () => {
     const j = scriptJson({ t: '</script><!-- \u2028 & >' });
     expect(j).not.toMatch(/[<>&\u2028\u2029]/);
     expect(JSON.parse(j)).toEqual({ t: '</script><!-- \u2028 & >' });
-    expect(pageSettingsJson(DEFAULT_HOME)).toBe('{"v":1,"ov":null,"first":true,"own":false,"bn":[],"hl":[],"fest":[]}');
+    expect(pageSettingsJson(DEFAULT_HOME)).toBe('{"v":1,"ov":null,"first":false,"own":false,"bn":[],"hl":[],"fest":[]}');
   });
   test('broken data, a broken cache or nothing at all gives the defaults', () => {
     expect(parseAll(null)).toEqual(DEFAULT_HOME);
@@ -266,7 +266,7 @@ describe('the page checks the settings again', () => {
   const hlk: string[] = JSON.parse(HLK![1]);
 
   test('no settings or a wrong shape changes nothing', () => {
-    const empty = { ov: null, first: true, own: false, bn: [], hl: null, fest: [] };
+    const empty = { ov: null, first: false, own: false, bn: [], hl: null, fest: [] };
     expect(clean(undefined, THK, hlk)).toEqual(empty);
     expect(clean({ v: 2 }, THK, hlk)).toEqual(empty);
     expect(clean({ v: 1, bn: 'x', hl: 'x', fest: [null, 'x'] }, THK, hlk)).toEqual(empty);
@@ -315,7 +315,7 @@ describe('the page checks the settings again', () => {
     expect(APP_HTML).toContain("{const o=window.__SET&&__SET.ov;if(o&&TH[o.k]&&(!o.u||t<=new Date(o.u+'T00:00:00')))return o.k}");
     expect(APP_HTML).toContain("const U=window.__setBn?__setBn(th||'default'):[];");
     expect(APP_HTML).toContain('if(window.__APPSET)__applySet(window.__APPSET);');
-    expect(APP_HTML).toContain('.noFirst .appStrip,.noFirst .crStrip{display:none!important}');
+    expect(APP_HTML).toContain('.noFirst .appStrip,.noFirst .crStrip,.noFirst .appOff{display:none!important}');
   });
 });
 

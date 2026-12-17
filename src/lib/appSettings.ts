@@ -125,7 +125,7 @@ export type General = { theme: { key: string; until: string } | null; firstOrder
 export type HomeSettings = { general: General; banners: Banner[]; sections: HomeSection[]; festivals: FestivalEntry[] };
 
 export const DEFAULT_HOME: HomeSettings = {
-  general: { theme: null, firstOrderLine: true, ownBannersOnly: false },
+  general: { theme: null, firstOrderLine: false, ownBannersOnly: false },
   banners: [],
   sections: [],
   festivals: [],
@@ -206,7 +206,7 @@ export function parseGeneral(list: unknown): General {
   const key = cleanChoice(val(f, 'theme_override'), OVERRIDE_CHOICES);
   return {
     theme: key ? { key, until: cleanDate(val(f, 'override_until')) } : null,
-    firstOrderLine: cleanBool(val(f, 'first_order_strip'), true),
+    firstOrderLine: cleanBool(val(f, 'first_order_strip'), false),
     ownBannersOnly: cleanBool(val(f, 'own_banners_only'), false),
   };
 }
