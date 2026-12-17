@@ -9,6 +9,7 @@ import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTyp
 import APP_HTML from '../web/appHtml';
 import { pageSettingsJson, useHomeSettings } from '../lib/appSettings';
 import store from '../../stores/active';
+const FIRST_CODE = ((c) => (/^[A-Z0-9-]{4,40}$/.test(c) ? c : ''))(String((store.offers as { firstAppOrderCode?: string }).firstAppOrderCode || ''));
 import AccountSheet from './AccountSheet';
 import CheckoutSheet, { type CheckoutLine } from './CheckoutSheet';
 import { STOREFRONT_API_VERSION, STOREFRONT_TOKEN } from '../lib/config';
@@ -92,10 +93,14 @@ export default function AppWebView() {
   // Settings from Shopify admin (checked and escaped in appSettings.ts, checked again by the
   // page). The copy known at start goes in before the page runs; later copies are applied live.
   // The page ignores a copy it already has, so sending it again is harmless.
-  const pageSet = pageSettingsJson(useHomeSettings());
+  const home = useHomeSettings();
+  const pageSet = pageSettingsJson(home);
   const startSet = useRef(pageSet).current;
   const latestSet = useRef(pageSet);
   latestSet.current = pageSet;
+  // The app-only first-order code. Shopify checks it is the buyer's first order; it is never shown.
+  const firstCode = useRef('');
+  firstCode.current = home.general.firstOrderLine ? FIRST_CODE : '';
   const applySet = useCallback((json: string) => ref.current?.injectJavaScript(`window.__applySet&&window.__applySet(${json});true;`), []);
   const injected = useMemo(
     () => `window.__INSETS=${JSON.stringify({ top: insets.top, bottom: insets.bottom })};window.__PREVIEW=${PREVIEW ? 'true' : 'false'};window.__BK=${JSON.stringify(BRIDGE_KEY)};window.__SFT=${JSON.stringify(STOREFRONT_TOKEN)};window.__SFV=${JSON.stringify(STOREFRONT_API_VERSION)};window.__APPSET=${startSet};true;`,
@@ -129,7 +134,7 @@ export default function AppWebView() {
     else if (m.t === 'backResult' && !m.handled) BackHandler.exitApp();
     else if (m.t === 'account') setAcct(typeof m.path === 'string' ? m.path : '/orders');
     else if (m.t === 'catalog') console.log('[catalog] ' + JSON.stringify({ count: m.count, live: m.live, oos: m.oos, noimg: m.noimg, dup: m.dup, added: m.added, seen: m.seen, pages: m.pages, src: m.src, done: m.done, error: m.error }));
-    else if (m.t === 'checkout' && Array.isArray(m.lines) && m.lines.length) setCo({ lines: m.lines.slice(0, 50), dc: typeof m.dc === 'string' && /^[A-Z0-9-]{4,40}$/.test(m.dc) ? m.dc : '' });
+    else if (m.t === 'checkout' && Array.isArray(m.lines) && m.lines.length) setCo({ lines: m.lines.slice(0, 50), dc: typeof m.dc === 'string' && /^[A-Z0-9-]{4,40}$/.test(m.dc) ? m.dc : firstCode.current });
   }, []);
 
   // Open on a given screen from a link, e.g. ...?start=videos or ?start=search&q=juicer

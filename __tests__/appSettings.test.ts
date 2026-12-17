@@ -246,7 +246,7 @@ describe('what the page gets', () => {
     const j = scriptJson({ t: '</script><!-- \u2028 & >' });
     expect(j).not.toMatch(/[<>&\u2028\u2029]/);
     expect(JSON.parse(j)).toEqual({ t: '</script><!-- \u2028 & >' });
-    expect(pageSettingsJson(DEFAULT_HOME)).toBe('{"v":1,"ov":null,"first":false,"own":false,"bn":[],"hl":[],"fest":[]}');
+    expect(pageSettingsJson(DEFAULT_HOME)).toBe('{"v":1,"ov":null,"first":true,"own":false,"bn":[],"hl":[],"fest":[]}');
   });
   test('broken data, a broken cache or nothing at all gives the defaults', () => {
     expect(parseAll(null)).toEqual(DEFAULT_HOME);

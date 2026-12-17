@@ -19,6 +19,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
+import store from '../../stores/active';
 import { PREVIEW_MODE } from './config';
 import { storefront } from './shopify';
 import { FESTIVALS, activeFestival, autoTheme, type Festival } from '../theme/themes';
@@ -124,8 +125,11 @@ export type FestivalEntry = { key: string; label: string; date: string; start: s
 export type General = { theme: { key: string; until: string } | null; firstOrderLine: boolean; ownBannersOnly: boolean };
 export type HomeSettings = { general: General; banners: Banner[]; sections: HomeSection[]; festivals: FestivalEntry[] };
 
+/** The ₹ off a first app order shows when the store has its app-only code, unless the team turns it off. */
+const FIRST_DEFAULT = /^[A-Z0-9-]{4,40}$/.test(String((store.offers as { firstAppOrderCode?: string }).firstAppOrderCode || ''));
+
 export const DEFAULT_HOME: HomeSettings = {
-  general: { theme: null, firstOrderLine: false, ownBannersOnly: false },
+  general: { theme: null, firstOrderLine: FIRST_DEFAULT, ownBannersOnly: false },
   banners: [],
   sections: [],
   festivals: [],
@@ -206,7 +210,7 @@ export function parseGeneral(list: unknown): General {
   const key = cleanChoice(val(f, 'theme_override'), OVERRIDE_CHOICES);
   return {
     theme: key ? { key, until: cleanDate(val(f, 'override_until')) } : null,
-    firstOrderLine: cleanBool(val(f, 'first_order_strip'), false),
+    firstOrderLine: cleanBool(val(f, 'first_order_strip'), FIRST_DEFAULT),
     ownBannersOnly: cleanBool(val(f, 'own_banners_only'), false),
   };
 }
