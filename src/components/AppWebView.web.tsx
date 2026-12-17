@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import store from '../../stores/active';
 import APP_HTML from '../web/appHtml';
 
 // Web preview of the same screens, for testing in a browser.
@@ -22,7 +23,7 @@ export default function AppWebView() {
   return React.createElement('iframe', {
     ref,
     srcDoc: html,
-    title: 'MaxSmile',
+    title: store.name,
     allow: 'autoplay; encrypted-media; fullscreen',
     style: { border: 0, width: '100%', height: '100vh', display: 'block' },
   });

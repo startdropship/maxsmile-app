@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import store from '../../stores/active';
 import { useCart } from '../lib/cart';
 import { useDelivery } from '../lib/delivery';
 import { useNotifications } from '../lib/notifications';
@@ -23,7 +24,7 @@ export function Header() {
   return (
     <View style={{ backgroundColor: theme.id === 'default' ? '#fff' : p.brand, paddingTop: insets.top }}>
       <View style={st.top}>
-        <Image source={light || theme.id === 'default' ? LOGO : LOGO_W} style={st.logo} contentFit="contain" accessibilityLabel="MaxSmile" />
+        <Image source={light || theme.id === 'default' ? LOGO : LOGO_W} style={st.logo} contentFit="contain" accessibilityLabel={store.name} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
         <Pressable onPress={() => router.push('/notifications')} style={st.cart} accessibilityLabel={unread ? `Notifications, ${unread} new` : 'Notifications'} hitSlop={8}>
           <Text style={[st.cartT, { color: theme.id === 'default' ? '#1d1a20' : theme.on.brand }]}>Alerts</Text>

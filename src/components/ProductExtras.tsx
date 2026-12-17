@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import store from '../../stores/active';
 import { useAppSettings, whatsappLink } from '../lib/appSettings';
 import { products } from '../lib/catalog';
 import { RETURN_POLICY, TRUST } from '../lib/policy';
@@ -65,7 +66,7 @@ export function QABox({ productId, answers = [] }: { productId: string; answers?
       </View>
       {msg ? <Text style={[st.cellS, { color: msg.ok ? GREEN : '#b3000c', fontWeight: '700' }]}>{msg.t}</Text> : null}
       {whatsapp ? (
-        <Pressable onPress={() => Linking.openURL(whatsappLink(whatsapp, 'Hi MaxSmile, I have a question about a product.'))} style={st.wa} accessibilityRole="button">
+        <Pressable onPress={() => Linking.openURL(whatsappLink(whatsapp, `Hi ${store.name}, I have a question about a product.`))} style={st.wa} accessibilityRole="button">
           <Text style={st.waT}>Chat on WhatsApp</Text>
         </Pressable>
       ) : null}

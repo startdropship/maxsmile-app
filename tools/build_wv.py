@@ -392,7 +392,7 @@ const crHero=d=>{const th=d||(S.htab&&S.htab!=='default'?S.htab:'');const L=bann
  const BG=p?[[p[0],p[1]],[p[7],p[8]],[p[1],p[8]]]:CRBN;
  return `<div class="banners" id="bns">${L.map((b,i)=>{const ks=b.ph.map(x=>x[0]).filter(k=>P[k]);const mx=crMax(ks);const mn=ks.length?Math.min(...ks.map(k=>P[k].p)):0;const [a,c]=BG[i%BG.length];
   const deco=th==='winter'?crSnow(340,172):th==='christmas'?crOrn(340,'#f2c14e','#ffffff'):th?crPat(th,340,172,.2):`<span class="bxRing" aria-hidden="true"></span>`;
-  return `<div class="bn bnX" style="--bg:linear-gradient(125deg,${a} 0%,${c} 100%)">${deco}<div class="bxT">${crUp(mx)}<h3>${b.h}</h3><p>${b.p}</p><button class="cta" data-go="cats">${b.cta}${ic('chev')}</button></div><div class="bxS">${crStk(ks.slice(0,2),480)}${mn&&!/₹/.test(b.p)?`<span class="bxP">From <b>${r(mn)}</b></span>`:''}</div>${b.logo?`<span class="bnLogo"><img src="${__R('img/logo-w.png')}" alt="MaxSmile"></span>`:''}</div>`}).join('')}</div><div class="dots" id="dots">${L.map((x,i)=>`<i class="${i===0?'on':''}"></i>`).join('')}</div>`};
+  return `<div class="bn bnX" style="--bg:linear-gradient(125deg,${a} 0%,${c} 100%)">${deco}<div class="bxT">${crUp(mx)}<h3>${b.h}</h3><p>${b.p}</p><button class="cta" data-go="cats">${b.cta}${ic('chev')}</button></div><div class="bxS">${crStk(ks.slice(0,2),480)}${mn&&!/₹/.test(b.p)?`<span class="bxP">From <b>${r(mn)}</b></span>`:''}</div>${b.logo?`<span class="bnLogo"><img src="${__R('img/logo-w.png')}" alt="${STORE.name||''}"></span>`:''}</div>`}).join('')}</div><div class="dots" id="dots">${L.map((x,i)=>`<i class="${i===0?'on':''}"></i>`).join('')}</div>`};
 const CRGOLD=`<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="crGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4c2"/><stop offset=".55" stop-color="#f2c14e"/><stop offset="1" stop-color="#d99a1e"/></linearGradient></defs></svg>`;
 HS.newin=()=>{const nw=(window.__SFNEW||[]).filter(k=>P[k]&&!P[k].oos);const ks=nw.length>=4?nw.slice(0,12):Object.keys(P).filter(k=>P[k].t==='New'&&!P[k].oos).slice(0,10);return ks.length?`<div class="sec"><div class="secH"><h4>New arrivals</h4><button data-go="cats">See all</button></div><div class="row">${ks.map(k=>card(k,{tag:1})).join('')}</div></div>`:''};
 {const _c=HS.cats,_h=HS.hero;const gen=['catA','catB','catC','split','newin','wide','best'];
@@ -515,7 +515,7 @@ const descBox=h=>{const c=cleanHtml(h);if(!c)return '';const long=c.replace(/<[^
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-dmore]');if(!b)return;e.stopImmediatePropagation();const d=document.getElementById('pdDesc');if(!d)return;d.classList.toggle('clip');b.textContent=d.classList.contains('clip')?'Read more':'Show less'},true);
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-acct],[data-go="login"]');if(!b||b.closest('#adm'))return;e.preventDefault();e.stopImmediatePropagation();window.__post&&window.__post({t:'account',path:b.dataset.acct||'/orders'})},true);
 function orders(){return status()+`<div class="bar"><h2>${T("My orders")}</h2><span class="ib" data-acct="/profile" aria-label="Account">${ic('user')}</span></div>
- <div class="body"><div class="ordIn"><span class="ordInI">${ic('box')}</span><b>All your MaxSmile orders</b><p>Sign in with the email or phone you used at checkout to see each order and its delivery status.</p><button class="btn p" data-acct="/orders">Sign in to see my orders</button><small>You get a one-time code. No password needed.</small></div>
+ <div class="body"><div class="ordIn"><span class="ordInI">${ic('box')}</span><b>All your ${STORE.name||''} orders</b><p>Sign in with the email or phone you used at checkout to see each order and its delivery status.</p><button class="btn p" data-acct="/orders">Sign in to see my orders</button><small>You get a one-time code. No password needed.</small></div>
  <div class="ordL"><button data-acct="/orders">${ic('truck')}<span><b>Track an order</b><small>Order status and courier details</small></span>${ic('chev')}</button><button data-go="retpol">${ic('rotate')}<span><b>Returns and replacement</b><small>Within 5 days for a damaged or wrong item</small></span>${ic('chev')}</button></div></div>${tabs('orders')}`}
 function ordersDemo(){""")
 
@@ -1094,7 +1094,7 @@ window.addEventListener('error',function(e){__post({t:'error',m:String(e.message
    muted=!muted;var f=sec.querySelector('.rlFrame');if(f){if(f.tagName==='VIDEO'){f.muted=muted;if(f.paused)f.play()}else cmd(f,muted?'mute':'unMute')}setSnd(sec);return}
   var wa=e.target.closest&&e.target.closest('[data-wa]');
   if(wa){e.preventDefault();e.stopImmediatePropagation();var k=wa.getAttribute('data-wa'),p=(window.P||{})[k];
-   __post({t:'share',text:(p?p.n+' at MaxSmile: ':'MaxSmile: ')+'https://maxsmile.in/search?q='+encodeURIComponent(p?p.n:'')});return}
+   var sn=(window.STORE&&window.STORE.name)||'',sd=(window.STORE&&window.STORE.domain)||location.host;__post({t:'share',text:(p?p.n+' at '+sn+': ':sn+': ')+'https://'+sd+'/search?q='+encodeURIComponent(p?p.n:'')});return}
  },true);
 })();
 (function(){
@@ -1564,8 +1564,8 @@ must("if(d.pty!==undefined){S.pty=d.pty;", "if(d.pty!==undefined){S.pty=__hx(d.p
 must("var v=(x.variants||[])[0]||{};var pr=Math.round(+v.price||0);if(!pr)return;\n     var k='s'+x.id;var im=(x.images||[])[0];if(!im)return;have[norm(x.title)]=1;\n     P[k]={n:x.title,p:pr,m:Math.max(pr,Math.round(+v.compare_at_price||pr)),c:'',t:'',h:x.handle,vid:v.id,oos:!(x.variants||[]).some(function(z){return z.available})};\n     var u=im.src;window.__IMG['img/'+k+'.jpg']=u+(u.indexOf('?')<0?'?':'&')+'width=600';added++",
      "var v=(x.variants||[])[0]||{};var pr=Math.round(+v.price||0);if(!pr)return;\n     if(!/^\\d{1,20}$/.test(String(x.id))||!/^\\d{1,20}$/.test(String(v.id))||!__HOK.test(String(x.handle||'')))return;\n     var k='s'+x.id;var u=__okImg(((x.images||[])[0]||{}).src);if(!u)return;have[norm(x.title)]=1;\n     P[k]={n:__hx(x.title),p:pr,m:Math.max(pr,Math.round(+v.compare_at_price||pr)),c:'',t:'',h:x.handle,vid:+v.id,oos:!(x.variants||[]).some(function(z){return z.available})};\n     window.__IMG['img/'+k+'.jpg']=u+(u.indexOf('?')<0?'?':'&')+'width=600';added++")
 # plain-text uses of the (now escaped) names
-must("__post({t:'share',text:(p?p.n+' at MaxSmile: ':'MaxSmile: ')+'https://maxsmile.in/search?q='+encodeURIComponent(p?p.n:'')});",
-     "__post({t:'share',text:(p?__ux(p.n)+' at MaxSmile: ':'MaxSmile: ')+'https://maxsmile.in/search?q='+encodeURIComponent(p?__ux(p.n):'')});")
+must("__post({t:'share',text:(p?p.n+' at '+sn+': ':sn+': ')+'https://'+sd+'/search?q='+encodeURIComponent(p?p.n:'')});",
+     "__post({t:'share',text:(p?__ux(p.n)+' at '+sn+': ':sn+': ')+'https://'+sd+'/search?q='+encodeURIComponent(p?__ux(p.n):'')});")
 must("e.textContent=t;e.classList.add('show');", "e.textContent=__ux(t);e.classList.add('show');")
 # L3: only real screens can be opened (a bad name used to leave the app blank)
 must("function go(s,push=true){ if(push&&S.scr!==s)", "function go(s,push=true){ if(!Object.prototype.hasOwnProperty.call(SCR,s))return; if(push&&S.scr!==s)")
