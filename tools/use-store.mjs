@@ -15,7 +15,12 @@ const app = JSON.parse(fs.readFileSync(appPath, 'utf8'));
 const a = cfg.app || {};
 app.expo.name = a.name || cfg.name;
 if (a.slug) app.expo.slug = a.slug;
-if (a.scheme) app.expo.scheme = a.scheme;
+// The app's own link scheme, plus shop.<shop id>.app: the address Shopify's sign-in sheet
+// returns to (Customer Account API, public mobile client).
+const shopId = cfg.customerAccount && /^\d{5,20}$/.test(String(cfg.customerAccount.shopId || '')) ? String(cfg.customerAccount.shopId) : '';
+const schemes = [a.scheme || (Array.isArray(app.expo.scheme) ? app.expo.scheme[0] : app.expo.scheme)].filter(Boolean);
+if (shopId) schemes.push(`shop.${shopId}.app`);
+app.expo.scheme = schemes.length > 1 ? schemes : schemes[0];
 if (a.bundleId) { app.expo.ios.bundleIdentifier = a.bundleId; app.expo.android.package = a.bundleId; }
 if (a.expoOwner) app.expo.owner = a.expoOwner;
 if (cfg.brand && cfg.brand.primary) app.expo.android.adaptiveIcon.backgroundColor = cfg.brand.primary;

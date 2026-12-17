@@ -4,12 +4,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
 import type { ShouldStartLoadRequest, WebViewNavigation } from 'react-native-webview/lib/WebViewTypes';
 import store from '../../stores/active';
+import { customerAuthEnabled } from '../lib/customerAuth';
+import MyOrders from './MyOrders';
 
 // The shopper's real orders come from the store's own customer account
-// (Shopify customer accounts, sign-in with a one-time code). It opens inside
-// the app; nothing here stores a password or a token.
+// (Shopify customer accounts, sign-in with a one-time code).
+// With store.json customerAccount set (Customer Account API client), the app signs the shopper
+// in through Shopify's sign-in sheet and draws the orders itself (MyOrders). Without it, the
+// store's account pages open in this sheet as before. Shopify's own sign-in hosts, Shop
+// included, stay inside the sheet: a sign-in sent to the browser never comes back to the app.
+const NATIVE = customerAuthEnabled();
 const ACCOUNT = ((store as { account?: { url?: string } }).account?.url || `https://account.${store.domain}`).replace(/\/$/, '');
-const INSIDE = [store.domain, `www.${store.domain}`, hostOf(ACCOUNT), 'shopify.com', 'accounts.shopify.com'];
+const INSIDE = [store.domain, `www.${store.domain}`, hostOf(ACCOUNT), 'shopify.com', 'accounts.shopify.com', 'shop.app'];
 
 function hostOf(url: string): string {
   const m = /^https:\/\/([^/?#:@]+)(?::\d+)?(?=[/?#]|$)/i.exec(url);
@@ -70,7 +76,11 @@ export default function AccountSheet({ path, onClose }: { path: string | null; o
             <Text style={s.closeT}>Done</Text>
           </Pressable>
         </View>
-        {path ? (
+        {path && NATIVE ? (
+          <View style={s.web}>
+            <MyOrders key={path} bottom={insets.bottom} />
+          </View>
+        ) : path ? (
           <WebView
             key={path}
             ref={ref}
@@ -92,12 +102,12 @@ export default function AccountSheet({ path, onClose }: { path: string | null; o
             style={s.web}
           />
         ) : null}
-        {loading && !failed ? (
+        {!NATIVE && loading && !failed ? (
           <View style={s.cover} pointerEvents="none">
             <ActivityIndicator size="large" color="#ca0914" />
           </View>
         ) : null}
-        {failed ? (
+        {!NATIVE && failed ? (
           <View style={s.cover}>
             <Text style={s.errT}>Your orders didn't load</Text>
             <Text style={s.errD}>Check your internet and try again.</Text>

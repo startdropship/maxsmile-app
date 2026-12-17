@@ -11,6 +11,9 @@ The app code reads only that file, so a new Shopify store needs no new code.
    - `app`: the app name, bundle id (`in.dillycart.app`), link scheme and Expo account.
    - `brand`: main colour and logo files (put the logos in the design `img/` folder).
    - `checkout`: which hosted checkout the store uses and its seller domain.
+   - `customerAccount`: `shopId` (Shopify shop id, digits) and `clientId` (Headless channel >
+     Customer Account API, public client). With both set, shoppers sign in inside the app and see
+     their orders natively; with `clientId` empty the app opens the store's account pages instead.
    - `offers`: first app order discount, free delivery threshold, delivery fee, bundle line.
    - `collections`: the collection handle for each category, bestsellers and deals, each
      price store (`under` and the collection it reads), and each home tab's tiles and rows.

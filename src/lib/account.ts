@@ -1,7 +1,8 @@
 /**
- * Signed-in shopper. In the live app this comes from the Customer Account API (sign-in by
- * mobile OTP through the store's checkout login) and the points balance from the server
- * (customer metafield loyalty.balance). Tokens are kept with expo-secure-store.
+ * Signed-in shopper. Set by the native orders sheet (src/components/MyOrders.tsx) after
+ * sign-in with the Customer Account API (Shopify's one-time email code, src/lib/customerAuth.ts);
+ * the points balance will come from the server (customer metafield loyalty.balance).
+ * Tokens are kept with expo-secure-store.
  */
 import { useSyncExternalStore } from 'react';
 
