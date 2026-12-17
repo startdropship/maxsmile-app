@@ -25,6 +25,8 @@ export function demoOrders() {
               discounts: inr(150),
               shipping: inr(0),
               tax: inr(251.39),
+              taxesIncluded: true,
+              taxLines: [{ title: 'IGST', rate: 0.18, amount: inr(251.39) }],
               payment: ['PayU'],
               address: { name: 'Akshay Singh', address1: '14 Park Street', address2: 'Flat 3B', city: 'Kolkata', province: 'West Bengal', zip: '700016' },
               fulfillments: {
@@ -40,8 +42,8 @@ export function demoOrders() {
               },
               lineItems: {
                 nodes: [
-                  { name: 'Fit Flex Cosmetic Teeth Denture', quantity: 1, variantTitle: 'Default Title', handle: 'teeth-denture-teeth', unitPrice: inr(899), image: { url: 'https://cdn.shopify.com/s/files/1/0744/9070/8285/files/fit-flex-cosmetic-teeth-denture-604.webp?v=1770398463' } },
-                  { name: 'Electronic LED Mosquito Killer Lamp', quantity: 1, variantTitle: 'Default Title', handle: 'electronic-led-mosquito-killer-lamp', unitPrice: inr(899), image: { url: 'https://cdn.shopify.com/s/files/1/0744/9070/8285/files/electronic-led-mosquito-killer-lamp-364.jpg?v=1755789366' } },
+                  { name: 'Fit Flex Cosmetic Teeth Denture', quantity: 1, variantTitle: 'Default Title', handle: 'teeth-denture-teeth', unitPrice: inr(899), discount: 75, taxLines: [{ title: 'IGST', rate: 0.18 }], image: { url: 'https://cdn.shopify.com/s/files/1/0744/9070/8285/files/fit-flex-cosmetic-teeth-denture-604.webp?v=1770398463' } },
+                  { name: 'Electronic LED Mosquito Killer Lamp', quantity: 1, variantTitle: 'Default Title', handle: 'electronic-led-mosquito-killer-lamp', unitPrice: inr(899), discount: 75, taxLines: [{ title: 'IGST', rate: 0.18 }], image: { url: 'https://cdn.shopify.com/s/files/1/0744/9070/8285/files/electronic-led-mosquito-killer-lamp-364.jpg?v=1755789366' } },
                 ],
               },
             },
@@ -57,6 +59,8 @@ export function demoOrders() {
               discounts: inr(0),
               shipping: inr(0),
               tax: inr(152.39),
+              taxesIncluded: true,
+              taxLines: [{ title: 'IGST', rate: 0.18, amount: inr(152.39) }],
               payment: ['Cash on Delivery (COD)'],
               address: { name: 'Akshay Singh', address1: '14 Park Street', address2: '', city: 'Kolkata', province: 'West Bengal', zip: '700016' },
               fulfillments: { nodes: [] },

@@ -2,6 +2,18 @@
  "id": "maxsmile",
  "name": "MaxSmile",
  "domain": "maxsmile.in",
+ "gst": {
+  "sellerName": "MAXSMILE",
+  "proprietor": "Prop. Jitendra Singh",
+  "gstin": "07GPXPS1269M1ZP",
+  "address": [
+   "3rd Floor, Innov8 Okhla, 211, Phase 3",
+   "Okhla Industrial Estate Phase 3, New Delhi",
+   "South East Delhi, Delhi 110020"
+  ],
+  "state": "Delhi",
+  "stateCode": "07"
+ },
  "app": {
   "name": "MaxSmile",
   "slug": "maxsmile",

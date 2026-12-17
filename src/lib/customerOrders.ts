@@ -22,6 +22,19 @@ export const ORDERS_QUERY = `query MyOrders {
 export type Track = { company: string; number: string; url: string };
 export type OrderItem = { name: string; qty: number; variant: string; image: string; unit: string; total: string; handle: string };
 export type OrderStep = { label: string; at: string; done: boolean };
+/** One line of a GST tax invoice. Prices in the store include GST, so the taxable value is worked back from the paid amount. */
+export type GstLine = { name: string; variant: string; qty: number; rate: number; taxable: number; tax: number; total: number };
+export type GstInfo = {
+  /** 'intra' = CGST + SGST (buyer in the seller's state), 'inter' = IGST, '' = no GST charged. */
+  kind: 'intra' | 'inter' | '';
+  lines: GstLine[];
+  taxable: number;
+  tax: number;
+  total: number;
+  /** The buyer's state from the order address, when the store lets us read it. */
+  buyerState: string;
+  billing: string[];
+};
 export type OrderDetail = {
   placedAt: string;
   payment: string;
@@ -33,6 +46,7 @@ export type OrderDetail = {
   steps: OrderStep[];
   cancelled: boolean;
   note: string;
+  gst: GstInfo | null;
 };
 export type Order = {
   id: string;
@@ -209,7 +223,55 @@ export function orderDetail(o: Record<string, any>, items: OrderItem[]): OrderDe
     steps,
     cancelled,
     note,
+    gst: gstInfo(o),
   };
+}
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Works out the GST lines of an order from what Shopify charged. Null when the numbers are not all there. */
+export function gstInfo(o: Record<string, any>): GstInfo | null {
+  const lis: any[] = Array.isArray(o.lineItems?.nodes) ? o.lineItems.nodes.slice(0, 20) : [];
+  if (!lis.length) return null;
+  const titles = new Set<string>();
+  const rateOf = (tl: unknown) => {
+    let r = 0;
+    for (const t of Array.isArray(tl) ? tl : []) {
+      const v = Number(t?.rate);
+      const title = str(t?.title, 10).toUpperCase();
+      if (isFinite(v) && v > 0 && v < 1) r += v;
+      if (title) titles.add(title);
+    }
+    return r2(r * 100) / 100;
+  };
+  const orderRate = rateOf(o.taxLines);
+  const lines: GstLine[] = [];
+  for (const li of lis) {
+    const qty = Math.max(1, Math.min(999, Number(li?.quantity) | 0));
+    const unit = amt(li?.unitPrice);
+    const disc = Number(li?.discount) || 0;
+    if (!isFinite(unit)) return null;
+    const total = r2(unit * qty - Math.max(0, disc));
+    const own = rateOf(li?.taxLines);
+    const rate = own || orderRate;
+    const taxable = o.taxesIncluded === false ? total : r2(total / (1 + rate));
+    const tax = o.taxesIncluded === false ? r2(total * rate) : r2(total - taxable);
+    lines.push({ name: str(li?.name, 90), variant: str(li?.variantTitle, 40) === 'Default Title' ? '' : str(li?.variantTitle, 40), qty, rate, taxable, tax, total: r2(taxable + tax) });
+  }
+  const ship = amt(o.shipping);
+  if (isFinite(ship) && ship > 0) {
+    const rate = orderRate;
+    const taxable = o.taxesIncluded === false ? ship : r2(ship / (1 + rate));
+    const tax = o.taxesIncluded === false ? r2(ship * rate) : r2(ship - taxable);
+    lines.push({ name: 'Delivery charges', variant: '', qty: 1, rate, taxable, tax, total: r2(taxable + tax) });
+  }
+  const sum = (k: 'taxable' | 'tax' | 'total') => r2(lines.reduce((n, l) => n + l[k], 0));
+  const anyTax = lines.some((l) => l.rate > 0);
+  const kind: GstInfo['kind'] = !anyTax ? '' : titles.has('IGST') ? 'inter' : titles.has('CGST') || titles.has('SGST') ? 'intra' : '';
+  if (anyTax && !kind) return null;
+  const b = o.billing || o.address || {};
+  const billing = [str(b.name, 60), [str(b.address1, 120), str(b.address2, 120)].filter(Boolean).join(', '), [str(b.city, 40), str(b.province, 40), str(b.zip, 10)].filter(Boolean).join(', ')].filter(Boolean);
+  return { kind, lines, taxable: sum('taxable'), tax: sum('tax'), total: sum('total'), buyerState: str((o.address || o.billing || {}).province, 40), billing };
 }
 
 export type OrdersResult = { ok: true; data: OrdersData } | { ok: false; reason: 'signedOut' | 'failed' | 'offline' };

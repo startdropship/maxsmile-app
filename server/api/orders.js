@@ -6,17 +6,18 @@ import { admin } from '../lib/shopify.js';
 const M = '{presentmentMoney{amount currencyCode}}';
 // The delivery address needs Shopify's protected customer data permission for addresses. If the
 // store has not granted it, the orders are read without the address instead of failing.
-const ADDR = 'shippingAddress{name address1 address2 city province zip}';
+const ADDR = 'shippingAddress{name address1 address2 city province provinceCode zip} billingAddress{name address1 address2 city province provinceCode zip}';
 const query = (withAddr, withProd = true) => `query($id:ID!){customer(id:$id){displayName defaultEmailAddress{emailAddress} defaultPhoneNumber{phoneNumber}
  orders(first:30,sortKey:PROCESSED_AT,reverse:true){nodes{id name processedAt cancelledAt cancelReason displayFinancialStatus displayFulfillmentStatus paymentGatewayNames
-  totalPriceSet${M} subtotalPriceSet${M} totalDiscountsSet${M} totalShippingPriceSet${M} totalTaxSet${M}
+  totalPriceSet${M} subtotalPriceSet${M} totalDiscountsSet${M} totalShippingPriceSet${M} totalTaxSet${M} taxesIncluded taxLines{title rate priceSet${M}}
   ${withAddr ? ADDR : ''}
   fulfillments(first:5){createdAt inTransitAt deliveredAt displayStatus estimatedDeliveryAt trackingInfo(first:3){company number url}}
-  lineItems(first:20){nodes{name quantity variantTitle image{url} originalUnitPriceSet${M} discountedTotalSet${M} ${withProd ? 'product{handle}' : ''}}}}}}}`;
+  lineItems(first:20){nodes{name quantity variantTitle image{url} originalUnitPriceSet${M} discountedTotalSet${M} taxLines{title rate priceSet${M}} discountAllocations{allocatedAmountSet${M}} ${withProd ? 'product{handle}' : ''}}}}}}}`;
 export const ORDERS_QUERY = query;
 
 let good = { a: true, p: true, until: 0 };
 const money = (x) => (x && x.presentmentMoney) || null;
+const taxes = (l) => (Array.isArray(l) ? l : []).slice(0, 6).map((t) => ({ title: t.title, rate: t.rate, amount: money(t.priceSet) }));
 
 export async function GET(req) {
   const s = sessionOf(req);
@@ -56,8 +57,11 @@ export async function GET(req) {
       tax: money(o.totalTaxSet),
       payment: o.paymentGatewayNames || [],
       address: o.shippingAddress || null,
+      billing: o.billingAddress || null,
+      taxesIncluded: !!o.taxesIncluded,
+      taxLines: taxes(o.taxLines),
       fulfillments: { nodes: (o.fulfillments || []).map((f) => ({ latestShipmentStatus: f.displayStatus, estimatedDeliveryAt: f.estimatedDeliveryAt, createdAt: f.createdAt, inTransitAt: f.inTransitAt, deliveredAt: f.deliveredAt, trackingInformation: f.trackingInfo || [] })) },
-      lineItems: { nodes: ((o.lineItems && o.lineItems.nodes) || []).map((li) => ({ name: li.name, quantity: li.quantity, variantTitle: li.variantTitle, image: li.image, unitPrice: money(li.originalUnitPriceSet), lineTotal: money(li.discountedTotalSet), handle: li.product && li.product.handle })) },
+      lineItems: { nodes: ((o.lineItems && o.lineItems.nodes) || []).map((li) => ({ name: li.name, quantity: li.quantity, variantTitle: li.variantTitle, image: li.image, unitPrice: money(li.originalUnitPriceSet), lineTotal: money(li.discountedTotalSet), taxLines: taxes(li.taxLines), discount: (li.discountAllocations || []).reduce((n, x) => n + (Number(x.allocatedAmountSet && x.allocatedAmountSet.presentmentMoney && x.allocatedAmountSet.presentmentMoney.amount) || 0), 0), handle: li.product && li.product.handle })) },
     }));
     return json({ data: { customer: { displayName: c.displayName || '', emailAddress: { emailAddress: (c.defaultEmailAddress && c.defaultEmailAddress.emailAddress) || '' }, phone: (c.defaultPhoneNumber && c.defaultPhoneNumber.phoneNumber) || '', orders: { nodes: orders } } } });
   } catch (e) {

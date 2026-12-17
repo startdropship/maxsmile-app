@@ -17,3 +17,41 @@ test('order details are shaped for the screen', () => {
   expect(h).toContain('#MS160214');
   expect(h).not.toMatch(/<script/i);
 });
+
+import { gstInfo } from '../src/lib/customerOrders';
+import { rupeesInWords } from '../src/components/OrderDetail';
+
+test('GST tax invoice for an order outside Delhi uses IGST and matches what was paid', () => {
+  const a = demoOrders()!.orders[0];
+  const g = a.detail.gst!;
+  expect(g.kind).toBe('inter');
+  expect(g.total).toBe(1648);
+  expect(g.tax).toBeCloseTo(251.39, 1);
+  expect(g.buyerState).toBe('West Bengal');
+  const h = invoiceHtml(a, 'Akshay Singh');
+  expect(h).toContain('TAX INVOICE');
+  expect(h).toContain('07GPXPS1269M1ZP');
+  expect(h).toContain('Prop. Jitendra Singh');
+  expect(h).toContain('West Bengal (19)');
+  expect(h).toContain('IGST');
+  expect(h).not.toContain('CGST');
+  expect(h).toContain('Rupees One Thousand Six Hundred Forty Eight Only');
+});
+
+test('GST for a Delhi order splits CGST and SGST and taxes delivery', () => {
+  const g = gstInfo({
+    taxesIncluded: true,
+    taxLines: [{ title: 'CGST', rate: 0.09 }, { title: 'SGST', rate: 0.09 }],
+    shipping: { amount: '75', currencyCode: 'INR' },
+    lineItems: { nodes: [{ name: 'Socks', quantity: 1, unitPrice: { amount: '799', currencyCode: 'INR' }, discount: 75, taxLines: [{ title: 'SGST', rate: 0.09 }, { title: 'CGST', rate: 0.09 }] }] },
+  })!;
+  expect(g.kind).toBe('intra');
+  expect(g.lines.map((l) => l.total)).toEqual([724, 75]);
+  expect(g.lines[0].taxable).toBe(613.56);
+  expect(g.total).toBe(799);
+});
+
+test('amount in words uses lakh and paise', () => {
+  expect(rupeesInWords(125000.5)).toBe('Rupees One Lakh Twenty Five Thousand and Fifty Paise Only');
+  expect(rupeesInWords(774)).toBe('Rupees Seven Hundred Seventy Four Only');
+});

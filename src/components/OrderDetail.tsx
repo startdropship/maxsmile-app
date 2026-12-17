@@ -17,8 +17,96 @@ const LINE = '#ece6e1';
 
 const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
 
+const STATES: Record<string, string> = {
+  'Jammu and Kashmir': '01', 'Himachal Pradesh': '02', Punjab: '03', Chandigarh: '04', Uttarakhand: '05', Haryana: '06', Delhi: '07', Rajasthan: '08',
+  'Uttar Pradesh': '09', Bihar: '10', Sikkim: '11', 'Arunachal Pradesh': '12', Nagaland: '13', Manipur: '14', Mizoram: '15', Tripura: '16', Meghalaya: '17',
+  Assam: '18', 'West Bengal': '19', Jharkhand: '20', Odisha: '21', Chhattisgarh: '22', 'Madhya Pradesh': '23', Gujarat: '24',
+  'Dadra and Nagar Haveli and Daman and Diu': '26', Maharashtra: '27', Karnataka: '29', Goa: '30', Lakshadweep: '31', Kerala: '32', 'Tamil Nadu': '33',
+  Puducherry: '34', 'Andaman and Nicobar Islands': '35', Telangana: '36', 'Andhra Pradesh': '37', Ladakh: '38',
+};
+
+const ONES = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+const TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+const two = (n: number) => (n < 20 ? ONES[n] : `${TENS[Math.floor(n / 10)]}${n % 10 ? ' ' + ONES[n % 10] : ''}`);
+const three = (n: number) => [n >= 100 ? `${ONES[Math.floor(n / 100)]} Hundred` : '', two(n % 100)].filter(Boolean).join(' ');
+
+/** "Rupees One Thousand Six Hundred Forty Eight and Fifty Paise Only", in the Indian system (lakh, crore). */
+export function rupeesInWords(v: number): string {
+  if (!isFinite(v) || v < 0 || v >= 1e11) return '';
+  const paise = Math.round((v % 1) * 100);
+  let n = Math.floor(Math.round(v * 100) / 100);
+  const parts: string[] = [];
+  const crore = Math.floor(n / 1e7);
+  n %= 1e7;
+  const lakh = Math.floor(n / 1e5);
+  n %= 1e5;
+  const thousand = Math.floor(n / 1e3);
+  n %= 1e3;
+  if (crore) parts.push(`${three(crore)} Crore`);
+  if (lakh) parts.push(`${two(lakh)} Lakh`);
+  if (thousand) parts.push(`${two(thousand)} Thousand`);
+  if (n) parts.push(three(n));
+  const r = parts.join(' ') || 'Zero';
+  return `Rupees ${r}${paise ? ` and ${two(paise)} Paise` : ''} Only`;
+}
+
+const inr = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const pct = (r: number) => `${Math.round(r * 10000) / 100}%`;
+
+type Gst = { sellerName: string; proprietor?: string; gstin: string; address: string[]; state: string; stateCode: string };
+
+/** The invoice for the order. With the store's GST details and Shopify's tax lines it is a GST tax invoice; otherwise a plain invoice. */
+export function invoiceHtml(o: Order, buyer = ''): string {
+  const d = o.detail;
+  const seller = (store as { gst?: Gst }).gst;
+  const g = d.gst;
+  if (!seller || !g || !g.kind) return plainInvoice(o);
+  const intra = g.kind === 'intra';
+  const half = (n: number) => Math.round((n / 2) * 100) / 100;
+  const rows = g.lines
+    .map((l, i) => {
+      const t = intra
+        ? `<td class="n">${pct(l.rate / 2)}<div class="v">${inr(half(l.tax))}</div></td><td class="n">${pct(l.rate / 2)}<div class="v">${inr(l.tax - half(l.tax))}</div></td>`
+        : `<td class="n">${pct(l.rate)}<div class="v">${inr(l.tax)}</div></td>`;
+      return `<tr><td class="c">${i + 1}</td><td>${esc(l.name)}${l.variant ? `<div class="v">${esc(l.variant)}</div>` : ''}</td><td class="n">${l.qty}</td><td class="n">${inr(l.taxable)}</td>${t}<td class="n b">${inr(l.total)}</td></tr>`;
+    })
+    .join('');
+  const cgst = g.lines.reduce((n, l) => n + half(l.tax), 0);
+  const sgst = Math.round((g.tax - cgst) * 100) / 100;
+  const pos = intra ? `${seller.state} (${seller.stateCode})` : g.buyerState ? `${g.buyerState}${STATES[g.buyerState] ? ` (${STATES[g.buyerState]})` : ''}` : '';
+  const billTo = g.billing.length ? g.billing : buyer ? [buyer] : [];
+  const shipTo = d.address;
+  const inv = o.name.replace(/^#/, '');
+  const meta = (k: string, v: string) => (v ? `<tr><td class="m">${esc(k)}</td><td>${esc(v)}</td></tr>` : '');
+  const sum = (k: string, v: number, b = false) => `<tr${b ? ' class="b"' : ''}><td>${esc(k)}</td><td class="n">${inr(v)}</td></tr>`;
+  const block = (h: string, ls: string[]) => (ls.length ? `<div class="blk"><h3>${esc(h)}</h3>${ls.map((x, i) => `<div${i === 0 ? ' class="b"' : ''}>${esc(x)}</div>`).join('')}</div>` : '');
+  return `<!doctype html><html><head><meta charset="utf-8"><style>
+@page{size:A4;margin:0}
+body{font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif;color:#18141d;margin:0;padding:40px 44px;font-size:13px;line-height:1.45}
+.top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #ca0914;padding-bottom:14px}
+.logo{display:block;height:40px;width:auto;margin:0 0 8px}.m{color:#5f5866}.b{font-weight:700}
+h1{font-size:22px;margin:0 0 8px;text-align:right;letter-spacing:.3px}.meta{border-collapse:collapse;margin-left:auto}.meta td{padding:1px 0 1px 14px;text-align:right}
+.row{display:flex;gap:28px;margin:16px 0 18px}.blk{flex:1}.blk h3{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#5f5866;margin:0 0 4px}
+table.it{width:100%;border-collapse:collapse}.it th{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:#5f5866;text-align:left;border-bottom:1px solid #d9d2cc;padding:8px 0}
+.it td{padding:9px 0;border-bottom:1px solid #eee;vertical-align:top}.n{text-align:right;white-space:nowrap;padding-left:12px}.it th.n{text-align:right}.c{width:22px;color:#5f5866}
+.v{color:#5f5866;font-size:12px;margin-top:1px;font-weight:400}
+.sum{width:330px;margin:14px 0 0 auto;border-collapse:collapse}.sum td{padding:3px 0}.sum .b td{font-size:16px;border-top:1px solid #d9d2cc;padding-top:8px}
+.words{margin-top:12px;padding:10px 12px;background:#faf7f5;border-radius:6px}.foot{margin-top:36px;color:#5f5866;font-size:11.5px;display:flex;justify-content:space-between;gap:24px}
+</style></head><body>
+<div class="top"><div><img class="logo" src="${LOGO_DATA}" alt="${esc(seller.sellerName)}">
+<div class="b">${esc(seller.sellerName)}</div>${seller.proprietor ? `<div class="m" style="font-size:11.5px">${esc(seller.proprietor)}</div>` : ''}${seller.address.map((x) => `<div class="m">${esc(x)}</div>`).join('')}
+<div>GSTIN <span class="b">${esc(seller.gstin)}</span></div><div class="m">State: ${esc(seller.state)} (${esc(seller.stateCode)})</div></div>
+<div><h1>TAX INVOICE</h1><table class="meta">${meta('Invoice no.', inv)}${meta('Invoice date', o.date)}${meta('Order', o.name)}${meta('Place of supply', pos)}${meta('Payment', d.payment)}</table></div></div>
+<div class="row">${block('Bill to', billTo)}${block('Ship to', shipTo)}</div>
+<table class="it"><tr><th class="c">#</th><th>Item</th><th class="n">Qty</th><th class="n">Taxable value</th>${intra ? '<th class="n">CGST</th><th class="n">SGST</th>' : '<th class="n">IGST</th>'}<th class="n">Amount</th></tr>${rows}</table>
+<table class="sum">${sum('Taxable value', g.taxable)}${intra ? sum('CGST', cgst) + sum('SGST', sgst) : sum('IGST', g.tax)}${sum('Total', g.total, true)}</table>
+<div class="words"><span class="m">Amount in words: </span><span class="b">${esc(rupeesInWords(g.total))}</span></div>
+<div class="foot"><div>Prices include GST. Tax is not payable on reverse charge.<br>This is a computer generated invoice and needs no signature.</div><div style="text-align:right">For ${esc(seller.sellerName)}<br>${esc(store.domain)}</div></div>
+</body></html>`;
+}
+
 /** A plain invoice page for the order, made on the phone from what the order screen shows. */
-export function invoiceHtml(o: Order): string {
+function plainInvoice(o: Order): string {
   const d = o.detail;
   const rows = o.items
     .map(
@@ -45,7 +133,7 @@ td{padding:12px 0;border-bottom:1px solid #eee;vertical-align:top}.n{text-align:
 </body></html>`;
 }
 
-export default function OrderDetail({ order, onClose, onBuyAgain }: { order: Order | null; onClose: () => void; onBuyAgain?: (handle: string) => void }) {
+export default function OrderDetail({ order, buyer = '', onClose, onBuyAgain }: { order: Order | null; buyer?: string; onClose: () => void; onBuyAgain?: (handle: string) => void }) {
   const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
@@ -56,7 +144,7 @@ export default function OrderDetail({ order, onClose, onBuyAgain }: { order: Ord
     setBusy(true);
     setMsg('');
     try {
-      const html = invoiceHtml(o);
+      const html = invoiceHtml(o, buyer);
       let shared = false;
       try {
         const { uri } = await Print.printToFileAsync({ html });

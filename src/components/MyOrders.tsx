@@ -194,6 +194,7 @@ export default function MyOrders({ bottom = 0, onBuyAgain, openId }: { bottom?: 
     />
     <OrderDetail
       order={open}
+      buyer={d.name}
       onClose={() => setOpen(null)}
       onBuyAgain={
         onBuyAgain
