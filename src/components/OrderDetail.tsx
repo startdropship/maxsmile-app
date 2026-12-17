@@ -70,7 +70,7 @@ export default function OrderDetail({ order, onClose, onBuyAgain }: { order: Ord
       // offers Save as PDF instead.
       if (!shared) await Print.printAsync({ html });
     } catch (e) {
-      console.log('ORDCHK invoice', String(e).slice(0, 200));
+      void e;
       setMsg("The invoice couldn't be made. Please try again.");
     }
     setBusy(false);
