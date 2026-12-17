@@ -114,8 +114,8 @@
       "q:lights"
      ],
      [
-      "Christmas decor",
-      "q:xmasdecor"
+      "Festive decor",
+      "q:xmasdecor|festive|home"
      ],
      [
       "Gadgets",
@@ -144,8 +144,8 @@
     ],
     "rows": [
      [
-      "Christmas decor",
-      "q:xmasdecor"
+      "Festive decor",
+      "q:xmasdecor|festive|home"
      ],
      [
       "Light up Christmas",
