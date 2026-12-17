@@ -3,6 +3,7 @@ import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
+import { LOGO_DATA } from '../lib/logoData';
 import React, { useState } from 'react';
 import { ActivityIndicator, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,12 +31,12 @@ export function invoiceHtml(o: Order): string {
 @page{size:A4;margin:0}
 body{font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif;color:#18141d;margin:0;padding:44px 48px;font-size:15px;line-height:1.45}
 h1{font-size:26px;margin:0 0 2px}.m{color:#5f5866}.top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #ca0914;padding-bottom:14px;margin-bottom:18px}
-.brand{font-size:24px;font-weight:800;color:#ca0914}table{width:100%;border-collapse:collapse}th{text-align:left;font-size:12.5px;text-transform:uppercase;letter-spacing:.4px;color:#5f5866;border-bottom:1px solid #ddd;padding:10px 0}
+.logo{display:block;height:44px;width:auto;margin:0 0 6px}table{width:100%;border-collapse:collapse}th{text-align:left;font-size:12.5px;text-transform:uppercase;letter-spacing:.4px;color:#5f5866;border-bottom:1px solid #ddd;padding:10px 0}
 td{padding:12px 0;border-bottom:1px solid #eee;vertical-align:top}.n{text-align:right;white-space:nowrap;padding-left:12px}.v{color:#5f5866;font-size:13.5px;margin-top:2px}
 .sum{width:340px;margin:16px 0 0 auto}.sum td{border:0;padding:4px 0}.sum .b td{font-weight:700;font-size:18px;border-top:1px solid #ddd;padding-top:10px}
 .box{margin-top:22px;display:flex;gap:40px}.box h3{font-size:12.5px;text-transform:uppercase;letter-spacing:.4px;color:#5f5866;margin:0 0 6px}.foot{margin-top:44px;color:#5f5866;font-size:12.5px}
 </style></head><body>
-<div class="top"><div><div class="brand">${esc(store.name)}</div><div class="m">${esc(store.domain)}</div></div>
+<div class="top"><div><img class="logo" src="${LOGO_DATA}" alt="${esc(store.name)}"><div class="m">${esc(store.domain)}</div></div>
 <div style="text-align:right"><h1>Invoice</h1><div class="m">Order ${esc(o.name)}</div><div class="m">${esc(d.placedAt || o.date)}</div></div></div>
 <table><tr><th>Item</th><th class="n">Qty</th><th class="n">Price</th><th class="n">Amount</th></tr>${rows}</table>
 <table class="sum">${line('Items total', d.mrp)}${line('Discount', d.discount ? `−${d.discount}` : '')}${line('Delivery', d.shipping)}${line('Total', o.total, true)}${d.tax ? `<tr><td colspan="2" class="m">Includes ${esc(d.tax)} GST</td></tr>` : ''}</table>
