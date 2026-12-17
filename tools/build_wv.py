@@ -163,6 +163,11 @@ must('<div><img src="${img(j)}" alt=""><span>${r(P[j].p)}</span></div', '<div><i
 must("for(const k in TC)syncTC(k);", "for(const k in TH)if(TH[k].gk&&!TH[k].gk0)TH[k].gk0=TH[k].gk.slice();for(const k in TC)syncTC(k);")
 must("ph:[[t.gk[0],206,64,96,96,7]]", "ph:[[(t.gk0||[]).find(k=>P[k]&&!P[k].oos)||t.gk[0],206,64,96,96,7]]")
 
+# 17 Dec: per-product YouTube videos (custom.product_videos, shuffled each open) and A+ images (custom.aplus_images), both hidden when empty
+must('<div class="box"><h5>Frequently bought together</h5>', '${window.__pdx?__pdx(k):""} <div class="box"><h5>Frequently bought together</h5>')
+must('function vOrd(){const ft=curTheme();', 'function vOrd(){const pf=S.scr==="videos"&&S.pvFront&&S.pvFront.filter(v=>VID.includes(v));if(pf&&pf.length){const b=vOrd0();return pf.concat(b.filter(v=>!pf.includes(v)))}return vOrd0()} function vOrd0(){const ft=curTheme();')
+must('Watch the video · ${VID[vi].v} views', 'Watch the video${VID[vi].v&&VID[vi].v!=="New"?" · "+VID[vi].v+" views":""}')
+
 # product page pass 14 Dec: offer cards with a see-all sheet, trust row with COD
 must("""<span class="heart ${S.wish.has(k)?'on':''}" data-w="${k}">${ic('heart')}</span><div class="pi">""", """<span class="heart ${S.wish.has(k)?'on':''}" data-w="${k}">${ic('heart')}</span>${P[k].oos?'':pcBtn(k)}<div class="pi">""")
 must("""function prod(){""", """const OFR=()=>[
@@ -571,7 +576,7 @@ body>.wrap{display:block!important;max-width:none!important;padding:0!important;
 .rlFrame.on{opacity:1}
 .rlFrame.rlVid{width:100%;height:100%;object-fit:cover}
 .rl.mp4 .rlYt{display:none}
-.rl.playing .rlPlay{display:none}
+.rl.playing .rlPlay{display:none} .apl{margin:14px 0;background:#fff} .apl img{display:block;width:100%;height:auto} .pvB .pvRow{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:2px 0 4px} .pvB .pvRow::-webkit-scrollbar{display:none} .pvT{position:relative;flex:0 0 132px;height:198px;border:0;padding:0;border-radius:14px;overflow:hidden;background:#111} .pvT img{width:100%;height:100%;object-fit:cover;display:block} .pvT .pvP{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;display:flex;align-items:center;justify-content:center} .pvT .pvP svg{width:22px;height:22px} .pvT .pvN{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.6);color:#fff;font:600 13px/20px 'Plus Jakarta Sans',sans-serif;padding:0 8px;border-radius:10px}
 .rlSnd{position:absolute;right:12px;top:calc(var(--sat,47px) + 58px);z-index:4;height:32px;padding:0 12px;border-radius:16px;border:0;background:rgba(0,0,0,.55);color:#fff;font:600 12px/32px 'Plus Jakarta Sans',sans-serif;display:none}
 .rl.playing .rlSnd{display:block}
 .rlTop,.rlRail,.rlCap,.rlCard{z-index:3}
@@ -1160,6 +1165,38 @@ window.addEventListener('error',function(e){__post({t:'error',m:String(e.message
    }).catch(function(e){__post({t:'catalog',error:String(e).slice(0,40),src:'sf',pages:sfPage,count:Object.keys(P).length});if(sfPage<=1)next()})}
   if(window.__SFT)sf(null);else next()}
  var started=0;function go1(){if(started||window.__noCat)return;started=1;load()}window.__catLoad=go1;if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(go1,3500)});else setTimeout(go1,3500);
+})();
+(function(){
+ /* Per-product videos and A+ images, read live from the product's own fields in Shopify admin */
+ var C={},cur=null;
+ function ytId(u){u=String(u||'').trim();var m=u.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/|v\/))([A-Za-z0-9_-]{11})/);return m?m[1]:(/^[A-Za-z0-9_-]{11}$/.test(u)?u:null)}
+ function shuf(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
+ function esc(t){return String(t||'').replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+ function get(h){return fetch('/api/'+(window.__SFV||'2026-10')+'/graphql.json',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json','X-Shopify-Storefront-Access-Token':window.__SFT},
+   body:JSON.stringify({query:'query($h:String!){product(handle:$h){v:metafield(namespace:"custom",key:"product_videos"){value} a:metafield(namespace:"custom",key:"aplus_images"){references(first:30){nodes{... on MediaImage{image{url width height altText}}}}}}}',variables:{h:h}})})
+  .then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(j){var p=j&&j.data&&j.data.product;var out={v:[],a:[]};if(!p)return out;var v=[];try{v=JSON.parse((p.v&&p.v.value)||'[]')}catch(e){}
+   (Array.isArray(v)?v:[]).forEach(function(u){var id=ytId(u);if(id&&out.v.indexOf(id)<0)out.v.push(id)});
+   out.a=((p.a&&p.a.references&&p.a.references.nodes)||[]).map(function(n){return n&&n.image}).filter(function(im){return im&&im.url&&(im.width||0)>=600});return out})}
+ function hd(e){var u='https://i.ytimg.com/vi/'+e.id+'/maxresdefault.jpg';var t=new Image();t.onload=function(){if(t.naturalWidth>=1000){e.th=u;var a=document.querySelectorAll('img[data-pvth="'+e.id+'"]');for(var i=0;i<a.length;i++)a[i].src=u}};t.src=u}
+ function apply(k){var d=C[k];if(typeof VID==='undefined'||!d)return;for(var i=VID.length-1;i>=0;i--)if(VID[i].pv===k)VID.splice(i,1);
+  var nm=(P[k]&&P[k].n)||'';d.ent=shuf(d.v).map(function(id){return {id:id,ks:[k],k:k,t:nm,v:'New',src:'yt',th:'https://i.ytimg.com/vi/'+id+'/hqdefault.jpg',pv:k}});
+  for(var i=d.ent.length-1;i>=0;i--)VID.unshift(d.ent[i]);d.ent.forEach(hd)}
+ window.__pdx=function(k){var d=C[k];if(!d)return '';var h='';
+  if(d.ent&&d.ent.length>1)h+='<div class="box pvB"><h5>Watch it in action</h5><div class="pvRow">'+d.ent.map(function(e,i){return '<button class="pvT" data-pvgo="'+k+'" data-pvi="'+i+'" aria-label="Play video '+(i+1)+'"><img data-pvth="'+e.id+'" src="'+e.th+'" alt="" loading="lazy"><span class="pvP">'+(typeof ic==='function'?ic('play'):'')+'</span><span class="pvN">'+(i+1)+' of '+d.ent.length+'</span></button>'}).join('')+'</div></div>';
+  if(d.a.length){var w=Math.min(1080,Math.ceil((window.innerWidth||390)*(window.devicePixelRatio||2)))>760?1080:720;
+   h+='<div class="apl">'+d.a.map(function(im,i){return '<img src="'+esc(im.url+(im.url.indexOf('?')<0?'?':'&')+'width='+w)+'" alt="'+esc(im.altText)+'" width="'+(im.width||1080)+'" height="'+(im.height||1350)+'"'+(i>1?' loading="lazy"':'')+'>'}).join('')+'</div>'}
+  return h};
+ function rr(k){var d=C[k];if(d&&(d.v.length||d.a.length)&&typeof S!=='undefined'&&S.scr==='prod'&&S.prod===k&&typeof render==='function')try{render(false)}catch(e){}}
+ function open(k){var p=(window.P||{})[k];if(!p||!p.h||!window.__SFT)return;
+  if(C[k]&&C[k].done){apply(k);rr(k);return}
+  if(C[k])return;C[k]={v:[],a:[],busy:1};
+  get(p.h).then(function(d){C[k]={v:d.v,a:d.a,done:1};apply(k);__post({t:'pdx',k:k,v:d.v.length,a:d.a.length});rr(k)}).catch(function(e){delete C[k]})}
+ function watch(){if(typeof S==='undefined')return;if(S.scr!=='videos'&&S.scr!=='prod')S.pvFront=null;
+  if(S.scr==='prod'&&S.prod){if(cur!==S.prod){cur=S.prod;open(cur)}}else if(S.scr!=='videos')cur=null}
+ document.addEventListener('click',function(e){if(typeof S==='undefined')return;var t=e.target.closest&&e.target.closest('[data-pvgo],.vSlide[data-vid]');if(!t)return;
+  var k=t.getAttribute('data-pvgo')||t.getAttribute('data-vid');var d=C[k];if(!d||!d.ent||!d.ent.length)return;
+  e.preventDefault();e.stopImmediatePropagation();var i=+(t.getAttribute('data-pvi')||0);var f=d.ent.slice(i).concat(d.ent.slice(0,i));S.pvFront=f;S.vi=VID.indexOf(f[0]);if(typeof go==='function')go('videos')},true);
+ document.addEventListener('DOMContentLoaded',function(){var a=document.getElementById('app');if(a)new MutationObserver(function(){watch()}).observe(a,{childList:true});setTimeout(watch,0)});
 })();
 (function(){
  /* Real checkout: hand the cart to the store's own checkout (the same one the website uses), opened by the app in a secure sheet. */
