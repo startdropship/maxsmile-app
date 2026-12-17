@@ -4,8 +4,14 @@ import crypto from 'node:crypto';
 export const json = (body, status = 200, headers = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
 
+// SESSION_SECRET may be left out: it is then derived from the Shopify client secret, one fewer setting.
+// SHOPIFY_WEBHOOK_SECRET may be left out too: Dev Dashboard apps sign webhooks with the client secret.
+const DERIVED = {
+  SESSION_SECRET: () => (process.env.SHOPIFY_CLIENT_SECRET || '').trim() && crypto.createHmac('sha256', process.env.SHOPIFY_CLIENT_SECRET.trim()).update('maxsmile-app-session-v1').digest('hex'),
+  SHOPIFY_WEBHOOK_SECRET: () => (process.env.SHOPIFY_CLIENT_SECRET || '').trim(),
+};
 export function env(name, required = true) {
-  const v = (process.env[name] || '').trim();
+  const v = (process.env[name] || '').trim() || (DERIVED[name] ? DERIVED[name]() || '' : '');
   if (!v && required) throw new Error(`missing setting ${name}`);
   return v;
 }

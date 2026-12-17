@@ -3,12 +3,30 @@ import { env } from './util.js';
 
 const VERSION = '2026-10';
 
+// The store's Dev Dashboard app gives a Client ID and secret, not a fixed key. They are swapped
+// for an access token that lasts 24 hours (client credentials grant); we keep it until near expiry.
+let cached = { token: '', until: 0 };
+export async function adminToken(shop, now = Date.now()) {
+  const fixed = env('SHOPIFY_ADMIN_TOKEN', false);
+  if (fixed) return fixed;
+  if (cached.token && cached.until > now) return cached.token;
+  const r = await fetch(`https://${shop}/admin/oauth/access_token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'client_credentials', client_id: env('SHOPIFY_CLIENT_ID'), client_secret: env('SHOPIFY_CLIENT_SECRET') }),
+  });
+  const j = await r.json().catch(() => null);
+  if (!r.ok || !j || !j.access_token) throw new Error(`shopify token ${r.status}`);
+  cached = { token: j.access_token, until: now + Math.max(60, (Number(j.expires_in) || 86399) - 600) * 1000 };
+  return cached.token;
+}
+
 export async function admin(query, variables = {}) {
   const shop = env('SHOPIFY_SHOP');
   if (!/^[a-z0-9-]+\.myshopify\.com$/.test(shop)) throw new Error('SHOPIFY_SHOP must be the store\'s myshopify.com name');
   const r = await fetch(`https://${shop}/admin/api/${VERSION}/graphql.json`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-shopify-access-token': env('SHOPIFY_ADMIN_TOKEN') },
+    headers: { 'content-type': 'application/json', 'x-shopify-access-token': await adminToken(shop) },
     body: JSON.stringify({ query, variables }),
   });
   const j = await r.json().catch(() => null);
