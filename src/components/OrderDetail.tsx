@@ -28,12 +28,12 @@ export function invoiceHtml(o: Order): string {
   const line = (k: string, v: string, b = false) => (v ? `<tr${b ? ' class="b"' : ''}><td>${esc(k)}</td><td class="n">${esc(v)}</td></tr>` : '');
   return `<!doctype html><html><head><meta charset="utf-8"><style>
 @page{size:A4;margin:0}
-body{font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif;color:#18141d;margin:36px;font-size:13px}
-h1{font-size:22px;margin:0 0 2px}.m{color:#5f5866}.top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #ca0914;padding-bottom:14px;margin-bottom:18px}
-.brand{font-size:20px;font-weight:800;color:#ca0914}table{width:100%;border-collapse:collapse}th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:#5f5866;border-bottom:1px solid #ddd;padding:8px 0}
-td{padding:9px 0;border-bottom:1px solid #eee;vertical-align:top}.n{text-align:right;white-space:nowrap;padding-left:12px}.v{color:#5f5866;font-size:12px;margin-top:2px}
-.sum{width:300px;margin:16px 0 0 auto}.sum td{border:0;padding:4px 0}.sum .b td{font-weight:700;font-size:15px;border-top:1px solid #ddd;padding-top:10px}
-.box{margin-top:22px;display:flex;gap:40px}.box h3{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:#5f5866;margin:0 0 6px}.foot{margin-top:36px;color:#5f5866;font-size:11px}
+body{font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif;color:#18141d;margin:0;padding:44px 48px;font-size:15px;line-height:1.45}
+h1{font-size:26px;margin:0 0 2px}.m{color:#5f5866}.top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #ca0914;padding-bottom:14px;margin-bottom:18px}
+.brand{font-size:24px;font-weight:800;color:#ca0914}table{width:100%;border-collapse:collapse}th{text-align:left;font-size:12.5px;text-transform:uppercase;letter-spacing:.4px;color:#5f5866;border-bottom:1px solid #ddd;padding:10px 0}
+td{padding:12px 0;border-bottom:1px solid #eee;vertical-align:top}.n{text-align:right;white-space:nowrap;padding-left:12px}.v{color:#5f5866;font-size:13.5px;margin-top:2px}
+.sum{width:340px;margin:16px 0 0 auto}.sum td{border:0;padding:4px 0}.sum .b td{font-weight:700;font-size:18px;border-top:1px solid #ddd;padding-top:10px}
+.box{margin-top:22px;display:flex;gap:40px}.box h3{font-size:12.5px;text-transform:uppercase;letter-spacing:.4px;color:#5f5866;margin:0 0 6px}.foot{margin-top:44px;color:#5f5866;font-size:12.5px}
 </style></head><body>
 <div class="top"><div><div class="brand">${esc(store.name)}</div><div class="m">${esc(store.domain)}</div></div>
 <div style="text-align:right"><h1>Invoice</h1><div class="m">Order ${esc(o.name)}</div><div class="m">${esc(d.placedAt || o.date)}</div></div></div>
@@ -130,10 +130,23 @@ export default function OrderDetail({ order, onClose, onBuyAgain }: { order: Ord
                 })}
               </View>
               {o.detail.note ? <Text style={s.note}>{o.detail.note}</Text> : null}
-              {o.tracks.length ? (
+              {o.tracks.length && o.detail.steps.some((x) => x.label === 'Delivered' && x.done) ? (
+                o.tracks.map((t, i) => (
+                  <View key={i} style={s.trkRow}>
+                    <Text style={s.trkRowT} numberOfLines={1} selectable>
+                      {[t.company, t.number ? `tracking no. ${t.number}` : ''].filter(Boolean).join(', ') || 'Courier details'}
+                    </Text>
+                    {t.url ? (
+                      <Pressable onPress={() => Linking.openURL(t.url!).catch(() => {})} hitSlop={10} accessibilityRole="link">
+                        <Text style={s.trkLink}>Track</Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                ))
+              ) : o.tracks.length ? (
                 o.tracks.map((t, i) => (
                   <Pressable key={i} style={s.trackBtn} disabled={!t.url} onPress={() => t.url && Linking.openURL(t.url).catch(() => {})} accessibilityRole={t.url ? 'link' : undefined}>
-                                        <Text style={s.trackT}>{t.url ? 'Track parcel' : 'Tracking number'}</Text>
+                    <Text style={s.trackT}>{t.url ? 'Track parcel' : 'Tracking number'}</Text>
                     {t.company || t.number ? (
                       <Text style={s.trackS} numberOfLines={1} selectable>
                         {[t.company, t.number ? `tracking no. ${t.number}` : ''].filter(Boolean).join(', ')}
@@ -206,12 +219,20 @@ export default function OrderDetail({ order, onClose, onBuyAgain }: { order: Ord
             </View>
 
             <View style={s.actions}>
+              {!o.detail.cancelled && o.detail.steps.some((x) => x.label === 'Delivered' && x.done) ? (
+                <View>
+                  <Pressable style={s.btnP} onPress={help} accessibilityRole="button">
+                    <Text style={s.btnPT}>Return or replace items</Text>
+                  </Pressable>
+                  <Text style={s.btnPS}>Within 5 days of delivery, for a damaged or wrong item</Text>
+                </View>
+              ) : null}
               <Pressable style={s.btn2} onPress={invoice} disabled={busy} accessibilityRole="button">
                 {busy ? <ActivityIndicator color={RED} /> : null}
                 <Text style={s.btn2T}>Download invoice</Text>
               </Pressable>
               <Pressable style={s.btn3} onPress={help} accessibilityRole="button">
-                                <Text style={s.btn3T}>Need help with this order</Text>
+                <Text style={s.btn3T}>Need help with this order</Text>
               </Pressable>
               {msg ? <Text style={s.err}>{msg}</Text> : null}
             </View>
@@ -278,6 +299,12 @@ const s = StyleSheet.create({
   btnT: { color: '#fff', fontWeight: '700', fontSize: 15.5 },
   btn2: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#fff', borderRadius: 12, paddingVertical: 14, borderWidth: 1, borderColor: RED },
   btn2T: { color: RED, fontWeight: '700', fontSize: 15.5 },
+  btnP: { alignItems: 'center', justifyContent: 'center', borderRadius: 12, height: 50, backgroundColor: RED },
+  btnPT: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  btnPS: { color: SUB, fontSize: 13, textAlign: 'center', marginTop: 8, marginBottom: 4 },
+  trkRow: { marginTop: 14, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#e6dfd9', flexDirection: 'row', alignItems: 'center', gap: 12 },
+  trkRowT: { flex: 1, color: SUB, fontSize: 13.5 },
+  trkLink: { color: RED, fontWeight: '700', fontSize: 14 },
   btn3: { alignItems: 'center', justifyContent: 'center', borderRadius: 12, paddingVertical: 14, borderWidth: 1, borderColor: '#d9d2cc', backgroundColor: '#fff' },
   btn3T: { color: INK, fontWeight: '600', fontSize: 15.5 },
   err: { fontSize: 13, color: '#b3261e', textAlign: 'center' },

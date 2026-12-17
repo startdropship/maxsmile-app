@@ -88,7 +88,27 @@ export default function MyOrders({ bottom = 0, onBuyAgain, openId }: { bottom?: 
     if (alive.current) setRefreshing(false);
   }, [load]);
 
-  if (phase === 'checking' || phase === 'signingIn') {
+  if (phase === 'checking') {
+    return (
+      <View style={[s.list, { paddingTop: 16 }]} accessibilityLabel="Loading your orders">
+        {[0, 1].map((i) => (
+          <View key={i} style={[s.card, { gap: 10 }]}>
+            <View style={[s.sk, { width: '45%', height: 16 }]} />
+            <View style={[s.sk, { width: '30%', height: 12 }]} />
+            <View style={{ flexDirection: 'row', gap: 12, marginTop: 6 }}>
+              <View style={[s.sk, { width: 56, height: 56, borderRadius: 10 }]} />
+              <View style={{ flex: 1, gap: 8, justifyContent: 'center' }}>
+                <View style={[s.sk, { width: '80%', height: 13 }]} />
+                <View style={[s.sk, { width: '25%', height: 12 }]} />
+              </View>
+            </View>
+          </View>
+        ))}
+      </View>
+    );
+  }
+
+  if (phase === 'signingIn') {
     return (
       <View style={s.center}>
         <ActivityIndicator size="large" color="#ca0914" />
@@ -232,14 +252,15 @@ const s = StyleSheet.create({
   err: { fontSize: 13.5, color: '#b3261e', marginTop: 12, textAlign: 'center' },
   btn: { backgroundColor: '#ca0914', borderRadius: 12, paddingHorizontal: 24, paddingVertical: 14, minWidth: 240, alignItems: 'center' },
   btnT: { color: '#fff', fontWeight: '700', fontSize: 15.5 },
-  link: { color: '#ca0914', fontWeight: '700', fontSize: 14 },
+  link: { color: '#6b6470', fontWeight: '600', fontSize: 14 },
   list: { padding: 14, backgroundColor: '#f6f1ec', flexGrow: 1 },
-  who: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, paddingBottom: 12 },
+  who: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 0, paddingBottom: 12 },
   whoN: { fontSize: 17, fontWeight: '700', color: '#18141d' },
   empty: { paddingTop: 48, paddingHorizontal: 20 },
   card: { backgroundColor: '#fff', borderRadius: 14, padding: 14, marginBottom: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: '#e6e0db' },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   ordN: { fontSize: 15.5, fontWeight: '700', color: '#18141d' },
+  sk: { backgroundColor: '#eee8e4', borderRadius: 6 },
   chip: { fontSize: 12, fontWeight: '700', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' },
   ok: { backgroundColor: '#e4f5ea', color: '#14532d' },
   wait: { backgroundColor: '#fff1c9', color: '#7a4b00' },
