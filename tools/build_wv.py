@@ -1202,7 +1202,7 @@ window.addEventListener('error',function(e){__post({t:'error',m:String(e.message
  document.addEventListener('click',function(e){if(typeof S==='undefined')return;var t=e.target.closest&&e.target.closest('[data-pvgo],.vSlide[data-vid]');if(!t)return;
   var k=t.getAttribute('data-pvgo')||t.getAttribute('data-vid');var d=C[k];if(!d||!d.ent||!d.ent.length)return;
   e.preventDefault();e.stopImmediatePropagation();var i=+(t.getAttribute('data-pvi')||0);var f=d.ent.slice(i).concat(d.ent.slice(0,i));S.pvFront=f;S.vi=VID.indexOf(f[0]);if(typeof go==='function')go('videos')},true);
- document.addEventListener('DOMContentLoaded',function(){var a=document.getElementById('app');if(a)new MutationObserver(function(){watch()}).observe(a,{childList:true});setTimeout(watch,0)});
+ document.addEventListener('DOMContentLoaded',function(){var a=document.getElementById('app');if(a)new MutationObserver(function(){watch()}).observe(a,{childList:true});setTimeout(watch,0);setInterval(watch,700)});
 })();
 (function(){
  /* Real checkout: hand the cart to the store's own checkout (the same one the website uses), opened by the app in a secure sheet. */
