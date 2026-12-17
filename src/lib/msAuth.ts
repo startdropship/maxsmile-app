@@ -267,11 +267,13 @@ export type Address = {
   provinceCode: string;
   zip: string;
   isDefault: boolean;
+  /** set on an address taken from a past order, not yet in the address book */
+  fromOrder?: string;
 };
 export type PointsLine = { title: string; at: string; points: number; status: "ok" | "wait" | "expired" };
 export type Me = {
   profile: { name: string; firstName: string; lastName: string; email: string; phone: string; since: string; orders: number };
-  addresses: { allowed: boolean; list: Address[]; defaultId: string };
+  addresses: { allowed: boolean; list: Address[]; defaultId: string; fromOrders: Address[] };
   points: { balance: number; pending: number; value: number; history: PointsLine[] };
 };
 export type MeResult = { ok: true; me: Me } | { ok: false; reason: "signedOut" | "failed" | "offline" | "notAllowed" | "wait" | string };
@@ -285,6 +287,21 @@ export function parseMe(j: unknown): Me | null {
   if (!o || typeof o !== "object" || !o.profile || !o.addresses || !o.points) return null;
   const p = o.profile;
   const list = Array.isArray(o.addresses.list) ? o.addresses.list : [];
+  const past = Array.isArray(o.addresses.fromOrders) ? o.addresses.fromOrders : [];
+  const addr = (a: any): Address => ({
+    id: a.id,
+    name: str(a.name, 80),
+    firstName: str(a.firstName, 40),
+    lastName: str(a.lastName, 40),
+    phone: str(a.phone, 20),
+    address1: str(a.address1, 120),
+    address2: str(a.address2, 120),
+    city: str(a.city, 60),
+    province: str(a.province, 60),
+    provinceCode: str(a.provinceCode, 4),
+    zip: str(a.zip, 10),
+    isDefault: a.isDefault === true,
+  });
   const hist = Array.isArray(o.points.history) ? o.points.history : [];
   return {
     profile: { name: str(p.name, 80), firstName: str(p.firstName, 40), lastName: str(p.lastName, 40), email: str(p.email, 120), phone: str(p.phone, 20), since: str(p.since, 40), orders: num(p.orders) },
@@ -294,20 +311,11 @@ export function parseMe(j: unknown): Me | null {
       list: list
         .filter((a: any) => a && typeof a.id === "string" && /^gid:\/\/shopify\/MailingAddress\/\d{1,20}$/.test(a.id))
         .slice(0, 20)
-        .map((a: any) => ({
-          id: a.id,
-          name: str(a.name, 80),
-          firstName: str(a.firstName, 40),
-          lastName: str(a.lastName, 40),
-          phone: str(a.phone, 20),
-          address1: str(a.address1, 120),
-          address2: str(a.address2, 120),
-          city: str(a.city, 60),
-          province: str(a.province, 60),
-          provinceCode: str(a.provinceCode, 4),
-          zip: str(a.zip, 10),
-          isDefault: a.isDefault === true,
-        })),
+        .map(addr),
+      fromOrders: past
+        .filter((a: any) => a && typeof a.id === "string" && /^order:[A-Za-z0-9]{1,30}$/.test(a.id) && typeof a.address1 === "string")
+        .slice(0, 10)
+        .map((a: any) => ({ ...addr(a), isDefault: false, fromOrder: str(a.fromOrder, 30) })),
     },
     points: {
       balance: num(o.points.balance),
@@ -337,7 +345,8 @@ function demoCall(body: { op?: string; id?: string; address?: AddressInput; make
     if (body.op === "default" || body.makeDefault) def = body.op === "add" ? list[list.length - 1].id : body.id || def;
     if (!list.some((x) => x.id === def)) def = list[0] ? list[0].id : "";
     list = list.map((x) => ({ ...x, isDefault: x.id === def })).sort((x, y) => Number(y.isDefault) - Number(x.isDefault));
-    demoMe = { ...m, addresses: { ...m.addresses, list, defaultId: def } };
+    const saved = body.op === "add" && body.address ? body.address.address1 : "";
+    demoMe = { ...m, addresses: { ...m.addresses, list, defaultId: def, fromOrders: m.addresses.fromOrders.filter((x) => x.address1 !== saved) } };
   }
   return { ok: true, me: demoMe as Me };
 }

@@ -372,17 +372,23 @@ function Addresses({ me, setMe, bottom, refresh }: { me: MS.Me; setMe: (m: MS.Me
       { text: 'Remove', style: 'destructive', onPress: () => act('delete', a) },
     ]);
 
+  const toForm = (a: MS.Address) => ({ firstName: a.firstName, lastName: a.lastName, phone: a.phone.replace(/^\+91/, ''), address1: a.address1, address2: a.address2, city: a.city, provinceCode: a.provinceCode, zip: a.zip });
+
   if (!me.addresses.allowed)
     return (
       <View style={[s.center, { backgroundColor: BG }]}>
         <View style={s.bigI}>
           <IconPin size={30} color={RED} />
         </View>
-        <Text style={s.h}>Your saved addresses</Text>
-        <Text style={s.p}>Addresses you use at checkout are saved to your account. Viewing and editing them here is being switched on.</Text>
+        <Text style={s.h}>We couldn't show your addresses</Text>
+        <Text style={s.p}>Your saved addresses are safe in your account and still fill in at checkout. This page can't load them right now.</Text>
+        <Pressable style={({ pressed }) => [s.btnP, pressed && s.pressed]} onPress={() => refresh.props.onRefresh?.()} accessibilityRole="button">
+          <Text style={s.btnPT}>Try again</Text>
+        </Pressable>
       </View>
     );
 
+  const past = me.addresses.fromOrders;
   return (
     <>
       <ScrollView style={{ backgroundColor: BG }} contentContainerStyle={{ padding: 14, paddingBottom: 28 + bottom }} refreshControl={refresh}>
@@ -396,7 +402,7 @@ function Addresses({ me, setMe, bottom, refresh }: { me: MS.Me; setMe: (m: MS.Me
             {me.addresses.list.length} saved {me.addresses.list.length > 1 ? 'addresses' : 'address'}
           </Text>
         ) : (
-          <Text style={[s.empty, { textAlign: 'center', marginTop: 16 }]}>No saved addresses yet.</Text>
+          <Text style={[s.empty, { textAlign: 'center', marginTop: 16, marginBottom: 8 }]}>{past.length ? 'No saved addresses yet. You can save one from your past orders below.' : 'No saved addresses yet.'}</Text>
         )}
         {me.addresses.list.map((a) => (
           <View key={a.id} style={s.card}>
@@ -416,7 +422,7 @@ function Addresses({ me, setMe, bottom, refresh }: { me: MS.Me; setMe: (m: MS.Me
             <View style={s.aAct}>
               <Pressable
                 onPress={() =>
-                  setForm({ id: a.id, def: a.isDefault, v: { firstName: a.firstName, lastName: a.lastName, phone: a.phone.replace(/^\+91/, ''), address1: a.address1, address2: a.address2, city: a.city, provinceCode: a.provinceCode, zip: a.zip } })
+                  setForm({ id: a.id, def: a.isDefault, v: toForm(a) })
                 }
                 hitSlop={8}
                 accessibilityRole="button"
@@ -434,6 +440,31 @@ function Addresses({ me, setMe, bottom, refresh }: { me: MS.Me; setMe: (m: MS.Me
             </View>
           </View>
         ))}
+        {past.length ? (
+          <>
+            <Text style={[s.count, { marginTop: 10 }]}>FROM YOUR PAST ORDERS</Text>
+            {past.map((a) => (
+              <View key={a.id} style={s.card}>
+                <View style={s.aTop}>
+                  <Text style={s.aN}>{a.name || 'Delivery address'}</Text>
+                  <View style={s.oBadge}>
+                    <Text style={s.oBadgeT}>Order {a.fromOrder}</Text>
+                  </View>
+                </View>
+                <Text style={s.aL}>{[a.address1, a.address2].filter(Boolean).join(', ')}</Text>
+                <Text style={s.aL}>
+                  {[a.city, a.province].filter(Boolean).join(', ')} {a.zip}
+                </Text>
+                {a.phone ? <Text style={[s.aL, { marginTop: 4 }]}>Phone: {phoneOut(a.phone.startsWith('+') ? a.phone : `+91${a.phone.replace(/\D/g, '').slice(-10)}`)}</Text> : null}
+                <View style={s.aAct}>
+                  <Pressable onPress={() => setForm({ id: '', def: me.addresses.list.length === 0, v: toForm(a) })} hitSlop={8} accessibilityRole="button">
+                    <Text style={s.aBtn}>Save to my addresses</Text>
+                  </Pressable>
+                </View>
+              </View>
+            ))}
+          </>
+        ) : null}
       </ScrollView>
       <AddressForm
         open={form}
@@ -604,6 +635,8 @@ const s = StyleSheet.create({
   aN: { fontSize: 15.5, fontWeight: '700', color: INK },
   badge: { backgroundColor: '#eaf6ee', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2 },
   badgeT: { color: '#1f8a4c', fontSize: 12, fontWeight: '700' },
+  oBadge: { backgroundColor: '#f3efec', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2 },
+  oBadgeT: { color: SUB, fontSize: 12, fontWeight: '600' },
   aL: { fontSize: 14, color: INK, lineHeight: 20 },
   aAct: { flexDirection: 'row', gap: 22, marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: LINE },
   aBtn: { color: RED, fontWeight: '700', fontSize: 14 },

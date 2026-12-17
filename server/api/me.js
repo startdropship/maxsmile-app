@@ -8,7 +8,7 @@ import { pointsFrom } from '../lib/points.js';
 
 const ADDR = 'defaultAddress{id} addressesV2(first:20){nodes{id firstName lastName phone address1 address2 city province provinceCode zip countryCodeV2}}';
 const query = (withAddr) => `query($id:ID!){customer(id:$id){displayName firstName lastName createdAt defaultEmailAddress{emailAddress} defaultPhoneNumber{phoneNumber} ${withAddr ? ADDR : ''}
- orders(first:100,sortKey:PROCESSED_AT,reverse:true){nodes{name processedAt cancelledAt displayFinancialStatus displayFulfillmentStatus currentTotalPriceSet{shopMoney{amount}} fulfillments(first:5){deliveredAt}}}}}`;
+ orders(first:100,sortKey:PROCESSED_AT,reverse:true){nodes{name processedAt cancelledAt displayFinancialStatus displayFulfillmentStatus currentTotalPriceSet{shopMoney{amount}} fulfillments(first:5){deliveredAt}${withAddr ? ' shippingAddress{firstName lastName phone address1 address2 city province provinceCode zip}' : ''}}}}}`;
 
 let addrOk = { v: true, until: 0 };
 const cleanId = (id) => String(id || '').replace(/\?.*$/, '');
@@ -30,7 +30,7 @@ export async function readMe(cid) {
   const c = d.customer;
   if (!c) return null;
   const def = cleanId(c.defaultAddress && c.defaultAddress.id);
-  const list = allowed
+  const book = allowed
     ? ((c.addressesV2 && c.addressesV2.nodes) || [])
         .filter((a) => a && a.address1 && a.city)
         .map((a) => ({
@@ -49,6 +49,32 @@ export async function readMe(cid) {
         }))
         .sort((a, b) => Number(b.isDefault) - Number(a.isDefault))
     : [];
+  // Checkout (Fastrr) doesn't always save the address it shipped to, so the addresses on past
+  // orders are listed too, newest first, skipping any already in the address book.
+  const key = (a) => [a.address1, a.zip].map((x) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '')).join('|');
+  const seen = new Set(book.map(key));
+  const fromOrders = [];
+  for (const o of allowed ? (c.orders && c.orders.nodes) || [] : []) {
+    const a = o.shippingAddress;
+    if (!a || !a.address1 || !a.city || seen.has(key(a)) || fromOrders.length >= 10) continue;
+    seen.add(key(a));
+    fromOrders.push({
+      id: 'order:' + String(o.name || '').replace(/[^A-Za-z0-9]/g, ''),
+      name: [a.firstName, a.lastName].filter((x) => x && x !== '.').join(' '),
+      firstName: a.firstName || '',
+      lastName: a.lastName && a.lastName !== '.' ? a.lastName : '',
+      phone: a.phone || '',
+      address1: a.address1 || '',
+      address2: a.address2 && a.address2 !== '.' ? a.address2 : '',
+      city: a.city || '',
+      province: a.province || '',
+      provinceCode: a.provinceCode || '',
+      zip: a.zip || '',
+      isDefault: false,
+      fromOrder: o.name || '',
+    });
+  }
+  const list = book;
   return {
     profile: {
       name: c.displayName && c.displayName.replace(/\s+\.$/, '') || '',
@@ -59,7 +85,7 @@ export async function readMe(cid) {
       since: c.createdAt || '',
       orders: ((c.orders && c.orders.nodes) || []).length,
     },
-    addresses: { allowed, list, defaultId: def },
+    addresses: { allowed, list, defaultId: def, fromOrders },
     points: pointsFrom((c.orders && c.orders.nodes) || []),
   };
 }

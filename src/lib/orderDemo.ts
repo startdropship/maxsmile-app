@@ -89,6 +89,7 @@ export function demoMe(): Me {
       allowed: true,
       defaultId: 'demo-1',
       list: [a('demo-1', 'Flat 402, Green Park Apartments, Sector 21', 'Gurugram', 'Haryana', 'HR', '122016', true), a('demo-2', '18 Lake View Road', 'Patna', 'Bihar', 'BR', '800001', false)],
+      fromOrders: [{ ...a('order:MS160214', '14 Park Street', 'Kolkata', 'West Bengal', 'WB', '700016', false), address2: 'Flat 3B', fromOrder: '#MS160214' }],
     },
     points: {
       balance: 312,
