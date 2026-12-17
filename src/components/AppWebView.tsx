@@ -149,6 +149,9 @@ export default function AppWebView() {
   const onMessage = useCallback((e: WebViewMessageEvent) => {
     const m = readBridge(e.nativeEvent.data);
     if (!m) return;
+    // A message from the page means its scripts are running, so links and the sign-in state can
+    // go to it, even on a phone where the load-finished event never comes.
+    setReady(true);
     if (m.t === 'bar' && (m.style === 'light' || m.style === 'dark')) setBar(m.style);
     else if (m.t === 'share' && typeof m.text === 'string') Share.share({ message: m.text.slice(0, 500) }).catch(() => {});
     else if (m.t === 'open' && typeof m.url === 'string' && canOpen(m.url)) Linking.openURL(m.url).catch(() => {});
@@ -269,6 +272,7 @@ export default function AppWebView() {
           // On some Android phones the start-of-page script runs late, so the page may not have
           // its key yet; give it once more here (the page keeps the first key it gets).
           ref.current?.injectJavaScript(`window.__setBK&&window.__setBK(${JSON.stringify(BRIDGE_KEY)});true;`);
+          if (PREVIEW) console.log('ORDCHK loadEnd');
           setReady(true);
           applySet(latestSet.current); // also after the page reloads
         }}
