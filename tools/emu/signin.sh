@@ -16,6 +16,9 @@ sleep 12; cont; sleep 3
 adb shell "am start -a android.intent.action.VIEW -d 'exp://u.expo.dev/$PID/group/$GROUP/--/?sid=phone' host.exp.exponent" || true
 sleep 1
 burst open 4; sleep 2; cap shots/and_si_phone.png
+tapText "Continue with Google" || echo "no google button"; sleep 8; cap shots/and_si_google.png; sleep 4; cap shots/and_si_google2.png
+echo "==GOOGLE LOG"; timeout 20 adb logcat -d | grep -iE "ReactNativeJS|CustomTabs|google" | tail -12
+adb shell input keyevent KEYCODE_BACK; sleep 3; cap shots/and_si_googleback.png
 tapEdit; sleep 1; adb shell input text 9876543210; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 1; cap shots/and_si_typed.png
 tapText "Get code on WhatsApp" || echo "no send button"
 burst slide 4; sleep 2; cap shots/and_si_code.png
