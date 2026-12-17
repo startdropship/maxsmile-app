@@ -1,12 +1,12 @@
 # Orders check (FOCUS=9): two sample orders (Expo Go only, never the store build). Pictures the
 # Orders tab while signed in, the orders sheet, one order's details top to bottom, and the
 # cancelled order. Then taps a row on the tab to check it opens that order's details.
-echo "==ORDERS START"
+echo "==ORDERS START"; adb logcat -G 8M || true
 openOrd(){ adb shell am force-stop host.exp.exponent || true; sleep 2
   adb shell "am start -a android.intent.action.VIEW -d 'exp://u.expo.dev/$PID/group/$GROUP/--/?ord=$1' host.exp.exponent" || true
   sleep 12; cont; sleep 3
   adb shell "am start -a android.intent.action.VIEW -d 'exp://u.expo.dev/$PID/group/$GROUP/--/?ord=$1' host.exp.exponent" || true
-  sleep 6; }
+  sleep 6; echo "== after $1"; timeout 20 adb logcat -d | grep -E "ORDCHK" | tail -6; }
 swipeUp(){ adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/4)) 400; sleep 2; }
 openOrd tab; cap shots/and_or_tab.png
 tapText "#MS160214" && { sleep 5; cap shots/and_or_tabtap.png; } || echo "no order row on tab"
