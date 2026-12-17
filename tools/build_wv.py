@@ -1054,6 +1054,9 @@ html.and .tabs{margin:0!important;border-radius:18px 18px 0 0!important;padding:
 .hl div{background:none!important;padding:8px 0!important;border-radius:0!important;border-top:1px solid var(--line);font-weight:500!important;font-size:13.5px!important;line-height:1.4;color:#2b2530!important}
 .hl div:first-child{border-top:0}
 .spec:empty{display:none}
+.spec div{grid-template-columns:minmax(96px,36%) minmax(0,1fr)!important;font-size:13px!important;line-height:1.45;align-items:start}
+.spec div:first-child{border-top:0}
+.spec b{font-weight:600;color:#2b2530;overflow-wrap:anywhere}
 .pdDescB{font-size:13.5px;line-height:1.6;color:#3a3440;overflow-wrap:anywhere}
 .pdDescB h4{font-size:15px;margin:14px 0 6px;color:var(--ink);text-align:left}.pdDescB h4:first-child{margin-top:0}
 .pdDescB p{margin:0 0 10px}.pdDescB ul,.pdDescB ol{margin:0 0 10px;padding-left:18px}.pdDescB li{margin:3px 0}
@@ -1175,8 +1178,8 @@ window.addEventListener('error',function(e){__post({t:'error',m:String(e.message
  function shuf(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a}
  function esc(t){return String(t||'').replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
  function get(h){return fetch('/api/'+(window.__SFV||'2026-10')+'/graphql.json',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json','X-Shopify-Storefront-Access-Token':window.__SFT},
-   body:JSON.stringify({query:'query($h:String!){product(handle:$h){v:metafield(namespace:"custom",key:"product_videos"){value} a:metafield(namespace:"custom",key:"aplus_images"){references(first:30){nodes{... on MediaImage{image{url width height altText}}}}}}}',variables:{h:h}})})
-  .then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(j){var p=j&&j.data&&j.data.product;var out={v:[],a:[]};if(!p)return out;var v=[];try{v=JSON.parse((p.v&&p.v.value)||'[]')}catch(e){}
+   body:JSON.stringify({query:'query($h:String!){product(handle:$h){dh:descriptionHtml v:metafield(namespace:"custom",key:"product_videos"){value} a:metafield(namespace:"custom",key:"aplus_images"){references(first:30){nodes{... on MediaImage{image{url width height altText}}}}}}}',variables:{h:h}})})
+  .then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(j){var p=j&&j.data&&j.data.product;var out={v:[],a:[],dh:''};if(!p)return out;out.dh=typeof p.dh==='string'?p.dh:'';var v=[];try{v=JSON.parse((p.v&&p.v.value)||'[]')}catch(e){}
    (Array.isArray(v)?v:[]).forEach(function(u){var id=ytId(u);if(id&&out.v.indexOf(id)<0)out.v.push(id)});
    out.a=((p.a&&p.a.references&&p.a.references.nodes)||[]).map(function(n){return n&&n.image}).filter(function(im){return im&&im.url&&(im.width||0)>=600});return out})}
  function hd(e){var u='https://i.ytimg.com/vi/'+e.id+'/maxresdefault.jpg';var t=new Image();t.onload=function(){if(t.naturalWidth>=1000){e.th=u;var a=document.querySelectorAll('img[data-pvth="'+e.id+'"]');for(var i=0;i<a.length;i++)a[i].src=u}};t.src=u}
@@ -1188,11 +1191,11 @@ window.addEventListener('error',function(e){__post({t:'error',m:String(e.message
   if(d.a.length){var w=Math.min(1080,Math.ceil((window.innerWidth||390)*(window.devicePixelRatio||2)))>760?1080:720;
    h+='<div class="apl">'+d.a.map(function(im,i){return '<img src="'+esc(im.url+(im.url.indexOf('?')<0?'?':'&')+'width='+w)+'" alt="'+esc(im.altText)+'" width="'+(im.width||1080)+'" height="'+(im.height||1350)+'"'+(i>1?' loading="lazy"':'')+'>'}).join('')+'</div>'}
   return h};
- function rr(k){var d=C[k];if(d&&(d.v.length||d.a.length)&&typeof S!=='undefined'&&S.scr==='prod'&&S.prod===k&&typeof render==='function')try{render(false)}catch(e){}}
+ function rr(k,f){var d=C[k];if(d&&(f||d.v.length||d.a.length)&&typeof S!=='undefined'&&S.scr==='prod'&&S.prod===k&&typeof render==='function')try{render(false)}catch(e){}}
  function open(k){var p=(window.P||{})[k];if(!p||!p.h||!window.__SFT)return;
   if(C[k]&&C[k].done){apply(k);rr(k);return}
   if(C[k])return;C[k]={v:[],a:[],busy:1};
-  get(p.h).then(function(d){C[k]={v:d.v,a:d.a,done:1};apply(k);__post({t:'pdx',k:k,v:d.v.length,a:d.a.length});try{console.log('[pdx] '+p.h+' videos='+d.v.length+' aplus='+d.a.length)}catch(_){}rr(k)}).catch(function(e){try{console.log('[pdx] fail '+String(e&&e.message||e).slice(0,80))}catch(_){}delete C[k]})}
+  get(p.h).then(function(d){C[k]={v:d.v,a:d.a,done:1};var dx=false;try{dx=!!(d.dh&&window.__DXset&&window.__DXset(k,d.dh))}catch(_){}apply(k);__post({t:'pdx',k:k,v:d.v.length,a:d.a.length});try{console.log('[pdx] '+p.h+' videos='+d.v.length+' aplus='+d.a.length+' dx='+dx)}catch(_){}rr(k,dx)}).catch(function(e){try{console.log('[pdx] fail '+String(e&&e.message||e).slice(0,80))}catch(_){}delete C[k]})}
  function watch(){if(typeof S==='undefined')return;if(S.scr!=='videos'&&S.scr!=='prod')S.pvFront=null;
   if(S.scr==='prod'&&S.prod){if(cur!==S.prod){cur=S.prod;open(cur)}}else if(S.scr!=='videos')cur=null}
  document.addEventListener('click',function(e){if(typeof S==='undefined')return;var t=e.target.closest&&e.target.closest('[data-pvgo],.vSlide[data-vid]');if(!t)return;
@@ -1676,6 +1679,65 @@ def css_esc(t):
     return ''.join(ch if ord(ch) < 128 else '\\%06x' % ord(ch) for ch in t)
 def html_esc(t):
     return ''.join(ch if ord(ch) < 128 else '&#x%x;' % ord(ch) for ch in t)
+# 17 Dec: every live product gets its own description, specifications and "Why buy this"
+# points, read from the product's full description in Shopify (the list query only carries
+# 900 characters of plain text, so lists, tables and specs were lost and the whole block hid).
+DXBUILD = r"""window.__dxBuild=function(html,title){var out={hl:[],ov:'',spec:[],bh:''};try{
+ var E=function(t){return String(t).replace(/[&<>"'`]/g,function(c){return '&#'+c.charCodeAt(0)+';'})};
+ var cl=function(t){return String(t||'').replace(/[\u00a0\u200b\u200c\u200d\ufeff]/g,' ').replace(/\s+/g,' ').trim().replace(/^[\s\u2022\u25cf\u25aa\u25c6\u2714\u2713\u2705\u2611\u27a4\u25ba*>\u2013\u2014-]+/,'').replace(/^\d{1,2}[.)]\s+/,'').replace(/^[^\p{L}\p{N}"'(【]+/u,'').replace(/^【([^】]{2,40})】\s*/,'$1: ').trim()};
+ var shout=function(t){var a=t.replace(/[^A-Za-z]/g,''),u=t.replace(/[^A-Z]/g,'');return a.length>6&&u.length/a.length>0.6?t.toLowerCase().replace(/(^|[.!?]\s+)([a-z])/g,function(m,p,c){return p+c.toUpperCase()}):t};
+ var tc=function(k){return k.toLowerCase().replace(/(^|[\s\/(])([a-z])/g,function(m,p,c){return p+c.toUpperCase()})};
+ var BAD=/as per (stock )?availab|allow \d|manual measurement|error due|order fast|limited stock|we ship|very important|while ordering|correct size|https?:|www\.|click|buy now|order now|add to cart|whatsapp|call us|discount|coupon|\boffer\b|maxsmile|indiamart|amazon|flipkart|meesho|\brs\.?\s?\d|\u20b9|\bprice\b|cash on delivery|\bcod\b|disclaimer|note:|please note|we are|our store|seller|shipping|delivery/i;
+ var SKIPK=/^(product name|name|title|sku|model no|item code|hsn|gst|additional information|additional info|features?|key features|description|product description|note|disclaimer|highlights?|specifications?|details|product details|about|about this item|why choose.*|benefits?)$/i;
+ var KNOWN=/material|fabric|colou?r|size|weight|dimension|length|breadth|width|height|depth|capacity|volume|voltage|power|watt|battery|charging|adapter|runtime|warranty|pattern|fit|sleeve|neck|occasion|combo|pack|set of|ideal|suitable|package|contain|box|brand|model|type|shape|origin|closure|sole|usage|assembly|age|care|finish|mount|quantity|count|pieces|form|scent|flavou?r|handle|bristle|sponge|blade|motor|speed|range|display|connectivity|compatib/i;
+ var VAGUE=/^(others?|na|n\/a|none|-|as per (availability|image|picture)|colou?r as per availability|multi ?colou?r|assorted|standard|free size)$/i;
+ html=String(html||'');var isH=/<[a-z][^>]*>/i.test(html);
+ var d=new DOMParser().parseFromString(isH?html:'<p>'+html.replace(/[<>]/g,function(c){return {'<':'&lt;','>':'&gt;'}[c]}).replace(/\r?\n/g,'<br>')+'</p>','text/html').body;
+ var hasImg=!!d.querySelector('img');
+ d.querySelectorAll('script,style,iframe,img,svg,noscript,video').forEach(function(e){e.remove()});
+ var seenK={},spec=[],feats=[],prose=[];
+ var addSpec=function(k,v){k=cl(k).replace(/[:\-\u2013]+$/,'').trim();v=cl(v).replace(/^it\s+(has|contains)\s+/i,'').replace(/[,.;:\s]+$/,'');if(!k||!v||SKIPK.test(k)||VAGUE.test(v)||k.split(' ').length>4||v.length>90||BAD.test(v)||BAD.test(k))return false;if(!KNOWN.test(k)&&v.split(' ').length>=3)return false;var kk=k.toLowerCase();if(seenK[kk])return true;
+  if(/^(net )?weight$/i.test(k)&&/^\d+(\.\d+)?$/.test(v))v+=' g';if(/dimension|size/i.test(k))v=v.replace(/\s*[*x\u00d7]\s*/gi,' x ');
+  if(/^[a-z]/.test(v))v=v.charAt(0).toUpperCase()+v.slice(1);seenK[kk]=1;spec.push([tc(k),v]);return true};
+ d.querySelectorAll('tr').forEach(function(tr){var c=[].slice.call(tr.children).map(function(x){return cl(x.textContent)}).filter(Boolean);if(c.length>=2)addSpec(c[0],c.slice(1).join(' '));tr.remove()});
+ var lis=[];d.querySelectorAll('li').forEach(function(li){var t=cl(li.textContent);if(t)lis.push(t);li.textContent='';});
+ d.querySelectorAll('br').forEach(function(b){b.replaceWith('\n')});
+ d.querySelectorAll('p,div,h1,h2,h3,h4,h5,h6,ul,ol,table,section').forEach(function(e){e.append('\n')});
+ var LB=/\s((?:Product Name|Package Contains?|Package Contents?|In The Box|Material|Fabric|Colou?r|Pattern|Net Weight|Weight|Size|Fit|Sleeves? Type|Sleeve Length|Neck Type|Occasion|Combo(?:\/Set Of)?|Set Of|Pack Of|Ideal For|Suitable For|Length|Breadth|Width|Height|Dimensions?|Capacity|Brand|Power|Voltage|Wattage|Battery|Warranty|Country Of Origin|Additional Information|Shape|Model|Usage|Type)\s*[:\-\u2013])/g;
+ var lines=d.textContent.replace(LB,'\n$1').split(/\n+/).map(cl).filter(Boolean);
+ var TT=String(title||'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(function(w){return w.length>2});
+ var likeTitle=function(t){var w=t.toLowerCase().replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(function(x){return x.length>2});if(!w.length||!TT.length)return false;var n=w.filter(function(x){return TT.indexOf(x)>=0}).length;return n/w.length>=0.7};
+ var take=function(t){t=shout(cl(t)).replace(/^([^–:]{3,40}?)\s[–—-]\s+/,'$1: ').replace(/^([A-Z][A-Z' &]{3,40}[A-Z])(?=[:\s])/,function(m){return m.charAt(0)+m.slice(1).toLowerCase()});if(/^(combo|dimensions?|colou?r|weight|size|package contains?|set of|pack of)\b/i.test(t))return;if(t.length>150){var m=t.match(/^.{25,150}?[.!;](?=\s|$)/);if(m)t=m[0];else{var c=t.slice(0,150).lastIndexOf(', ');if(c<40)return;t=t.slice(0,c)}}t=t.replace(/[.;,\s]+$/,'');if(t.length<18||t.length>150||BAD.test(t)||/[?!:]$/.test(t)||/^[a-z]/.test(t)||likeTitle(t)||/^(welcome|introducing|discover|presenting)\b/i.test(t))return;if(feats.some(function(f){return f.toLowerCase()===t.toLowerCase()}))return;feats.push(t)};
+ var lead=function(k,v){k=shout(cl(k));v=shout(cl(v));if(VAGUE.test(v)||BAD.test(k))return;var m=v.match(/^.{12,140}?[.!;](?=\s|$)/);v=(m?m[0]:v).replace(/[.\s]+$/,'');if(k.split(' ').length<=6&&v.length>=12)take(k.charAt(0).toUpperCase()+k.slice(1).toLowerCase()+': '+v)};
+ lis.forEach(function(t){var m=t.match(/^([^:]{2,40}?)\s*[:\-\u2013]\s+(.+)$/);if(m&&m[2].length<=40&&addSpec(m[1],m[2]))return;if(m&&m[2].length>40)lead(m[1],m[2]);else take(t)});
+ lines.forEach(function(t){var m=t.match(/^([A-Za-z][A-Za-z0-9 \/&()'.,]{1,40}?)\s*(?::|\s[-\u2013]\s)\s*(.*)$/);
+  if(m){var k=m[1],v=m[2];if(!v||VAGUE.test(cl(v).replace(/[,.;\s]+$/,''))||BAD.test(v)){return}if(v.length<=60&&k.split(' ').length<=4&&addSpec(k,v))return;if(SKIPK.test(cl(k))){if(v.length>40)prose.push(v);return}if(v.length>30){lead(k,v);return}}
+  if(t.length>=25)prose.push(t)});
+ if(feats.length<4)prose.forEach(function(t){t.split(/(?<=[.!])\s+/).forEach(function(x){if(feats.length<6)take(x)})});
+ if(feats.length<2){var add=[];spec.forEach(function(p){var k=p[0].toLowerCase(),v=p[1];
+   if(/combo|pack of|set of/.test(k))add.push(/pack|set|piece/i.test(v)?v:'Pack of '+v);else if(/package|in the box/.test(k))add.push('In the box: '+v.charAt(0).toLowerCase()+v.slice(1));else if(/material|fabric/.test(k))add.push('Made of '+v.toLowerCase());else if(k==='fit')add.push(v+' fit');else if(/ideal for|suitable for/.test(k))add.push('Made for '+v.toLowerCase());else if(k==='occasion')add.push('Good for '+v.toLowerCase()+' use');else if(/sleeve|neck/.test(k))add.push(new RegExp(k.replace(/ type$/,'').replace(/s$/,''),'i').test(v)?v:v+' '+k.replace(/ type$/,''))});
+   add.forEach(function(x){if(feats.length<4&&feats.indexOf(x)<0)feats.push(x)})}
+ out.hl=feats.length>=2?feats.slice(0,5).map(E):[];out.spec=spec.slice(0,12).map(function(p){return [E(p[0]),E(p[1])]});
+ var pl=prose.join(' ').length+lis.join(' ').length;out.bh=(pl>=300||(hasImg&&pl>=60)||lis.length>5)?html.slice(0,60000):'';
+ if(!out.hl.length&&!out.bh&&!out.spec.length){var tx=cl(d.textContent);if(tx.length>20)out.ov=E(tx.length>460?tx.slice(0,460).replace(/\s\S*$/,'')+'...':tx)}
+}catch(e){}return out};
+window.__DXset=function(k,h){if(typeof P==='undefined'||!P[k]||!P[k].live||!h)return false;var x=window.__dxBuild(h,P[k].n);if(!x.hl.length&&!x.spec.length&&!x.bh&&!x.ov)return false;DX[k]=x;return true};
+"""
+must("const descBox=h=>", DXBUILD + "const descBox=h=>")
+_n = len(re.findall(r"DX\[k\]=\{hl:\(li\.length\?li:.*?bh:String\(p\.body_html\|\|''\)\.slice\(0,60000\)\}", s))
+assert _n == 1, ('dx line', _n)
+s = re.sub(r"DX\[k\]=\{hl:\(li\.length\?li:.*?bh:String\(p\.body_html\|\|''\)\.slice\(0,60000\)\}", "DX[k]=window.__dxBuild(p.body_html||'',p.title)", s)
+must("(DX[k]&&DX[k].hl.length?Object.assign({story:[]},DX[k]):null)",
+     "(DX[k]&&(DX[k].hl.length||DX[k].spec.length||DX[k].bh||DX[k].ov)?Object.assign({story:[]},DX[k]):null)")
+must("""${D?`<div class="box"><h5>Highlights</h5><div class="hl">${D.hl.map(h=>`<div>${ic('check')}<span>${h}</span></div>`).join('')}</div>
+  ${D.bh?'':(D.ov?`<p class="ov">${D.ov}</p>`:'')}<div class="spec">${D.spec.map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('')}</div></div>""",
+     """${D?`${D.hl.length?`<div class="box"><h5>Why buy this</h5><div class="hl">${D.hl.map(h=>`<div>${ic('check')}<span>${h}</span></div>`).join('')}</div>${!D.bh&&D.ov?`<p class="ov">${D.ov}</p>`:''}</div>`:(!D.bh&&D.ov?`<div class="box"><h5>About this product</h5><p class="ov">${D.ov}</p></div>`:'')}
+  ${D.spec.length?`<div class="box"><h5>Specifications</h5><div class="spec">${D.spec.map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('')}</div></div>`:''}""")
+# description pictures: store pictures only, asked at full width, and dropped when they would look soft
+must("""return /^https:\\/\\/[^"'\\s<>]+$/.test(u)?`<img src="${u}" alt="" loading="lazy">`:''}""",
+     """if(!/^https:\\/\\/(cdn\\.shopify\\.com|maxsmile\\.in\\/cdn)\\/[^"'\\s<>]+$/.test(u))return '';const u2=u.replace(/_(\\d+x\\d*|\\d*x\\d+)(?=\\.[a-z]{3,4}(\\?|$))/i,'').replace(/([?&])width=\\d+/,'$1');return `<img src="${u2}${u2.indexOf('?')<0?'?':'&'}width=1080" alt="" loading="lazy" data-dimg>`}""")
+must("const descBox=h=>", """document.addEventListener('load',e=>{const t=e.target;if(t&&t.hasAttribute&&t.hasAttribute('data-dimg')&&t.naturalWidth<500)t.remove()},true);document.addEventListener('error',e=>{const t=e.target;if(t&&t.hasAttribute&&t.hasAttribute('data-dimg'))t.remove()},true);
+const descBox=h=>""")
 # Readability (16 Dec QA, read as a 50-year-old buyer would): only the smallest text grows a
 # little; text of 12px and up is left exactly as designed.
 def _fs(m):
