@@ -133,6 +133,7 @@ export default function AppWebView() {
     else if (m.t === 'open' && typeof m.url === 'string' && canOpen(m.url)) Linking.openURL(m.url).catch(() => {});
     else if (m.t === 'backResult' && !m.handled) BackHandler.exitApp();
     else if (m.t === 'account') setAcct(typeof m.path === 'string' ? m.path : '/orders');
+    else if (m.t === 'pdx') console.log('[pdx] ' + JSON.stringify(m).slice(0, 300));
     else if (m.t === 'catalog') console.log('[catalog] ' + JSON.stringify({ count: m.count, live: m.live, oos: m.oos, noimg: m.noimg, dup: m.dup, added: m.added, seen: m.seen, pages: m.pages, src: m.src, done: m.done, error: m.error }));
     else if (m.t === 'checkout' && Array.isArray(m.lines) && m.lines.length) setCo({ lines: m.lines.slice(0, 50), dc: typeof m.dc === 'string' && /^[A-Z0-9-]{4,40}$/.test(m.dc) ? m.dc : firstCode.current });
   }, []);

@@ -1193,10 +1193,10 @@ window.addEventListener('error',function(e){__post({t:'error',m:String(e.message
   return h};
  function rr(k,f){var d=C[k];if(d&&(f||d.v.length||d.a.length)&&typeof S!=='undefined'&&S.scr==='prod'&&S.prod===k&&typeof render==='function')try{render(false)}catch(e){}}
  function hh(k){var p=(window.P||{})[k];if(p&&p.h)return p.h;var v=window.__VID&&Object.prototype.hasOwnProperty.call(window.__VID,k)?window.__VID[k]:null;return v&&typeof v.h==='string'?v.h:''}
- function open(k){var p=(window.P||{})[k],h=hh(k);if(!p||!h||!window.__SFT)return;
+ function open(k){var p=(window.P||{})[k],h=hh(k);if(!p||!h||!window.__SFT){__post({t:'pdx',k:String(k).slice(0,40),why:!p?'noP':!h?'noH':'noSFT'});return}
   if(C[k]&&C[k].done){apply(k);rr(k);return}
   if(C[k])return;C[k]={v:[],a:[],busy:1};
-  get(h).then(function(d){C[k]={v:d.v,a:d.a,done:1};var dx=false;try{dx=!!(p.live&&d.dh&&window.__DXset&&window.__DXset(k,d.dh))}catch(_){}apply(k);__post({t:'pdx',k:k,v:d.v.length,a:d.a.length});try{console.log('[pdx] '+h+' videos='+d.v.length+' aplus='+d.a.length+' dx='+dx)}catch(_){}rr(k,dx)}).catch(function(e){try{console.log('[pdx] fail '+String(e&&e.message||e).slice(0,80))}catch(_){}delete C[k]})}
+  get(h).then(function(d){C[k]={v:d.v,a:d.a,done:1};var dx=false;try{dx=!!(p.live&&d.dh&&window.__DXset&&window.__DXset(k,d.dh))}catch(_){}apply(k);__post({t:'pdx',k:String(k).slice(0,40),v:d.v.length,a:d.a.length,dx:dx,h:document.querySelectorAll('.pvB,.apl').length});setTimeout(function(){__post({t:'pdx',k:String(k).slice(0,40),late:document.querySelectorAll('.pvB,.apl').length,scr:typeof S!=='undefined'?S.scr+':'+S.prod:''})},1500);try{console.log('[pdx] '+h+' videos='+d.v.length+' aplus='+d.a.length+' dx='+dx)}catch(_){}rr(k,dx)}).catch(function(e){var m=String(e&&e.message||e).slice(0,80);__post({t:'pdx',k:String(k).slice(0,40),why:'fail '+m});try{console.log('[pdx] fail '+m)}catch(_){}delete C[k]})}
  function watch(){if(typeof S==='undefined')return;if(S.scr!=='videos'&&S.scr!=='prod')S.pvFront=null;
   if(S.scr==='prod'&&S.prod){if(cur!==S.prod){cur=S.prod;open(cur)}}else if(S.scr!=='videos')cur=null}
  document.addEventListener('click',function(e){if(typeof S==='undefined')return;var t=e.target.closest&&e.target.closest('[data-pvgo],.vSlide[data-vid]');if(!t)return;
