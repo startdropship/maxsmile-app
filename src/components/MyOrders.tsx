@@ -211,21 +211,11 @@ function OrderCard({ o, onOpen }: { o: Order; onOpen: () => void }) {
           </View>
         </View>
       ))}
-      {o.tracks.map((t, i) => (
-        <Pressable
-          key={i}
-          style={s.track}
-          disabled={!t.url}
-          onPress={() => t.url && Linking.openURL(t.url).catch(() => {})}
-          accessibilityRole={t.url ? 'link' : undefined}
-        >
-          <Text style={s.trackT} numberOfLines={1}>
-            {t.url ? 'Track parcel' : 'Tracking'}
-            {t.company ? ` · ${t.company}` : ''}
-            {t.number ? ` · ${t.number}` : ''}
-          </Text>
-        </Pressable>
-      ))}
+      {!/deliver|cancel/i.test(o.status.label) && o.tracks.length ? (
+        <Text style={[s.muted, { marginTop: 10 }]} numberOfLines={1}>
+          {[o.tracks[0].company, o.tracks[0].number ? `tracking no. ${o.tracks[0].number}` : ''].filter(Boolean).join(', ')}
+        </Text>
+      ) : null}
       <View style={s.more}>
         <Text style={s.moreT}>View order details</Text>
         <Chevron size={7} color="#ca0914" />
@@ -255,7 +245,7 @@ const s = StyleSheet.create({
   wait: { backgroundColor: '#fff1c9', color: '#7a4b00' },
   bad: { backgroundColor: '#ffe1dc', color: '#9b1c1c' },
   item: { flexDirection: 'row', alignItems: 'center', marginTop: 12, gap: 12 },
-  img: { width: 52, height: 52, borderRadius: 10, backgroundColor: '#f3efeb' },
+  img: { width: 52, height: 52, borderRadius: 10, backgroundColor: '#fff', borderWidth: StyleSheet.hairlineWidth, borderColor: '#e6e0db' },
   imgPh: { borderWidth: StyleSheet.hairlineWidth, borderColor: '#e6e0db' },
   itN: { fontSize: 14, color: '#18141d', fontWeight: '600' },
   track: { marginTop: 12, borderRadius: 10, borderWidth: 1, borderColor: '#ca0914', paddingVertical: 10, paddingHorizontal: 12, alignItems: 'center' },

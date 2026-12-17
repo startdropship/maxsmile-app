@@ -101,7 +101,12 @@ export default function OrderDetail({ order, onClose, onBuyAgain }: { order: Ord
                 <Text style={s.h}>{o.status.label}</Text>
                 {o.eta && !o.detail.cancelled && o.status.label !== 'Delivered' ? <Text style={s.eta}>Arrives by {o.eta}</Text> : null}
               </View>
-              <Text style={s.sub}>Placed on {o.detail.placedAt || o.date}</Text>
+              <Text style={s.sub}>
+                {(() => {
+                  const dv = o.detail.steps.find((x) => x.label === 'Delivered' && x.done && x.at);
+                  return dv ? `Delivered on ${dv.at}` : `Placed on ${o.detail.placedAt || o.date}`;
+                })()}
+              </Text>
               <View style={s.steps}>
                 {o.detail.steps.map((st, i) => {
                   const last = i === o.detail.steps.length - 1;
@@ -128,11 +133,12 @@ export default function OrderDetail({ order, onClose, onBuyAgain }: { order: Ord
               {o.tracks.length ? (
                 o.tracks.map((t, i) => (
                   <Pressable key={i} style={s.trackBtn} disabled={!t.url} onPress={() => t.url && Linking.openURL(t.url).catch(() => {})} accessibilityRole={t.url ? 'link' : undefined}>
-                                        <Text style={s.trackT} numberOfLines={1}>
-                      {t.url ? 'Track parcel' : 'Tracking number'}
-                      {t.company ? ` · ${t.company}` : ''}
-                      {t.number ? ` · ${t.number}` : ''}
-                    </Text>
+                                        <Text style={s.trackT}>{t.url ? 'Track parcel' : 'Tracking number'}</Text>
+                    {t.company || t.number ? (
+                      <Text style={s.trackS} numberOfLines={1} selectable>
+                        {[t.company, t.number ? `tracking no. ${t.number}` : ''].filter(Boolean).join(', ')}
+                      </Text>
+                    ) : null}
                   </Pressable>
                 ))
               ) : !o.detail.cancelled ? (
@@ -146,7 +152,7 @@ export default function OrderDetail({ order, onClose, onBuyAgain }: { order: Ord
             <View style={s.card}>
               {o.items.map((it, i) => (
                 <View key={i} style={[s.item, i > 0 && s.sep]}>
-                  {it.image ? <Image source={{ uri: it.image }} style={s.img} contentFit="cover" transition={150} /> : <View style={[s.img, s.imgPh]} />}
+                  {it.image ? <Image source={{ uri: it.image }} style={s.img} contentFit="contain" transition={150} /> : <View style={[s.img, s.imgPh]} />}
                   <View style={{ flex: 1 }}>
                     <Text style={s.itN} numberOfLines={2}>
                       {it.name}
@@ -157,7 +163,7 @@ export default function OrderDetail({ order, onClose, onBuyAgain }: { order: Ord
                       {it.unit && it.qty > 1 ? ` · ${it.unit} each` : ''}
                     </Text>
                     {it.handle && onBuyAgain ? (
-                      <Pressable onPress={() => onBuyAgain(it.handle)} hitSlop={8} accessibilityRole="button">
+                      <Pressable onPress={() => onBuyAgain(it.handle)} hitSlop={6} style={s.againB} accessibilityRole="button">
                         <Text style={s.again}>Buy again</Text>
                       </Pressable>
                     ) : null}
@@ -200,12 +206,12 @@ export default function OrderDetail({ order, onClose, onBuyAgain }: { order: Ord
             </View>
 
             <View style={s.actions}>
-              <Pressable style={s.btn} onPress={invoice} disabled={busy} accessibilityRole="button">
-                {busy ? <ActivityIndicator color="#fff" /> : null}
-                <Text style={s.btnT}>Download invoice</Text>
+              <Pressable style={s.btn2} onPress={invoice} disabled={busy} accessibilityRole="button">
+                {busy ? <ActivityIndicator color={RED} /> : null}
+                <Text style={s.btn2T}>Download invoice</Text>
               </Pressable>
-              <Pressable style={s.btn2} onPress={help} accessibilityRole="button">
-                                <Text style={s.btn2T}>Need help with this order</Text>
+              <Pressable style={s.btn3} onPress={help} accessibilityRole="button">
+                                <Text style={s.btn3T}>Need help with this order</Text>
               </Pressable>
               {msg ? <Text style={s.err}>{msg}</Text> : null}
             </View>
@@ -247,17 +253,19 @@ const s = StyleSheet.create({
   dim: { color: '#9b939f', fontWeight: '500' },
   stepA: { fontSize: 12.5, color: SUB, marginTop: 2 },
   note: { fontSize: 13.5, color: '#7a2a22', backgroundColor: '#fff3f1', borderRadius: 10, padding: 12, marginTop: 4, lineHeight: 19 },
-  trackBtn: { marginTop: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 10, borderWidth: 1, borderColor: RED, paddingVertical: 11, paddingHorizontal: 12 },
+  trackBtn: { marginTop: 12, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 10, borderWidth: 1, borderColor: RED, paddingVertical: 11, paddingHorizontal: 12 },
   trackT: { color: RED, fontWeight: '700', fontSize: 14 },
+  trackS: { color: SUB, fontSize: 12.5 },
   muted: { fontSize: 13, color: SUB, marginTop: 4, lineHeight: 18 },
-  sec: { fontSize: 13, fontWeight: '700', color: SUB, letterSpacing: 0.3, marginBottom: 8, marginLeft: 4 },
+  sec: { fontSize: 13, fontWeight: '700', color: SUB, letterSpacing: 0.3, marginBottom: 8 },
   item: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 4 },
   sep: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: LINE, paddingTop: 14, marginTop: 10 },
-  img: { width: 64, height: 64, borderRadius: 10, backgroundColor: '#f3efeb' },
+  img: { width: 64, height: 64, borderRadius: 10, backgroundColor: '#fff', borderWidth: StyleSheet.hairlineWidth, borderColor: '#e6e0db' },
   imgPh: { borderWidth: StyleSheet.hairlineWidth, borderColor: '#e6e0db' },
   itN: { fontSize: 14.5, color: INK, fontWeight: '600', lineHeight: 19 },
   price: { fontSize: 14.5, fontWeight: '700', color: INK },
-  again: { color: RED, fontWeight: '700', fontSize: 13.5, marginTop: 8 },
+  againB: { alignSelf: 'flex-start', marginTop: 10, borderWidth: 1, borderColor: RED, borderRadius: 8, paddingHorizontal: 14, height: 34, justifyContent: 'center' },
+  again: { color: RED, fontWeight: '700', fontSize: 13.5 },
   txt: { fontSize: 14.5, color: INK, lineHeight: 21 },
   green: { color: '#1f8a4c', fontWeight: '600' },
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: LINE, marginTop: 8, paddingTop: 12 },
@@ -270,6 +278,8 @@ const s = StyleSheet.create({
   btnT: { color: '#fff', fontWeight: '700', fontSize: 15.5 },
   btn2: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#fff', borderRadius: 12, paddingVertical: 14, borderWidth: 1, borderColor: RED },
   btn2T: { color: RED, fontWeight: '700', fontSize: 15.5 },
+  btn3: { alignItems: 'center', justifyContent: 'center', borderRadius: 12, paddingVertical: 14, borderWidth: 1, borderColor: '#d9d2cc', backgroundColor: '#fff' },
+  btn3T: { color: INK, fontWeight: '600', fontSize: 15.5 },
   err: { fontSize: 13, color: '#b3261e', textAlign: 'center' },
 });
 

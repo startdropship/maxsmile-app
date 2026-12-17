@@ -1,3 +1,4 @@
+import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -62,8 +63,9 @@ export default function AccountSheet({ path, onClose, onBuyAgain, openId }: { pa
   }, []);
 
   return (
-    <Modal visible={!!path} animationType="slide" presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'} onRequestClose={onClose}>
+    <Modal visible={!!path} animationType="slide" presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'} statusBarTranslucent onRequestClose={onClose}>
       <View style={[s.root, { paddingTop: Platform.OS === 'ios' ? 0 : insets.top }]}>
+        <StatusBar style="dark" />
         <View style={s.head}>
           <View style={s.titleBox}>
             <Text style={s.title}>My orders</Text>
