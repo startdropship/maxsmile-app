@@ -30,6 +30,7 @@ run(){ name=$1; q=$2
   for i in $(seq 1 ${3:-4}); do sleep ${4:-20}; cap "shots/and_${name}_$i.png"; done; }
 if [ "${FOCUS:-}" = 1 ]; then . tools/emu/focus.sh; exit 0; fi
 if [ "${FOCUS:-}" = 2 ]; then . tools/emu/catalog.sh; exit 0; fi
+if [ "${FOCUS:-}" = 4 ]; then . tools/emu/pdx.sh; exit 0; fi
 case "${FOCUS:-}" in 3*) HIDE="${FOCUS#3}"; . tools/emu/allprobe.sh; exit 0;; esac
 run home "" 6 20
 echo "==TOP"; timeout 20 adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | head -3

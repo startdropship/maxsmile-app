@@ -1190,7 +1190,7 @@ window.addEventListener('error',function(e){__post({t:'error',m:String(e.message
  function open(k){var p=(window.P||{})[k];if(!p||!p.h||!window.__SFT)return;
   if(C[k]&&C[k].done){apply(k);rr(k);return}
   if(C[k])return;C[k]={v:[],a:[],busy:1};
-  get(p.h).then(function(d){C[k]={v:d.v,a:d.a,done:1};apply(k);__post({t:'pdx',k:k,v:d.v.length,a:d.a.length});rr(k)}).catch(function(e){delete C[k]})}
+  get(p.h).then(function(d){C[k]={v:d.v,a:d.a,done:1};apply(k);__post({t:'pdx',k:k,v:d.v.length,a:d.a.length});try{console.log('[pdx] '+p.h+' videos='+d.v.length+' aplus='+d.a.length)}catch(_){}rr(k)}).catch(function(e){try{console.log('[pdx] fail '+String(e&&e.message||e).slice(0,80))}catch(_){}delete C[k]})}
  function watch(){if(typeof S==='undefined')return;if(S.scr!=='videos'&&S.scr!=='prod')S.pvFront=null;
   if(S.scr==='prod'&&S.prod){if(cur!==S.prod){cur=S.prod;open(cur)}}else if(S.scr!=='videos')cur=null}
  document.addEventListener('click',function(e){if(typeof S==='undefined')return;var t=e.target.closest&&e.target.closest('[data-pvgo],.vSlide[data-vid]');if(!t)return;
