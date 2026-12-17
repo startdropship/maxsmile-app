@@ -85,6 +85,12 @@ export function sessionOf(req) {
 export const newSession = (customerId, days = 90) => sign({ k: 'session', c: String(customerId), exp: Date.now() + days * 864e5 });
 
 // Indian mobile numbers only, written as +91 and ten digits starting 6 to 9.
+// A plain email address, lower-cased, or ''
+export function emailOf(v) {
+  const e = String(v || '').trim().toLowerCase();
+  return e.length <= 120 && /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(e) ? e : '';
+}
+
 export function indianMobile(v) {
   const d = String(v || '').replace(/[\s()-]/g, '');
   const m = /^(?:\+?91|0)?([6-9]\d{9})$/.exec(d);

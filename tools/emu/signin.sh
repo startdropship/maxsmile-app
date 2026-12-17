@@ -19,6 +19,16 @@ burst slide 4; sleep 2; cap shots/and_si_code.png
 tapEdit; sleep 1; adb shell input text 111; sleep 1; cap shots/and_si_three.png
 adb shell input text 111; burst wrong 3; sleep 2; cap shots/and_si_wrongafter.png
 tapEdit; adb shell input text 482913; burst right 3; sleep 2; cap shots/and_si_right.png
+# Email way: reopen, switch to the Email tab, type an address, send, wrong then right code.
+adb shell am force-stop host.exp.exponent || true; sleep 2
+adb shell "am start -a android.intent.action.VIEW -d 'exp://u.expo.dev/$PID/group/$GROUP/--/?sid=phone' host.exp.exponent" || true
+sleep 12; cont; sleep 6; cap shots/and_si_m0.png
+tapText "Email" || echo "no email tab"; burst tab 3; sleep 1; cap shots/and_si_mail.png
+tapEdit; sleep 1; adb shell input text "akshay.test@example.com"; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 1; cap shots/and_si_mailtyped.png
+tapText "Email me a code" || echo "no email send button"
+burst mslide 3; sleep 2; cap shots/and_si_mcode.png
+tapEdit; sleep 1; adb shell input text 111111; burst mwrong 2; sleep 2; cap shots/and_si_mwrong.png
+tapEdit; adb shell input text 482913; sleep 3; cap shots/and_si_mright.png
 echo "==SIGNIN LOG"; timeout 30 adb logcat -d | grep -iE "ReactNativeJS.*(error|warn)|signin" | tail -15
 adb shell am force-stop host.exp.exponent || true
 echo "==ALIVE"; adb shell getprop sys.boot_completed || echo "emulator gone"

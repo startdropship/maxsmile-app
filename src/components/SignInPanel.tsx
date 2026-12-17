@@ -28,7 +28,10 @@ import {
   signInDemo,
   signInWays,
   signInWithGoogle,
-  verifyWhatsAppCode,
+  emailOf,
+  sendEmailCode,
+  verifyCode,
+  type Ways,
 } from "../lib/msAuth";
 
 type Step = "phone" | "code";
@@ -159,10 +162,9 @@ export default function SignInPanel({ onDone }: { onDone: () => void }) {
   const [ok, setOk] = useState(false);
   const [canPaste, setCanPaste] = useState(false);
   const [still, setStill] = useState(false);
-  const [ways, setWays] = useState<{
-    whatsapp: boolean;
-    google: boolean;
-  } | null>(null);
+  const [ways, setWays] = useState<Ways | null>(null);
+  const [via, setVia] = useState<"wa" | "mail">("wa");
+  const [email, setEmail] = useState("");
   const alive = useRef(true);
   const codeRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
@@ -171,14 +173,19 @@ export default function SignInPanel({ onDone }: { onDone: () => void }) {
       .then((r) => alive.current && setStill(r))
       .catch(() => {});
     if (DEMO) {
-      setWays({ whatsapp: true, google: true });
+      setWays({ whatsapp: true, email: true, google: true });
       if (DEMO === "code") {
         setPhone("9876543210");
         setTicket("demo");
         setWait(30);
         setStep("code");
       }
-    } else signInWays().then((w) => alive.current && setWays(w));
+    } else
+      signInWays().then((w) => {
+        if (!alive.current) return;
+        setWays(w);
+        if (!w.whatsapp && w.email) setVia("mail");
+      });
     return () => {
       alive.current = false;
     };
@@ -264,12 +271,16 @@ export default function SignInPanel({ onDone }: { onDone: () => void }) {
     ).start();
   }, [shake, still]);
 
-  const valid = !!indianMobile(phone);
+  const mail = via === "mail";
+  const valid = mail ? !!emailOf(email) : !!indianMobile(phone);
+  const askFor = mail
+    ? "Enter the email you order with."
+    : "Enter your 10-digit mobile number.";
 
   const send = useCallback(async () => {
     setNote("");
-    if (!indianMobile(phone)) {
-      setNote("Enter your 10-digit mobile number.");
+    if (!valid) {
+      setNote(askFor);
       return;
     }
     setBusy("send");
@@ -277,7 +288,9 @@ export default function SignInPanel({ onDone }: { onDone: () => void }) {
       ? await new Promise((res) =>
           setTimeout(() => res({ ok: true, ticket: "demo" } as never), 700),
         )
-      : await sendWhatsAppCode(phone);
+      : mail
+        ? await sendEmailCode(email)
+        : await sendWhatsAppCode(phone);
     if (!alive.current) return;
     setBusy("");
     if (r.ok) {
@@ -289,16 +302,15 @@ export default function SignInPanel({ onDone }: { onDone: () => void }) {
       else go("code", () => setTimeout(() => codeRef.current?.focus(), 120));
     } else if (r.reason === "wait")
       setNote("Too many tries. Please wait a few minutes and try again.");
-    else if (r.reason === "phone")
-      setNote("Enter your 10-digit mobile number.");
+    else if (r.reason === "phone" || r.reason === "email") setNote(askFor);
     else setNote("We couldn't send the code. Please try again.");
-  }, [phone, step, go]);
+  }, [phone, email, mail, valid, askFor, step, go]);
 
   const verify = useCallback(
     async (c: string) => {
       setNote("");
       setBusy("verify");
-      const r: Awaited<ReturnType<typeof verifyWhatsAppCode>> = DEMO
+      const r: Awaited<ReturnType<typeof verifyCode>> = DEMO
         ? await new Promise((res) =>
             setTimeout(
               () =>
@@ -310,7 +322,7 @@ export default function SignInPanel({ onDone }: { onDone: () => void }) {
               800,
             ),
           )
-        : await verifyWhatsAppCode(ticket, c);
+        : await verifyCode(ticket, c);
       if (DEMO && r.ok) {
         setOk(true);
         return;
@@ -325,7 +337,11 @@ export default function SignInPanel({ onDone }: { onDone: () => void }) {
       setBad(true);
       doShake();
       if (r.reason === "code") {
-        setNote("That code isn't right. Check WhatsApp and try again.");
+        setNote(
+          mail
+            ? "That code isn't right. Check the email and try again."
+            : "That code isn't right. Check WhatsApp and try again.",
+        );
         setTimeout(() => {
           if (!alive.current) return;
           setCode("");
@@ -336,7 +352,7 @@ export default function SignInPanel({ onDone }: { onDone: () => void }) {
         setNote("Too many tries. Ask for a new code.");
       else setNote("We couldn't sign you in. Please try again.");
     },
-    [ticket, onDone, doShake, still],
+    [ticket, onDone, doShake, still, mail],
   );
 
   const google = useCallback(async () => {
@@ -375,12 +391,16 @@ export default function SignInPanel({ onDone }: { onDone: () => void }) {
         setCanPaste(!!c);
         if (c && (fromTap || code.length === 0)) onCode(c);
         else if (fromTap)
-          setNote("Copy the 6-digit code in WhatsApp, then tap Paste.");
+          setNote(
+            mail
+              ? "Copy the 6-digit code from the email, then tap Paste."
+              : "Copy the 6-digit code in WhatsApp, then tap Paste.",
+          );
       } catch {
         /* nothing copied, or reading was refused */
       }
     },
-    [code.length, onCode],
+    [code.length, onCode, mail],
   );
   useEffect(() => {
     if (step !== "code") return;
@@ -412,7 +432,31 @@ export default function SignInPanel({ onDone }: { onDone: () => void }) {
     [sheet],
   );
   const stepStyle = { opacity: fade, transform: [{ translateX: slide }] };
-  const shown = indianMobile(phone).replace("+91", "+91 ");
+  const shown = mail
+    ? emailOf(email)
+    : indianMobile(phone).replace("+91", "+91 ");
+  const codeWay = !!ways && (ways.whatsapp || ways.email);
+  const both = !!ways && ways.whatsapp && ways.email;
+
+  // Mobile or email: a pill slides under the chosen tab.
+  const [tabW, setTabW] = useState(0);
+  const pill = useRef(new Animated.Value(0)).current;
+  const pick = useCallback(
+    (v: "wa" | "mail") => {
+      if (v === via) return;
+      setNote("");
+      setVia(v);
+      if (still) pill.setValue(v === "mail" ? 1 : 0);
+      else
+        Animated.spring(pill, {
+          toValue: v === "mail" ? 1 : 0,
+          useNativeDriver: ND,
+          damping: 20,
+          stiffness: 220,
+        }).start();
+    },
+    [via, pill, still],
+  );
 
   return (
     <KeyboardAvoidingView
@@ -442,36 +486,103 @@ export default function SignInPanel({ onDone }: { onDone: () => void }) {
             </Animated.View>
             <Animated.View style={part(2)}>
               <Text style={s.p}>
-                {!ways.whatsapp
+                {!codeWay
                   ? "Use the Google account you order with."
-                  : step === "phone"
-                    ? "Use the mobile number you order with. We'll send a code on WhatsApp."
-                    : `Sent on WhatsApp to ${shown}`}
+                  : step === "code"
+                    ? mail
+                      ? `Sent to ${shown}`
+                      : `Sent on WhatsApp to ${shown}`
+                    : mail
+                      ? "Use the email you order with. We'll send you a 6-digit code."
+                      : "Use the mobile number you order with. We'll send a code on WhatsApp."}
               </Text>
             </Animated.View>
 
-            {ways.whatsapp && step === "phone" ? (
+            {codeWay && step === "phone" ? (
               <Animated.View style={part(3)}>
-                <View style={s.field}>
-                  <Text style={s.cc}>+91</Text>
-                  <View style={s.sep} />
-                  <TextInput
-                    style={s.input}
-                    value={phone}
-                    onChangeText={(v) =>
-                      setPhone(v.replace(/[^\d]/g, "").slice(0, 10))
+                {both ? (
+                  <View
+                    style={s.tabs}
+                    onLayout={(e) =>
+                      setTabW((e.nativeEvent.layout.width - 8) / 2)
                     }
-                    keyboardType="phone-pad"
-                    textContentType="telephoneNumber"
-                    autoComplete="tel"
-                    placeholder="Mobile number"
-                    placeholderTextColor="#9a929f"
-                    maxLength={10}
-                    returnKeyType="done"
-                    onSubmitEditing={send}
-                    accessibilityLabel="Mobile number"
-                  />
-                </View>
+                    accessibilityRole="tablist"
+                  >
+                    {tabW > 0 ? (
+                      <Animated.View
+                        style={[
+                          s.thumb,
+                          {
+                            width: tabW,
+                            transform: [
+                              {
+                                translateX: pill.interpolate({
+                                  inputRange: [0, 1],
+                                  outputRange: [0, tabW],
+                                }),
+                              },
+                            ],
+                          },
+                        ]}
+                      />
+                    ) : null}
+                    {(["wa", "mail"] as const).map((v) => (
+                      <Pressable
+                        key={v}
+                        style={s.tab}
+                        onPress={() => pick(v)}
+                        accessibilityRole="tab"
+                        accessibilityState={{ selected: via === v }}
+                      >
+                        <Text style={[s.tabT, via === v && s.tabOn]}>
+                          {v === "wa" ? "Mobile number" : "Email"}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                ) : null}
+                {mail ? (
+                  <View style={s.field}>
+                    <TextInput
+                      style={[s.input, s.inputMail]}
+                      value={email}
+                      onChangeText={(v) =>
+                        setEmail(v.replace(/\s/g, "").slice(0, 120))
+                      }
+                      keyboardType="email-address"
+                      textContentType="emailAddress"
+                      autoComplete="email"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      placeholder="Email address"
+                      placeholderTextColor="#9a929f"
+                      returnKeyType="done"
+                      onSubmitEditing={send}
+                      accessibilityLabel="Email address"
+                    />
+                  </View>
+                ) : (
+                  <View style={s.field}>
+                    <Text style={s.cc}>+91</Text>
+                    <View style={s.sep} />
+                    <TextInput
+                      style={s.input}
+                      value={phone}
+                      onChangeText={(v) =>
+                        setPhone(v.replace(/[^\d]/g, "").slice(0, 10))
+                      }
+                      keyboardType="phone-pad"
+                      textContentType="telephoneNumber"
+                      autoComplete="tel"
+                      placeholder="Mobile number"
+                      placeholderTextColor="#9a929f"
+                      maxLength={10}
+                      returnKeyType="done"
+                      onSubmitEditing={send}
+                      accessibilityLabel="Mobile number"
+                    />
+                  </View>
+                )}
                 <Pressable
                   style={({ pressed }) => [
                     s.btn,
@@ -485,13 +596,15 @@ export default function SignInPanel({ onDone }: { onDone: () => void }) {
                   {busy === "send" ? (
                     <ActivityIndicator color="#fff" />
                   ) : (
-                    <Text style={s.btnT}>Get code on WhatsApp</Text>
+                    <Text style={s.btnT}>
+                      {mail ? "Email me a code" : "Get code on WhatsApp"}
+                    </Text>
                   )}
                 </Pressable>
               </Animated.View>
             ) : null}
 
-            {ways.whatsapp && step === "code" ? (
+            {codeWay && step === "code" ? (
               <View>
                 <Animated.View
                   style={[s.boxes, { transform: [{ translateX: shake }] }]}
@@ -555,7 +668,9 @@ export default function SignInPanel({ onDone }: { onDone: () => void }) {
                     hitSlop={10}
                     accessibilityRole="button"
                   >
-                    <Text style={s.link}>Change number</Text>
+                    <Text style={s.link}>
+                      {mail ? "Change email" : "Change number"}
+                    </Text>
                   </Pressable>
                   <Pressable
                     onPress={send}
@@ -579,7 +694,7 @@ export default function SignInPanel({ onDone }: { onDone: () => void }) {
 
         {ways && ways.google && step === "phone" ? (
           <Animated.View style={part(4)}>
-            {ways.whatsapp ? (
+            {codeWay ? (
               <View style={s.or}>
                 <View style={s.line} />
                 <Text style={s.orT}>or</Text>
@@ -679,6 +794,31 @@ const s = StyleSheet.create({
     paddingVertical: 0,
     letterSpacing: 0.4,
   },
+  inputMail: { letterSpacing: 0 },
+  tabs: {
+    flexDirection: "row",
+    height: 40,
+    borderRadius: 11,
+    backgroundColor: "#f3eeea",
+    padding: 4,
+    marginBottom: 12,
+  },
+  thumb: {
+    position: "absolute",
+    top: 4,
+    left: 4,
+    bottom: 4,
+    borderRadius: 8,
+    backgroundColor: "#fff",
+    shadowColor: "#2a1a10",
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
+  tab: { flex: 1, alignItems: "center", justifyContent: "center" },
+  tabT: { fontSize: 14, fontWeight: "500", color: "#6f6660" },
+  tabOn: { color: INK, fontWeight: "600" },
   boxes: { flexDirection: "row", marginHorizontal: -4, position: "relative" },
   box: {
     flex: 1,

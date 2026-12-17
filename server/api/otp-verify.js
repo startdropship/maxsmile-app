@@ -1,4 +1,4 @@
-// POST {ticket, code} -> {session} for the store customer with that phone (added if new).
+// POST {ticket, code} -> {session} for the store customer with that phone or email (added if new).
 import { bodyOf, env, ipOf, json, newSession, sameHex, sha, tooMany, verify } from '../lib/util.js';
 import { findOrCreateCustomer } from '../lib/shopify.js';
 
@@ -15,7 +15,7 @@ export async function POST(req) {
   used.set(t.n, t.exp);
   if (used.size > 5000) for (const [k, v] of used) if (v < Date.now()) used.delete(k);
   try {
-    const c = await findOrCreateCustomer({ phone: t.p });
+    const c = await findOrCreateCustomer(t.p.startsWith('mail:') ? { email: t.p.slice(5) } : { phone: t.p });
     return json({ session: newSession(c) });
   } catch (e) {
     console.error(String(e).slice(0, 300));

@@ -10,7 +10,7 @@ jest.mock('expo-web-browser', () => ({ openAuthSessionAsync: jest.fn() }));
 jest.mock('expo-linking', () => ({ createURL: (p: string) => `maxsmile://${p}` }));
 jest.mock('../stores/active', () => ({ __esModule: true, default: { authServer: 'https://auth.example.com' } }));
 
-import { authServer, fetchOrders, getSession, indianMobile, sendWhatsAppCode, signOut, tokenFromReturn, verifyWhatsAppCode } from '../src/lib/msAuth';
+import { authServer, emailOf, fetchOrders, getSession, indianMobile, sendEmailCode, sendWhatsAppCode, signInWays, signOut, tokenFromReturn, verifyCode, verifyWhatsAppCode } from '../src/lib/msAuth';
 
 const TOKEN = 'eyJrIjoic2Vzc2lvbiIsImMiOiIxMjM0NSJ9.' + 'a'.repeat(43);
 const res = (status: number, body: unknown) => ({ status, ok: status >= 200 && status < 300, json: async () => body }) as unknown as Response;
@@ -68,5 +68,23 @@ describe('code from copied text', () => {
     expect(codeIn('Call 98765 43210')).toBe('');
     expect(codeIn('order 12345678')).toBe('');
     expect(codeIn('')).toBe('');
+  });
+});
+
+describe('email code sign-in', () => {
+  const res = (status: number, body: unknown) => ({ status, ok: status < 300, json: async () => body }) as unknown as Response;
+  it('checks the address and sends it lower-cased', async () => {
+    expect(emailOf(' Akshay@Example.COM ')).toBe('akshay@example.com');
+    expect(emailOf('a@b')).toBe('');
+    const f = jest.fn().mockResolvedValue(res(200, { ticket: 't9' }));
+    expect(await sendEmailCode('A@Shop.in', f)).toEqual({ ok: true, ticket: 't9' });
+    expect(JSON.parse(f.mock.calls[0][1].body)).toEqual({ email: 'a@shop.in' });
+    expect(await sendEmailCode('nope', f)).toEqual({ ok: false, reason: 'email' });
+    expect(await sendEmailCode('a@shop.in', jest.fn().mockResolvedValue(res(429, {})))).toEqual({ ok: false, reason: 'wait' });
+    expect(verifyCode).toBe(verifyWhatsAppCode);
+  });
+  it('shows email only when the server has its two settings', async () => {
+    const f = jest.fn().mockResolvedValue(res(200, { set: { BREVO_API_KEY: true, MAIL_FROM: true, GOOGLE_CLIENT_ID: true, GOOGLE_CLIENT_SECRET: true } }));
+    expect(await signInWays(f)).toEqual({ whatsapp: false, email: true, google: true });
   });
 });
