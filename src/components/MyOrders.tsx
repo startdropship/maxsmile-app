@@ -4,6 +4,11 @@ import { ActivityIndicator, FlatList, Linking, Pressable, RefreshControl, StyleS
 import { setAccount } from '../lib/account';
 import { signIn, signOut } from '../lib/customerAuth';
 import { fetchOrders, type Order, type OrdersData } from '../lib/customerOrders';
+import * as MS from '../lib/msAuth';
+import SignInPanel from './SignInPanel';
+
+/** The store's own sign-in (WhatsApp code or Google) when its server is set; else Shopify's. */
+const OWN = MS.msAuthEnabled();
 
 type Phase = 'checking' | 'signedOut' | 'signingIn' | 'ready' | 'failed';
 
@@ -25,7 +30,7 @@ export default function MyOrders({ bottom = 0 }: { bottom?: number }) {
   );
 
   const load = useCallback(async () => {
-    const r = await fetchOrders();
+    const r = OWN ? await MS.fetchOrders() : await fetchOrders();
     if (!alive.current) return;
     if (r.ok) {
       setData(r.data);
@@ -57,7 +62,8 @@ export default function MyOrders({ bottom = 0 }: { bottom?: number }) {
   }, [load]);
 
   const onSignOut = useCallback(async () => {
-    await signOut();
+    if (OWN) await MS.signOut();
+    else await signOut();
     setAccount({ signedIn: false, name: '' });
     setData(null);
     setPhase('signedOut');
@@ -75,6 +81,17 @@ export default function MyOrders({ bottom = 0 }: { bottom?: number }) {
         <ActivityIndicator size="large" color="#ca0914" />
         {phase === 'signingIn' ? <Text style={s.muted}>Finish signing in, then you come straight back here.</Text> : null}
       </View>
+    );
+  }
+
+  if (phase === 'signedOut' && OWN) {
+    return (
+      <SignInPanel
+        onDone={() => {
+          setPhase('checking');
+          load();
+        }}
+      />
     );
   }
 
@@ -129,8 +146,10 @@ export default function MyOrders({ bottom = 0 }: { bottom?: number }) {
       }
       ListEmptyComponent={
         <View style={s.empty}>
-          <Text style={s.h}>No orders on this email yet</Text>
-          <Text style={s.p}>If you ordered with another email, sign out and sign in with that one.</Text>
+          <Text style={s.h}>{OWN ? 'No orders on this account yet' : 'No orders on this email yet'}</Text>
+          <Text style={s.p}>
+            {OWN ? 'If you ordered with another number or email, sign out and sign in with that one.' : 'If you ordered with another email, sign out and sign in with that one.'}
+          </Text>
         </View>
       }
       renderItem={({ item }) => <OrderCard o={item} />}

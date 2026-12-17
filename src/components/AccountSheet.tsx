@@ -5,6 +5,7 @@ import { WebView } from 'react-native-webview';
 import type { ShouldStartLoadRequest, WebViewNavigation } from 'react-native-webview/lib/WebViewTypes';
 import store from '../../stores/active';
 import { customerAuthEnabled } from '../lib/customerAuth';
+import { msAuthEnabled } from '../lib/msAuth';
 import MyOrders from './MyOrders';
 
 // The shopper's real orders come from the store's own customer account
@@ -13,7 +14,7 @@ import MyOrders from './MyOrders';
 // in through Shopify's sign-in sheet and draws the orders itself (MyOrders). Without it, the
 // store's account pages open in this sheet as before. Shopify's own sign-in hosts, Shop
 // included, stay inside the sheet: a sign-in sent to the browser never comes back to the app.
-const NATIVE = customerAuthEnabled();
+const NATIVE = customerAuthEnabled() || msAuthEnabled();
 const ACCOUNT = ((store as { account?: { url?: string } }).account?.url || `https://account.${store.domain}`).replace(/\/$/, '');
 const INSIDE = [store.domain, `www.${store.domain}`, hostOf(ACCOUNT), 'shopify.com', 'accounts.shopify.com', 'shop.app'];
 

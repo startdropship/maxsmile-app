@@ -1,0 +1,7 @@
+{
+  "name": "maxsmile-app-server",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "description": "Sign-in (WhatsApp code, Google), the shopper's orders and order push messages for the MaxSmile app. No dependencies; runs on a free Vercel account."
+}
