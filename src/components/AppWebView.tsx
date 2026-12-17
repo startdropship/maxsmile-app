@@ -8,6 +8,7 @@ import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 import APP_HTML from '../web/appHtml';
 import { pageSettingsJson, useHomeSettings } from '../lib/appSettings';
+import { setSignInDemo } from '../lib/msAuth';
 import store from '../../stores/active';
 const FIRST_CODE = ((c) => (/^[A-Z0-9-]{4,40}$/.test(c) ? c : ''))(String((store.offers as { firstAppOrderCode?: string }).firstAppOrderCode || ''));
 import AccountSheet from './AccountSheet';
@@ -146,6 +147,13 @@ export default function AppWebView() {
         if (!u) return;
         const th = /[?&]theme=([a-z]{3,14})\b/.exec(u);
         if (th) ref.current?.injectJavaScript(`setTimeout(function(){try{if(Object.prototype.hasOwnProperty.call(TH,${JSON.stringify(th[1])})||${JSON.stringify(th[1])}==='default'){S.theme=${JSON.stringify(th[1])};render(true)}}catch(e){}},900);true;`);
+        // phone check only (Expo Go, never the store build): opens My Orders with a sign-in that
+        // sends nothing, so the sign-in screens can be pictured. sid=code also opens the code step.
+        const sid = PREVIEW ? /[?&]sid=(phone|code)\b/.exec(u) : null;
+        if (sid) {
+          setSignInDemo(sid[1] as 'phone' | 'code');
+          setTimeout(() => setAcct('/orders'), 2500);
+        }
         const st = /[?&]start=([a-z]{2,12})\b/.exec(u);
         if (!st) return;
         const q = /[?&]q=([^&#]{1,40})/.exec(u);

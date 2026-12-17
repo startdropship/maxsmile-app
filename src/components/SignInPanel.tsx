@@ -1,7 +1,18 @@
+import * as Clipboard from "expo-clipboard";
 import { Image } from "expo-image";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
+  AccessibilityInfo,
   ActivityIndicator,
+  Animated,
+  AppState,
+  Easing,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -11,8 +22,10 @@ import {
   View,
 } from "react-native";
 import {
+  codeIn,
   indianMobile,
   sendWhatsAppCode,
+  signInDemo,
   signInWays,
   signInWithGoogle,
   verifyWhatsAppCode,
@@ -20,12 +33,121 @@ import {
 
 type Step = "phone" | "code";
 const RED = "#ca0914";
+const INK = "#18141d";
+const LEN = 6;
+const ND = true; // every animation here moves only opacity and transforms
+
+/** Pieces that come in one after another when the sheet opens. */
+function useStagger(n: number, still: boolean) {
+  const vals = useRef(
+    Array.from({ length: n }, () => new Animated.Value(still ? 1 : 0)),
+  ).current;
+  useEffect(() => {
+    if (still) return;
+    Animated.stagger(
+      55,
+      vals.map((v) =>
+        Animated.spring(v, {
+          toValue: 1,
+          useNativeDriver: ND,
+          damping: 18,
+          stiffness: 170,
+          mass: 0.9,
+        }),
+      ),
+    ).start();
+  }, [vals, still]);
+  return (i: number) => ({
+    opacity: vals[i],
+    transform: [
+      {
+        translateY: vals[i].interpolate({
+          inputRange: [0, 1],
+          outputRange: [14, 0],
+        }),
+      },
+    ],
+  });
+}
+
+/** One box of the code. Pops when its digit arrives; the box to type in shows a blinking bar. */
+function Box({
+  ch,
+  active,
+  done,
+  err,
+  still,
+}: {
+  ch: string;
+  active: boolean;
+  done: boolean;
+  err: boolean;
+  still: boolean;
+}) {
+  const pop = useRef(new Animated.Value(1)).current;
+  const blink = useRef(new Animated.Value(1)).current;
+  const prev = useRef(ch);
+  useEffect(() => {
+    if (ch && !prev.current && !still) {
+      pop.setValue(0.82);
+      Animated.spring(pop, {
+        toValue: 1,
+        useNativeDriver: ND,
+        damping: 11,
+        stiffness: 260,
+      }).start();
+    }
+    prev.current = ch;
+  }, [ch, pop, still]);
+  useEffect(() => {
+    if (!active || still) {
+      blink.setValue(1);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(blink, {
+          toValue: 0,
+          duration: 480,
+          delay: 260,
+          useNativeDriver: ND,
+        }),
+        Animated.timing(blink, {
+          toValue: 1,
+          duration: 480,
+          useNativeDriver: ND,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [active, blink, still]);
+  return (
+    <Animated.View
+      style={[
+        s.box,
+        active && s.boxOn,
+        !!ch && s.boxFull,
+        done && s.boxDone,
+        err && s.boxErr,
+        { transform: [{ scale: pop }] },
+      ]}
+    >
+      {ch ? (
+        <Text style={s.boxT}>{ch}</Text>
+      ) : active ? (
+        <Animated.View style={[s.caret, { opacity: blink }]} />
+      ) : null}
+    </Animated.View>
+  );
+}
 
 /**
  * The store's own sign-in, drawn by the app: a 6-digit code on WhatsApp, or Google.
  * No Shop button and no web page for the phone route. Calls onDone() once signed in.
  */
 export default function SignInPanel({ onDone }: { onDone: () => void }) {
+  const DEMO = useRef(signInDemo()).current;
   const [step, setStep] = useState<Step>("phone");
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
@@ -33,26 +155,114 @@ export default function SignInPanel({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState<"" | "send" | "verify" | "google">("");
   const [note, setNote] = useState("");
   const [wait, setWait] = useState(0);
-  const alive = useRef(true);
+  const [bad, setBad] = useState(false);
+  const [ok, setOk] = useState(false);
+  const [canPaste, setCanPaste] = useState(false);
+  const [still, setStill] = useState(false);
   const [ways, setWays] = useState<{
     whatsapp: boolean;
     google: boolean;
   } | null>(null);
-  useEffect(() => {
-    signInWays().then((w) => alive.current && setWays(w));
-  }, []);
+  const alive = useRef(true);
   const codeRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-  useEffect(
-    () => () => {
+
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((r) => alive.current && setStill(r))
+      .catch(() => {});
+    if (DEMO) {
+      setWays({ whatsapp: true, google: true });
+      if (DEMO === "code") {
+        setPhone("9876543210");
+        setTicket("demo");
+        setWait(30);
+        setStep("code");
+      }
+    } else signInWays().then((w) => alive.current && setWays(w));
+    return () => {
       alive.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
   useEffect(() => {
     if (wait <= 0) return;
     const t = setTimeout(() => setWait((w) => w - 1), 1000);
     return () => clearTimeout(t);
   }, [wait]);
+
+  // The sheet rises a little as it opens, then its parts follow one after another.
+  const sheet = useRef(new Animated.Value(still ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.spring(sheet, {
+      toValue: 1,
+      useNativeDriver: ND,
+      damping: 20,
+      stiffness: 160,
+    }).start();
+  }, [sheet]);
+  const part = useStagger(6, still);
+
+  // Moving between the number and the code: the old step slides out, the new one glides in.
+  const fade = useRef(new Animated.Value(1)).current;
+  const slide = useRef(new Animated.Value(0)).current;
+  const go = useCallback(
+    (to: Step, after?: () => void) => {
+      if (still) {
+        setStep(to);
+        after?.();
+        return;
+      }
+      const dir = to === "code" ? 1 : -1;
+      Animated.parallel([
+        Animated.timing(fade, {
+          toValue: 0,
+          duration: 140,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: ND,
+        }),
+        Animated.timing(slide, {
+          toValue: -28 * dir,
+          duration: 140,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: ND,
+        }),
+      ]).start(() => {
+        setStep(to);
+        slide.setValue(28 * dir);
+        Animated.parallel([
+          Animated.timing(fade, {
+            toValue: 1,
+            duration: 220,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: ND,
+          }),
+          Animated.spring(slide, {
+            toValue: 0,
+            useNativeDriver: ND,
+            damping: 18,
+            stiffness: 190,
+          }),
+        ]).start();
+        after?.();
+      });
+    },
+    [fade, slide, still],
+  );
+
+  // A wrong code gives the boxes a short shake.
+  const shake = useRef(new Animated.Value(0)).current;
+  const doShake = useCallback(() => {
+    if (still) return;
+    shake.setValue(0);
+    Animated.sequence(
+      [10, -9, 7, -5, 3, 0].map((x) =>
+        Animated.timing(shake, {
+          toValue: x,
+          duration: 45,
+          useNativeDriver: ND,
+        }),
+      ),
+    ).start();
+  }, [shake, still]);
 
   const valid = !!indianMobile(phone);
 
@@ -63,37 +273,70 @@ export default function SignInPanel({ onDone }: { onDone: () => void }) {
       return;
     }
     setBusy("send");
-    const r = await sendWhatsAppCode(phone);
+    const r: Awaited<ReturnType<typeof sendWhatsAppCode>> = DEMO
+      ? await new Promise((res) =>
+          setTimeout(() => res({ ok: true, ticket: "demo" } as never), 700),
+        )
+      : await sendWhatsAppCode(phone);
     if (!alive.current) return;
     setBusy("");
     if (r.ok) {
       setTicket(r.ticket);
       setCode("");
-      setStep("code");
+      setBad(false);
       setWait(30);
-      setTimeout(() => codeRef.current?.focus(), 250);
+      if (step === "code") setTimeout(() => codeRef.current?.focus(), 100);
+      else go("code", () => setTimeout(() => codeRef.current?.focus(), 120));
     } else if (r.reason === "wait")
       setNote("Too many tries. Please wait a few minutes and try again.");
     else if (r.reason === "phone")
       setNote("Enter your 10-digit mobile number.");
     else setNote("We couldn't send the code. Please try again.");
-  }, [phone]);
+  }, [phone, step, go]);
 
   const verify = useCallback(
     async (c: string) => {
       setNote("");
       setBusy("verify");
-      const r = await verifyWhatsAppCode(ticket, c);
+      const r: Awaited<ReturnType<typeof verifyWhatsAppCode>> = DEMO
+        ? await new Promise((res) =>
+            setTimeout(
+              () =>
+                res(
+                  (c === "111111"
+                    ? { ok: false, reason: "code" }
+                    : { ok: true }) as never,
+                ),
+              800,
+            ),
+          )
+        : await verifyWhatsAppCode(ticket, c);
+      if (DEMO && r.ok) {
+        setOk(true);
+        return;
+      }
       if (!alive.current) return;
       setBusy("");
-      if (r.ok) onDone();
-      else if (r.reason === "code")
+      if (r.ok) {
+        setOk(true);
+        setTimeout(() => alive.current && onDone(), still ? 0 : 520);
+        return;
+      }
+      setBad(true);
+      doShake();
+      if (r.reason === "code") {
         setNote("That code isn't right. Check WhatsApp and try again.");
-      else if (r.reason === "wait")
+        setTimeout(() => {
+          if (!alive.current) return;
+          setCode("");
+          setBad(false);
+          codeRef.current?.focus();
+        }, 650);
+      } else if (r.reason === "wait")
         setNote("Too many tries. Ask for a new code.");
       else setNote("We couldn't sign you in. Please try again.");
     },
-    [ticket, onDone],
+    [ticket, onDone, doShake, still],
   );
 
   const google = useCallback(async () => {
@@ -107,43 +350,108 @@ export default function SignInPanel({ onDone }: { onDone: () => void }) {
       setNote("Google sign-in didn't finish. Please try again.");
   }, [onDone]);
 
-  const onCode = (v: string) => {
-    const c = v.replace(/\D/g, "").slice(0, 6);
-    setCode(c);
-    if (c.length === 6 && busy !== "verify") verify(c);
-  };
+  const onCode = useCallback(
+    (v: string) => {
+      const c = v.replace(/\D/g, "").slice(0, LEN);
+      setCode(c);
+      setBad(false);
+      if (c.length === LEN && busy !== "verify") verify(c);
+    },
+    [busy, verify],
+  );
+
+  // Coming back from WhatsApp with the code copied: Android fills it in by itself; both
+  // systems also show a Paste button. iOS asks before an app reads what was copied, so it
+  // reads only when the button is pressed.
+  const tryClip = useCallback(
+    async (fromTap: boolean) => {
+      try {
+        if (!fromTap && Platform.OS === "ios") {
+          setCanPaste(await Clipboard.hasStringAsync());
+          return;
+        }
+        const c = codeIn(await Clipboard.getStringAsync());
+        if (!alive.current) return;
+        setCanPaste(!!c);
+        if (c && (fromTap || code.length === 0)) onCode(c);
+        else if (fromTap)
+          setNote("Copy the 6-digit code in WhatsApp, then tap Paste.");
+      } catch {
+        /* nothing copied, or reading was refused */
+      }
+    },
+    [code.length, onCode],
+  );
+  useEffect(() => {
+    if (step !== "code") return;
+    tryClip(false);
+    const sub = AppState.addEventListener("change", (st) => {
+      if (st === "active") tryClip(false);
+    });
+    return () => sub.remove();
+  }, [step, tryClip]);
+
+  const cardStyle = useMemo(
+    () => ({
+      opacity: sheet,
+      transform: [
+        {
+          translateY: sheet.interpolate({
+            inputRange: [0, 1],
+            outputRange: [22, 0],
+          }),
+        },
+        {
+          scale: sheet.interpolate({
+            inputRange: [0, 1],
+            outputRange: [0.97, 1],
+          }),
+        },
+      ],
+    }),
+    [sheet],
+  );
+  const stepStyle = { opacity: fade, transform: [{ translateX: slide }] };
+  const shown = indianMobile(phone).replace("+91", "+91 ");
 
   return (
     <KeyboardAvoidingView
       style={s.wrap}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <View style={s.card}>
-        <Image
-          source={require("../../assets/logo.png")}
-          style={s.logo}
-          contentFit="contain"
-          accessibilityLabel="MaxSmile"
-        />
-        <Text style={s.h}>
-          {step === "phone" ? "Sign in to see your orders" : "Enter the code"}
-        </Text>
-        {!ways ? (
-          <ActivityIndicator color={RED} style={{ marginVertical: 24 }} />
-        ) : !ways.whatsapp ? (
-          <Text style={s.p}>
-            Sign in with the Google account you use for MaxSmile orders.
-          </Text>
-        ) : (
-          <>
-            <Text style={s.p}>
-              {step === "phone"
-                ? "Use the mobile number you order with. We send a 6-digit code on WhatsApp."
-                : `We sent a 6-digit code on WhatsApp to ${indianMobile(phone).replace("+91", "+91 ")}.`}
-            </Text>
+      <Animated.View style={[s.card, cardStyle]}>
+        <Animated.View style={part(0)}>
+          <Image
+            source={require("../../assets/logo.png")}
+            style={s.logo}
+            contentFit="contain"
+            accessibilityLabel="MaxSmile"
+          />
+        </Animated.View>
 
-            {step === "phone" ? (
-              <>
+        {!ways ? (
+          <ActivityIndicator color={RED} style={{ marginVertical: 28 }} />
+        ) : (
+          <Animated.View style={stepStyle}>
+            <Animated.View style={part(1)}>
+              <Text style={s.h} accessibilityRole="header">
+                {step === "phone"
+                  ? "Sign in to see your orders"
+                  : "Enter the 6-digit code"}
+              </Text>
+            </Animated.View>
+            <Animated.View style={part(2)}>
+              <Text style={s.p}>
+                {!ways.whatsapp
+                  ? "Use the Google account you order with."
+                  : step === "phone"
+                    ? "Use the mobile number you order with. We'll send a code on WhatsApp."
+                    : `Sent on WhatsApp to ${shown}`}
+              </Text>
+            </Animated.View>
+
+            {ways.whatsapp && step === "phone" ? (
+              <Animated.View style={part(3)}>
                 <View style={s.field}>
                   <Text style={s.cc}>+91</Text>
                   <View style={s.sep} />
@@ -165,7 +473,11 @@ export default function SignInPanel({ onDone }: { onDone: () => void }) {
                   />
                 </View>
                 <Pressable
-                  style={[s.btn, (!valid || busy !== "") && s.btnOff]}
+                  style={({ pressed }) => [
+                    s.btn,
+                    (!valid || busy !== "") && s.btnOff,
+                    pressed && s.pressed,
+                  ]}
                   onPress={send}
                   disabled={busy !== ""}
                   accessibilityRole="button"
@@ -176,40 +488,70 @@ export default function SignInPanel({ onDone }: { onDone: () => void }) {
                     <Text style={s.btnT}>Get code on WhatsApp</Text>
                   )}
                 </Pressable>
-              </>
-            ) : (
-              <>
-                <TextInput
-                  ref={codeRef}
-                  style={[s.field, s.code]}
-                  value={code}
-                  onChangeText={onCode}
-                  keyboardType="number-pad"
-                  textContentType="oneTimeCode"
-                  autoComplete="sms-otp"
-                  placeholder="6-digit code"
-                  placeholderTextColor="#9a929f"
-                  maxLength={6}
-                  accessibilityLabel="6-digit code"
-                />
-                <Pressable
-                  style={[
-                    s.btn,
-                    (code.length !== 6 || busy !== "") && s.btnOff,
-                  ]}
-                  onPress={() => verify(code)}
-                  disabled={code.length !== 6 || busy !== ""}
-                  accessibilityRole="button"
+              </Animated.View>
+            ) : null}
+
+            {ways.whatsapp && step === "code" ? (
+              <View>
+                <Animated.View
+                  style={[s.boxes, { transform: [{ translateX: shake }] }]}
                 >
+                  {Array.from({ length: LEN }, (_, i) => (
+                    <Box
+                      key={i}
+                      ch={code[i] || ""}
+                      active={
+                        !ok &&
+                        busy !== "verify" &&
+                        i === Math.min(code.length, LEN - 1) &&
+                        code.length < LEN
+                      }
+                      done={ok}
+                      err={bad}
+                      still={still}
+                    />
+                  ))}
+                  {/* One real input over the boxes keeps the keyboard's code suggestion working */}
+                  <TextInput
+                    ref={codeRef}
+                    style={s.ghost}
+                    value={code}
+                    onChangeText={onCode}
+                    keyboardType="number-pad"
+                    textContentType="oneTimeCode"
+                    autoComplete="sms-otp"
+                    maxLength={LEN}
+                    caretHidden
+                    autoFocus
+                    editable={!ok}
+                    accessibilityLabel="6-digit code"
+                  />
+                </Animated.View>
+                <View style={s.status}>
                   {busy === "verify" ? (
-                    <ActivityIndicator color="#fff" />
-                  ) : (
-                    <Text style={s.btnT}>Verify and sign in</Text>
-                  )}
-                </Pressable>
+                    <View style={s.rowC}>
+                      <ActivityIndicator color={RED} size="small" />
+                      <Text style={s.statusT}>Checking the code</Text>
+                    </View>
+                  ) : ok ? (
+                    <Text style={[s.statusT, s.okT]}>Signed in</Text>
+                  ) : canPaste ? (
+                    <Pressable
+                      onPress={() => tryClip(true)}
+                      style={({ pressed }) => [s.paste, pressed && s.pressed]}
+                      accessibilityRole="button"
+                    >
+                      <Text style={s.pasteT}>Paste code</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
                 <View style={s.row}>
                   <Pressable
-                    onPress={() => (setStep("phone"), setNote(""))}
+                    onPress={() => {
+                      setNote("");
+                      setCode("");
+                      go("phone");
+                    }}
                     hitSlop={10}
                     accessibilityRole="button"
                   >
@@ -222,50 +564,56 @@ export default function SignInPanel({ onDone }: { onDone: () => void }) {
                     accessibilityRole="button"
                   >
                     <Text style={[s.link, wait > 0 && s.linkOff]}>
-                      {wait > 0 ? `Resend in ${wait}s` : "Resend code"}
+                      {wait > 0
+                        ? `Resend in 0:${String(wait).padStart(2, "0")}`
+                        : "Resend code"}
                     </Text>
                   </Pressable>
                 </View>
-              </>
-            )}
-          </>
+              </View>
+            ) : null}
+          </Animated.View>
         )}
 
         {note ? <Text style={s.err}>{note}</Text> : null}
 
-        {ways && ways.whatsapp && ways.google ? (
-          <View style={s.or}>
-            <View style={s.line} />
-            <Text style={s.orT}>or</Text>
-            <View style={s.line} />
-          </View>
+        {ways && ways.google && step === "phone" ? (
+          <Animated.View style={part(4)}>
+            {ways.whatsapp ? (
+              <View style={s.or}>
+                <View style={s.line} />
+                <Text style={s.orT}>or</Text>
+                <View style={s.line} />
+              </View>
+            ) : null}
+            <Pressable
+              style={({ pressed }) => [s.gbtn, pressed && s.pressed]}
+              onPress={google}
+              disabled={busy !== ""}
+              accessibilityRole="button"
+              accessibilityLabel="Continue with Google"
+            >
+              {busy === "google" ? (
+                <ActivityIndicator color={RED} />
+              ) : (
+                <>
+                  <Image
+                    source={require("../../assets/icons/google-g.png")}
+                    style={s.g}
+                    contentFit="contain"
+                  />
+                  <Text style={s.gT}>Continue with Google</Text>
+                </>
+              )}
+            </Pressable>
+          </Animated.View>
         ) : null}
-        {ways && ways.google ? (
-          <Pressable
-            style={s.gbtn}
-            onPress={google}
-            disabled={busy !== ""}
-            accessibilityRole="button"
-            accessibilityLabel="Continue with Google"
-          >
-            {busy === "google" ? (
-              <ActivityIndicator color={RED} />
-            ) : (
-              <>
-                <Image
-                  source={require("../../assets/icons/google-g.png")}
-                  style={s.g}
-                  contentFit="contain"
-                />
-                <Text style={s.gT}>Continue with Google</Text>
-              </>
-            )}
-          </Pressable>
-        ) : null}
-        <Text style={s.small}>
-          Your orders from the app and the website show here.
-        </Text>
-      </View>
+        <Animated.View style={part(5)}>
+          <Text style={s.small}>
+            Your orders from the app and the website show here.
+          </Text>
+        </Animated.View>
+      </Animated.View>
     </KeyboardAvoidingView>
   );
 }
@@ -279,15 +627,26 @@ const s = StyleSheet.create({
   },
   card: {
     backgroundColor: "#fff",
-    borderRadius: 18,
+    borderRadius: 20,
     paddingHorizontal: 22,
     paddingTop: 26,
     paddingBottom: 22,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: "#e6e0db",
+    shadowColor: "#2a1a10",
+    shadowOpacity: 0.08,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 3,
   },
-  logo: { width: 132, height: 53, alignSelf: "center", marginBottom: 14 },
-  h: { fontSize: 20, fontWeight: "700", color: "#18141d", textAlign: "center" },
+  logo: { width: 132, height: 53, alignSelf: "center", marginBottom: 16 },
+  h: {
+    fontSize: 20,
+    lineHeight: 26,
+    fontWeight: "700",
+    color: INK,
+    textAlign: "center",
+  },
   p: {
     fontSize: 14.5,
     lineHeight: 21,
@@ -306,7 +665,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 14,
     backgroundColor: "#fff",
   },
-  cc: { fontSize: 16, fontWeight: "600", color: "#18141d" },
+  cc: { fontSize: 16, fontWeight: "600", color: INK },
   sep: {
     width: 1,
     height: 24,
@@ -316,17 +675,56 @@ const s = StyleSheet.create({
   input: {
     flex: 1,
     fontSize: 16,
-    color: "#18141d",
+    color: INK,
     paddingVertical: 0,
     letterSpacing: 0.4,
   },
-  code: {
-    fontSize: 20,
-    letterSpacing: 6,
-    textAlign: "center",
-    color: "#18141d",
-    fontWeight: "600",
+  boxes: { flexDirection: "row", marginHorizontal: -4, position: "relative" },
+  box: {
+    flex: 1,
+    maxWidth: 54,
+    marginHorizontal: 4,
+    height: 54,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#d9d2cc",
+    backgroundColor: "#fff",
+    alignItems: "center",
+    justifyContent: "center",
   },
+  boxOn: { borderColor: RED, borderWidth: 1.5 },
+  boxFull: { borderColor: "#b9b0a9", backgroundColor: "#fbf9f7" },
+  boxDone: { borderColor: "#1f8a4c", backgroundColor: "#f1faf4" },
+  boxErr: { borderColor: "#b3261e", backgroundColor: "#fdf3f2" },
+  boxT: { fontSize: 22, fontWeight: "700", color: INK },
+  caret: { width: 2, height: 22, borderRadius: 1, backgroundColor: RED },
+  ghost: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    opacity: 0.011,
+    color: "transparent",
+    fontSize: 1,
+  },
+  status: {
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 10,
+  },
+  rowC: { flexDirection: "row", alignItems: "center" },
+  statusT: { fontSize: 14, color: "#5f5866", marginLeft: 8 },
+  okT: { color: "#1f8a4c", fontWeight: "700", marginLeft: 0 },
+  paste: {
+    paddingHorizontal: 16,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "#fbeceb",
+    justifyContent: "center",
+  },
+  pasteT: { color: RED, fontSize: 14, fontWeight: "700" },
   btn: {
     marginTop: 14,
     height: 52,
@@ -336,8 +734,9 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   btnOff: { opacity: 0.5 },
+  pressed: { transform: [{ scale: 0.985 }], opacity: 0.92 },
   btnT: { color: "#fff", fontSize: 16, fontWeight: "700" },
-  row: { flexDirection: "row", justifyContent: "space-between", marginTop: 14 },
+  row: { flexDirection: "row", justifyContent: "space-between", marginTop: 6 },
   link: { color: RED, fontSize: 14, fontWeight: "700" },
   linkOff: { color: "#9a929f" },
   err: {
@@ -365,9 +764,10 @@ const s = StyleSheet.create({
     backgroundColor: "#fff",
   },
   g: { width: 20, height: 20, marginRight: 10 },
-  gT: { fontSize: 15.5, fontWeight: "600", color: "#18141d" },
+  gT: { fontSize: 15.5, fontWeight: "600", color: INK },
   small: {
     fontSize: 12.5,
+    lineHeight: 18,
     color: "#7a7280",
     textAlign: "center",
     marginTop: 16,

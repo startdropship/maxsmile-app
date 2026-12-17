@@ -53,6 +53,19 @@ export async function signOut() {
 }
 
 /** Ten-digit Indian mobile number as +91XXXXXXXXXX, or '' */
+/** Phone check only: a sign-in that sends nothing (set from Expo Go links, never in the store build). */
+let demo: '' | 'phone' | 'code' = '';
+export const setSignInDemo = (d: '' | 'phone' | 'code') => {
+  demo = d;
+};
+export const signInDemo = () => demo;
+
+/** A 6-digit code inside copied text, such as WhatsApp's "123456 is your code". */
+export function codeIn(text: string): string {
+  const m = /(?:^|\D)(\d{6})(?!\d)/.exec(String(text || ''));
+  return m ? m[1] : '';
+}
+
 export function indianMobile(v: string): string {
   const d = String(v || '').replace(/[\s()-]/g, '');
   const m = /^(?:\+?91|0)?([6-9]\d{9})$/.exec(d);

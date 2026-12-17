@@ -59,3 +59,14 @@ describe('msAuth', () => {
     expect(await getSession()).toBe('');
   });
 });
+
+describe('code from copied text', () => {
+  test('finds the 6 digits and nothing else', () => {
+    const { codeIn } = require('../src/lib/msAuth');
+    expect(codeIn('482913 is your MaxSmile code.')).toBe('482913');
+    expect(codeIn('Your code: 004211')).toBe('004211');
+    expect(codeIn('Call 98765 43210')).toBe('');
+    expect(codeIn('order 12345678')).toBe('');
+    expect(codeIn('')).toBe('');
+  });
+});
