@@ -167,7 +167,7 @@ export default function AppWebView() {
   useEffect(() => {
     if (!ready) return;
     const handle = (u: string | null | undefined) => {
-        if (PREVIEW) console.warn('ORDCHK url', String(u).slice(-60));
+        if (PREVIEW) console.log('ORDCHK url', String(u).slice(-60));
         if (!u) return;
         const th = /[?&]theme=([a-z]{3,14})\b/.exec(u);
         if (th) ref.current?.injectJavaScript(`setTimeout(function(){try{if(Object.prototype.hasOwnProperty.call(TH,${JSON.stringify(th[1])})||${JSON.stringify(th[1])}==='default'){S.theme=${JSON.stringify(th[1])};render(true)}}catch(e){}},900);true;`);
@@ -181,7 +181,7 @@ export default function AppWebView() {
         // phone check only: two sample orders, so the Orders tab and order details can be pictured.
         // ord=tab stays on the Orders tab, ord=list opens the list, ord=detail opens the first order.
         const od = PREVIEW ? /[?&]ord=(tab|list|detail)\b/.exec(u) : null;
-        if (PREVIEW && /ord=/.test(u)) console.warn('ORDCHK link', u.slice(-40), !!od);
+        if (PREVIEW && /ord=/.test(u)) console.log('ORDCHK link', u.slice(-40), !!od);
         if (od) try {
           const d = demoOrders();
           if (d) {
@@ -195,7 +195,7 @@ export default function AppWebView() {
               }, 2500);
           }
         } catch (e) {
-          console.warn('ORDCHK failed', String(e));
+          console.log('ORDCHK failed', String(e));
         }
         const st = /[?&]start=([a-z]{2,12})\b/.exec(u);
         if (!st) return;
@@ -231,7 +231,8 @@ export default function AppWebView() {
           `(function w(n){if(typeof go!=='function'||typeof S==='undefined'||!window.__openH){if(n<40)setTimeout(function(){w(n+1)},500);return}setTimeout(function(){try{if(window.__hasScr&&!window.__hasScr(${JSON.stringify(st[1])}))return;${pre}${qv ? `S.sq=${JSON.stringify(qv)};` : ''}go(${JSON.stringify(st[1])},false);${addH}${openH}${jump}}catch(e){}},${qv ? 6000 : 1500})})(0);true;`,
         );
     };
-    Linking.getInitialURL().then(handle).catch(() => {});
+    if (PREVIEW) console.log('ORDCHK ready');
+    Linking.getInitialURL().then(handle).catch((e) => PREVIEW && console.log('ORDCHK initial failed', String(e)));
     // a link that arrives while the app is already open (the phone check opens many in a row)
     const sub = Linking.addEventListener('url', (e) => handle(e.url));
     return () => sub.remove();
