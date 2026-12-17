@@ -27,6 +27,7 @@ export function invoiceHtml(o: Order): string {
     .join('');
   const line = (k: string, v: string, b = false) => (v ? `<tr${b ? ' class="b"' : ''}><td>${esc(k)}</td><td class="n">${esc(v)}</td></tr>` : '');
   return `<!doctype html><html><head><meta charset="utf-8"><style>
+@page{size:A4;margin:0}
 body{font-family:-apple-system,Roboto,Helvetica,Arial,sans-serif;color:#18141d;margin:36px;font-size:13px}
 h1{font-size:22px;margin:0 0 2px}.m{color:#5f5866}.top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #ca0914;padding-bottom:14px;margin-bottom:18px}
 .brand{font-size:20px;font-weight:800;color:#ca0914}table{width:100%;border-collapse:collapse}th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:#5f5866;border-bottom:1px solid #ddd;padding:8px 0}
@@ -37,7 +38,7 @@ td{padding:9px 0;border-bottom:1px solid #eee;vertical-align:top}.n{text-align:r
 <div class="top"><div><div class="brand">${esc(store.name)}</div><div class="m">${esc(store.domain)}</div></div>
 <div style="text-align:right"><h1>Invoice</h1><div class="m">Order ${esc(o.name)}</div><div class="m">${esc(d.placedAt || o.date)}</div></div></div>
 <table><tr><th>Item</th><th class="n">Qty</th><th class="n">Price</th><th class="n">Amount</th></tr>${rows}</table>
-<table class="sum">${line('Items total', d.mrp)}${line('Discount', d.discount ? `- ${d.discount}` : '')}${line('Delivery', d.shipping)}${line('Total', o.total, true)}${d.tax ? `<tr><td colspan="2" class="m">Includes ${esc(d.tax)} GST</td></tr>` : ''}</table>
+<table class="sum">${line('Items total', d.mrp)}${line('Discount', d.discount ? `−${d.discount}` : '')}${line('Delivery', d.shipping)}${line('Total', o.total, true)}${d.tax ? `<tr><td colspan="2" class="m">Includes ${esc(d.tax)} GST</td></tr>` : ''}</table>
 <div class="box">${d.address.length ? `<div><h3>Delivered to</h3>${d.address.map((x) => `<div>${esc(x)}</div>`).join('')}</div>` : ''}${d.payment ? `<div><h3>Payment</h3><div>${esc(d.payment)}</div></div>` : ''}${o.status.label ? `<div><h3>Status</h3><div>${esc(o.status.label)}</div></div>` : ''}</div>
 <div class="foot">Thank you for shopping with ${esc(store.name)}.</div>
 </body></html>`;
@@ -169,7 +170,7 @@ export default function OrderDetail({ order, onClose, onBuyAgain }: { order: Ord
             <Text style={s.sec}>Price details</Text>
             <View style={s.card}>
               {o.detail.mrp ? <Row k="Items total" v={o.detail.mrp} /> : null}
-              {o.detail.discount ? <Row k="Discount" v={`- ${o.detail.discount}`} green /> : null}
+              {o.detail.discount ? <Row k="Discount" v={`−${o.detail.discount}`} green /> : null}
               {o.detail.shipping ? <Row k="Delivery" v={o.detail.shipping} green={o.detail.shipping === 'Free'} /> : null}
               <View style={s.totalRow}>
                 <Text style={s.totalK}>Order total</Text>

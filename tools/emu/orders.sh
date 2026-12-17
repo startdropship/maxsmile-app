@@ -8,7 +8,7 @@ openOrd(){ adb shell am force-stop host.exp.exponent || true; sleep 2
   adb shell "am start -a android.intent.action.VIEW -d 'exp://u.expo.dev/$PID/group/$GROUP/--/?ord=$1' host.exp.exponent" || true
   sleep 6; echo "== after $1"; timeout 20 adb logcat -d | grep -E "ORDCHK" | tail -6; }
 swipeUp(){ adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/4)) 400; sleep 2; }
-openOrd tab; cap shots/and_or_tab.png
+openOrd "tab&start=orders"; cap shots/and_or_tab.png
 tapText "Orders" && { sleep 4; cap shots/and_or_tab2.png; } || echo "no Orders tab"
 tapText "#MS160214" && { sleep 5; cap shots/and_or_tabtap.png; } || echo "no order row on tab"
 openOrd list; cap shots/and_or_list.png
