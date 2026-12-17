@@ -148,6 +148,17 @@ must("""return `<div class="sec themeCats"><div class="secH"><h4>${motif(d,22)}$
 
 must("const APPOFF=0,APPFIRST=50,FREESHIP=300,SHIPFEE=50;", "const APPOFF=0,APPFIRST=50,FREESHIP=300,SHIPFEE=50;window.__firstOn=()=>!!(window.__SET&&window.__SET.first);document.documentElement.classList.add('noFirst');")
 must("first=n?APPFIRST:0", "first=n&&window.__firstOn()?APPFIRST:0", 2)
+# image sizes matched to where they show (16-17 Dec): a card no longer pulls a 900px photo,
+# the product page's main photo gets a full-width sharp one
+must('<button class="pc" data-p="${k}"><img src="${img(k)}"', '<button class="pc" data-p="${k}"><img src="${img(k,360)}"')
+must('${G.map(g=>`<img src="${img(g)}" alt="">`).join(\'\')}</div>', '${G.map(g=>`<img src="${img(g,720)}" alt="">`).join(\'\')}</div>')
+must('class="${j?\'\':\'on\'}"><img src="${img(g)}" alt=""></button>', 'class="${j?\'\':\'on\'}"><img src="${img(g,160)}" alt=""></button>')
+must('<div class="ci"><img src="${img(k)}"', '<div class="ci"><img src="${img(k,240)}"')
+must('<div class="up"><img src="${img(k)}"', '<div class="up"><img src="${img(k,300)}"', 3)
+must('<button data-p="${k}"><img src="${img(k)}" alt=""><b>${r(P[k].p)}</b></button>', '<button data-p="${k}"><img src="${img(k,240)}" alt=""><b>${r(P[k].p)}</b></button>', 2)
+must('<button data-p="${j}"><img src="${img(j)}" alt=""><b>', '<button data-p="${j}"><img src="${img(j,240)}" alt=""><b>')
+must('<div><img src="${img(j)}" alt=""><span>${r(P[j].p)}</span></div', '<div><img src="${img(j,300)}" alt=""><span>${r(P[j].p)}</span></div')
+
 # product page pass 14 Dec: offer cards with a see-all sheet, trust row with COD
 must("""<span class="heart ${S.wish.has(k)?'on':''}" data-w="${k}">${ic('heart')}</span><div class="pi">""", """<span class="heart ${S.wish.has(k)?'on':''}" data-w="${k}">${ic('heart')}</span>${P[k].oos?'':pcBtn(k)}<div class="pi">""")
 must("""function prod(){""", """const OFR=()=>[
