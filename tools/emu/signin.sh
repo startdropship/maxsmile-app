@@ -11,8 +11,11 @@ burst(){ for i in $(seq 1 $2); do cap "shots/and_si_$1_$i.png"; done; }
 echo "==SIGNIN START"
 adb shell am force-stop host.exp.exponent || true; sleep 2
 adb shell "am start -a android.intent.action.VIEW -d 'exp://u.expo.dev/$PID/group/$GROUP/--/?sid=phone' host.exp.exponent" || true
-sleep 12; cont; sleep 6
-burst open 4; sleep 3; cap shots/and_si_phone.png
+sleep 12; cont; sleep 3
+# the dev menu's Back press can also close the sheet, so the link is sent once more with the app open
+adb shell "am start -a android.intent.action.VIEW -d 'exp://u.expo.dev/$PID/group/$GROUP/--/?sid=phone' host.exp.exponent" || true
+sleep 1
+burst open 4; sleep 2; cap shots/and_si_phone.png
 tapEdit; sleep 1; adb shell input text 9876543210; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 1; cap shots/and_si_typed.png
 tapText "Get code on WhatsApp" || echo "no send button"
 burst slide 4; sleep 2; cap shots/and_si_code.png
@@ -22,7 +25,10 @@ tapEdit; adb shell input text 482913; burst right 3; sleep 2; cap shots/and_si_r
 # Email way: reopen, switch to the Email tab, type an address, send, wrong then right code.
 adb shell am force-stop host.exp.exponent || true; sleep 2
 adb shell "am start -a android.intent.action.VIEW -d 'exp://u.expo.dev/$PID/group/$GROUP/--/?sid=phone' host.exp.exponent" || true
-sleep 12; cont; sleep 6; cap shots/and_si_m0.png
+sleep 12; cont; sleep 3
+# the dev menu's Back press can also close the sheet, so the link is sent once more with the app open
+adb shell "am start -a android.intent.action.VIEW -d 'exp://u.expo.dev/$PID/group/$GROUP/--/?sid=phone' host.exp.exponent" || true
+sleep 1; cap shots/and_si_m0.png
 tapText "Email" || echo "no email tab"; burst tab 3; sleep 1; cap shots/and_si_mail.png
 tapEdit; sleep 1; adb shell input text "akshay.test@example.com"; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 1; cap shots/and_si_mailtyped.png
 tapText "Email me a code" || echo "no email send button"
