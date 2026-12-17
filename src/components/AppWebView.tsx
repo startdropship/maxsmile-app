@@ -195,7 +195,7 @@ export default function AppWebView() {
           if (d) {
             demoState.data = d;
             setAccount({ signedIn: true, name: d.name, orders: d });
-            ref.current?.injectJavaScript(`setTimeout(function(){try{window.S.scr='orders';window.render(true)}catch(e){}},1200);true;`);
+            ref.current?.injectJavaScript(`(function w(n){if(typeof go!=='function'||typeof S==='undefined'){if(n<40)setTimeout(function(){w(n+1)},500);return}setTimeout(function(){try{go('orders',false)}catch(e){}},1500)})(0);true;`);
             if (od[1] !== 'tab')
               setTimeout(() => {
                 setAcctOrder(od[1] === 'detail' ? d.orders[0].id : '');

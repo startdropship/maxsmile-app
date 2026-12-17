@@ -1,5 +1,6 @@
 import { Chevron, Cross, Tick } from './Glyph';
 import { Image } from 'expo-image';
+import { StatusBar } from 'expo-status-bar';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import React, { useState } from 'react';
@@ -56,7 +57,8 @@ export default function OrderDetail({ order, onClose, onBuyAgain }: { order: Ord
       const { uri } = await Print.printToFileAsync({ html: invoiceHtml(o) });
       if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: `Invoice ${o.name}` });
       else setMsg('Sharing is not available on this phone.');
-    } catch {
+    } catch (e) {
+      console.log('ORDCHK invoice', String(e).slice(0, 200));
       setMsg("The invoice couldn't be made. Please try again.");
     }
     setBusy(false);
@@ -65,10 +67,11 @@ export default function OrderDetail({ order, onClose, onBuyAgain }: { order: Ord
   const help = () => Linking.openURL(`https://${store.domain}/pages/contact`).catch(() => {});
 
   return (
-    <Modal visible={!!o} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
+    <Modal visible={!!o} animationType="slide" presentationStyle="fullScreen" statusBarTranslucent onRequestClose={onClose}>
       {o ? (
-        <View style={[s.root, { paddingTop: insets.top }]}>
-          <View style={s.bar}>
+        <View style={s.root}>
+          <StatusBar style="dark" />
+          <View style={[s.bar, { paddingTop: 10 + insets.top }]}>
             <Pressable onPress={onClose} hitSlop={12} style={s.back} accessibilityRole="button" accessibilityLabel="Back to orders">
               <Chevron dir="left" size={11} color={INK} />
             </Pressable>
