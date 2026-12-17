@@ -377,7 +377,7 @@ const crTile=([n,h],used,cls)=>{if(h[0]==='#'){const v=+h.slice(1);const ks=tabK
  const ks=tabKs(h,24);const pk=crPick(ks,cls==='crTall'?3:2,used);const mx=crMax(ks.slice(0,24));
  return `<button class="crT ${cls||''}" data-lcol="${h}" data-ln="${n}">${crUp(mx)}<span class="crTH"><b>${n}</b></span>${cls==='crTall'&&pk[0]&&hasM(pk[0])?`<span class="crPP"><s>${r(P[pk[0]].m)}</s><em>${r(P[pk[0]].p)}</em></span>`:''}<span class="crSt">${pk.length?crStk(pk):(TH[S.htab]&&TH[S.htab].mo?`<span class="crEm">${motif(S.htab,54)}</span>`:'<i class="tSk"></i>')}</span></button>`};
 const crBlock=(k,head)=>{const X=TABX[k];if(!X||!X.tiles||!X.tiles.length)return '';const T=TH[k]||{n:'Mega deals'},p=crPal(k),kind=crKind(k);const used=new Set();
- const pr=X.tiles.filter(t=>t[1][0]==='#'),cols=X.tiles.filter(t=>t[1][0]!=='#');
+ const pr=X.tiles.filter(t=>t[1][0]==='#'&&tabKs(t[1],24).filter(hasM).length>0),cols=X.tiles.filter(t=>t[1][0]!=='#');
  if(kind==='fest'){const L=cols.slice(0,8-pr.length).concat(pr);const gold=k==='christmas'?'#f2c14e':p[4];
   return `<div class="crB crFest" style="--crBg:${crBg(k,kind)};--gold:${gold};--crSoft:${p[6]}">${k==='christmas'?crOrn(380,gold,'#e9384a'):crPat(k,380,200,.28)}<div class="crHd">${k==='christmas'?crHolly('#e01f35'):''}<small>${head||'Get ready to celebrate'}</small>${crLetter(T.n,'url(#crGold)',p[8],{fs:T.n.length>12?30:42})}${k==='christmas'?crHolly('#e01f35').replace('crHolly','crHolly r'):''}</div><div class="crG4">${L.map(t=>crTile(t,used,'crGt')).join('')}</div><p class="crNote">Buy 2, get 15% off. Buy 3 Get 4 free.</p></div>`}
  const tall=pr[0]?crTile(pr[0],used,'crTall'):crTile(cols.shift(),used,'crTall');
