@@ -18,6 +18,6 @@ swipeUp; cap shots/and_or_d4.png
 tapText "Download invoice" && { sleep 6; cap shots/and_or_invoice.png; adb shell input keyevent KEYCODE_BACK; sleep 2; } || echo "no invoice button"
 adb shell input keyevent KEYCODE_BACK; sleep 3; cap shots/and_or_back.png
 tapText "#MS157602" && { sleep 4; cap shots/and_or_cancel.png; } || echo "no cancelled row"
-echo "==ORDERS LOG"; timeout 30 adb logcat -d | grep -iE "ReactNativeJS.*(error|warn)" | tail -15
+echo "==ORDERS LOG"; timeout 30 adb logcat -d | grep -iE "ReactNativeJS|ORDCHK" | tail -30
 adb shell am force-stop host.exp.exponent || true
 echo "==ALIVE"; adb shell getprop sys.boot_completed || echo "emulator gone"

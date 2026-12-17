@@ -167,6 +167,7 @@ export default function AppWebView() {
   useEffect(() => {
     if (!ready) return;
     const handle = (u: string | null | undefined) => {
+        if (PREVIEW) console.warn('ORDCHK url', String(u).slice(-60));
         if (!u) return;
         const th = /[?&]theme=([a-z]{3,14})\b/.exec(u);
         if (th) ref.current?.injectJavaScript(`setTimeout(function(){try{if(Object.prototype.hasOwnProperty.call(TH,${JSON.stringify(th[1])})||${JSON.stringify(th[1])}==='default'){S.theme=${JSON.stringify(th[1])};render(true)}}catch(e){}},900);true;`);
@@ -180,7 +181,8 @@ export default function AppWebView() {
         // phone check only: two sample orders, so the Orders tab and order details can be pictured.
         // ord=tab stays on the Orders tab, ord=list opens the list, ord=detail opens the first order.
         const od = PREVIEW ? /[?&]ord=(tab|list|detail)\b/.exec(u) : null;
-        if (od) {
+        if (PREVIEW && /ord=/.test(u)) console.warn('ORDCHK link', u.slice(-40), !!od);
+        if (od) try {
           const d = demoOrders();
           if (d) {
             demoState.data = d;
@@ -192,6 +194,8 @@ export default function AppWebView() {
                 setAcct('/orders');
               }, 2500);
           }
+        } catch (e) {
+          console.warn('ORDCHK failed', String(e));
         }
         const st = /[?&]start=([a-z]{2,12})\b/.exec(u);
         if (!st) return;
