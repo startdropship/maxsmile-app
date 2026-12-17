@@ -15,8 +15,15 @@ export async function adminToken(shop, now = Date.now()) {
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ grant_type: 'client_credentials', client_id: env('SHOPIFY_CLIENT_ID'), client_secret: env('SHOPIFY_CLIENT_SECRET') }),
   });
-  const j = await r.json().catch(() => null);
-  if (!r.ok || !j || !j.access_token) throw new Error(`shopify token ${r.status} ${String((j && (j.error || j.errors)) || '').slice(0, 80)}`);
+  const raw = await r.text().catch(() => '');
+  let j = null;
+  try {
+    j = JSON.parse(raw);
+  } catch {}
+  if (!r.ok || !j || !j.access_token) {
+    const why = j ? [j.error, j.error_description, j.errors && JSON.stringify(j.errors)].filter(Boolean).join(' ') : raw.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+    throw new Error(`shopify token ${r.status} ${why.slice(0, 140)} (shop ${shop.replace(/\.myshopify\.com$/, '')})`);
+  }
   cached = { token: j.access_token, until: now + Math.max(60, (Number(j.expires_in) || 86399) - 600) * 1000 };
   return cached.token;
 }
