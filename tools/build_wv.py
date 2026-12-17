@@ -357,7 +357,7 @@ const tabSecs=k=>{const X=TABX[k]||TABX.default;return X.secs.map(([n,h,srt])=>{
 const CRP0=['#ca0914','#8f0b20','#fff8f3','#fde8e4','#f6c445','#8f0b20','#fff2d6','#b50f28','#6e0818'];
 const crPal=k=>(TH[k]&&TH[k].pal)||CRP0;
 let crN=0;
-const crPick=(ks,n,used)=>{const o=[];for(const k of ks){if(o.length>=n)break;if(P[k]&&!P[k].oos&&!(used&&used.has(k))){o.push(k);if(used)used.add(k)}}return o};
+const crPick=(ks,n,used)=>{const o=[],IW=window.__IW||{};/* sharp photos first: skip any product whose source photo is under 600px wide while others are left */for(const pass of [0,1])for(const k of ks){if(o.length>=n)break;if(o.includes(k))continue;if(!pass&&(k in IW)&&IW[k]<600)continue;if(P[k]&&!P[k].oos&&!(used&&used.has(k))){o.push(k);if(used)used.add(k)}}return o};
 const crMax=ks=>ks.reduce((m,k)=>Math.max(m,P[k]&&hasM(k)?off(k):0),0);
 const crStk=(ks,w)=>ks.map((k,i)=>`<img class="stk s${i}" src="${img(k,w||360)}" alt="" decoding="async">`).join('');
 const crUp=m=>m>=10?`<span class="crUp">Up to <b>${m}% OFF</b></span>`:'';
@@ -381,7 +381,7 @@ const crTile=([n,h],used,cls)=>{if(h[0]==='#'){const v=+h.slice(1);const ks=tabK
 const crBlock=(k,head)=>{const X=TABX[k];if(!X||!X.tiles||!X.tiles.length)return '';const T=TH[k]||{n:'Mega deals'},p=crPal(k),kind=crKind(k);const used=new Set();
  const pr=X.tiles.filter(t=>t[1][0]==='#'&&tabKs(t[1],24).filter(hasM).length>0),cols=X.tiles.filter(t=>t[1][0]!=='#');
  if(kind==='fest'){const L=cols.slice(0,8-pr.length).concat(pr);const gold=k==='christmas'?'#f2c14e':p[4];
-  return `<div class="crB crFest" style="--crBg:${crBg(k,kind)};--gold:${gold};--crSoft:${p[6]}">${k==='christmas'?crOrn(380,gold,'#e9384a'):crPat(k,380,200,.28)}<div class="crHd">${k==='christmas'?crHolly('#e01f35'):''}<small>${head||'Get ready to celebrate'}</small>${crLetter(T.n,'url(#crGold)',p[8],{fs:T.n.length>12?30:42})}${k==='christmas'?crHolly('#e01f35').replace('crHolly','crHolly r'):''}</div><div class="crG4">${L.map(t=>crTile(t,used,'crGt')).join('')}</div><p class="crNote">Buy 2, get 15% off. Buy 3 Get 4 free.</p></div>`}
+  return `<div class="crB crFest" style="--crBg:${crBg(k,kind)};--gold:${gold};--crSoft:${p[6]}">${k==='christmas'?crOrn(380,gold,'#e9384a'):crPat(k,380,200,.28)}<div class="crHd">${k==='christmas'?crHolly('#e01f35'):''}<small>${head||'Get ready to celebrate'}</small>${crLetter(T.n,'url(#crGold)',p[8],{fs:T.n.length>12?30:42})}${k==='christmas'?crHolly('#e01f35').replace('crHolly','crHolly r'):''}</div><div class="crG4${L.length%4&&L.length%3===0?' c3':''}">${L.map(t=>crTile(t,used,'crGt')).join('')}</div><p class="crNote">Buy 2, get 15% off. Buy 3 Get 4 free.</p></div>`}
  const tall=pr[0]?crTile(pr[0],used,'crTall'):crTile(cols.shift(),used,'crTall');
  const g=cols.slice(0,4),rest=cols.slice(4,7);const word=k==='mega'?'mega deals':(T.n||'').toLowerCase()+' sale';
  return `<div class="crB crSale" style="--crBg:${crBg(k,kind)};--crSoft:${k==='winter'?'#e4efff':p[3]};--crInk:${p[1]}">${k==='winter'?crSnow(380,520):crPat(k,380,500,.18)}<div class="crHd">${crLetter(word,'#fff8e6',k==='winter'?'#2b5fc4':p[1])}</div><div class="crG5">${tall}${g.map(t=>crTile(t,used)).join('')}</div>${rest.length?`<div class="crG3">${rest.map(t=>crTile(t,used,'crSm')).join('')}</div>`:''}<button class="crStrip" data-ofall><b>₹${APPFIRST} off</b><span>your first app order, plus Buy 2 get 15% off</span>${ic('chev')}</button>${crFringe(k==='winter'?'#3569cc':p[1])}</div>`};
@@ -647,7 +647,7 @@ button:active,.fab:active,[data-go]:active{transform:scale(.96);opacity:.85}
 .fest .tcSec{background:#fff;margin:0 10px;border-radius:18px;padding:14px 0 4px}
 .fest .tcSec h5{color:#18141d}
 /* floating tab bar, like Blinkit's */
-.tabs{margin:0 12px 14px;border:0!important;border-radius:30px;background:rgba(255,255,255,.92)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 8px 24px rgba(0,0,0,.14),0 0 0 1px rgba(0,0,0,.04);padding:6px 4px!important}
+.tabs{margin:0 12px 14px;border:0!important;border-radius:30px;background:#fff!important;box-shadow:0 8px 24px rgba(0,0,0,.14),0 0 0 1px rgba(0,0,0,.04);padding:6px 4px!important}
 .tabs button.on{color:var(--brand)}
 html.and .tabs{margin:0!important;border-radius:18px 18px 0 0!important;padding:6px 4px calc(4px + var(--sab,8px))!important;background:#fff!important;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 -1px 0 rgba(0,0,0,.06),0 -6px 18px rgba(0,0,0,.06)!important}
 .tabs button.on svg{background:var(--soft);border-radius:12px;padding:3px 10px;box-sizing:content-box}
@@ -837,7 +837,7 @@ html.and .tabs{margin:0!important;border-radius:18px 18px 0 0!important;padding:
 .pdp .box{margin:10px 12px 0;border-radius:20px;box-shadow:0 0 0 1px #efe8e9;padding:16px}
 .pdp .box h5{font-size:16px;font-weight:800;color:#18141d}
 .pdp .pdrop{margin:10px 12px 14px;border-radius:18px}
-.buyBar{background:rgba(255,255,255,.95)!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:0!important;box-shadow:0 -8px 24px rgba(24,20,29,.08);padding:10px 14px 24px!important}
+.buyBar{background:#fff!important;border-top:0!important;box-shadow:0 -8px 24px rgba(24,20,29,.08);padding:10px 14px 24px!important}
 .buyBar .btn{height:52px;border-radius:14px;font-size:16px;font-weight:800}
 .buyBar .btn.p{box-shadow:0 8px 18px rgba(0,0,0,.18)}
 
@@ -895,7 +895,7 @@ html.and .tabs{margin:0!important;border-radius:18px 18px 0 0!important;padding:
 .pc .pr .off{display:none!important}.pc .pr{flex-wrap:nowrap!important;white-space:nowrap;overflow:hidden}
 .pc .fdM{display:none!important}
 /* designed creatives */
-.crB{position:relative;margin:12px 12px 4px;border-radius:24px;overflow:hidden;background:var(--crBg);padding:6px 10px 14px;will-change:transform;transform:translateZ(0)}
+.crB{position:relative;margin:12px 12px 4px;border-radius:24px;overflow:hidden;background:var(--crBg);padding:6px 10px 14px;isolation:isolate}
 .crB>:not(.crDeco):not(.crMot):not(.crFr){position:relative;z-index:1}
 .crDeco{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
 .crDeco.crTop{height:70px;bottom:auto}
@@ -939,6 +939,9 @@ html.and .tabs{margin:0!important;border-radius:18px 18px 0 0!important;padding:
 .crFest .crHd .crL{max-height:64px;margin-top:-4px;filter:drop-shadow(0 3px 0 rgba(0,0,0,.35))}
 .crHolly{position:absolute;top:-8px;left:-2px;width:54px;height:36px}.crHolly.r{left:auto;right:-2px;transform:scaleX(-1)}
 .crG4{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:6px}
+.crG4.c3{grid-template-columns:repeat(3,1fr);gap:9px}
+.crG4.c3 .crTH b{font-size:14px}
+.crG4.c3 .crT{min-height:150px}.crG4.c3 .crSt{min-height:90px}.crG4.c3 .crUp{font-size:9px;padding:3px 7px}.crG4.c3 .crUp b{font-size:10.5px}
 .crG4 .crT{min-height:118px;padding:7px 5px 0;align-items:center;text-align:center;border-radius:13px;background:linear-gradient(180deg,#fff9ec 0%,var(--crSoft) 100%);box-shadow:0 0 0 2px var(--gold),0 4px 10px rgba(0,0,0,.3)}
 .crG4 .crTH{color:#5a0a14}.crG4 .crTH b{font-size:11px;line-height:1.15}
 .crG4 .crTH small{font-size:7.5px}
