@@ -8,7 +8,7 @@ run warm "" 1 25
 for h in ${PDX_WITH:-mosquito-killer-lamp-led}; do
   n=v_$(echo "$h" | cut -c1-14)
   run "$n" "/--/?start=home&ph=$h" 0
-  for i in 0 1 2; do sleep 6; cap "shots/and_${n}_top$i.png"; done
+  sleep 14; for i in 0 1 2; do sleep 8; cap "shots/and_${n}_top$i.png"; done
   # the first gallery slide is the video when the product has one: tap the middle of the photo area
   adb shell input tap $((W/2)) $((H*30/100)); echo "tapped gallery video"
   for i in 0 1 2 3; do sleep 4; cap "shots/and_${n}_play$i.png"; done
