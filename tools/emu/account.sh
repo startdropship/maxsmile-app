@@ -20,7 +20,7 @@ openAcc support; cap shots/and_ac_sup1.png
 tapText "An issue with an order" && { sleep 3; cap shots/and_ac_sup2.png; } || echo "no order choice"
 tapText "Order #MS160214[^\"]*" && { sleep 3; cap shots/and_ac_sup3.png; } || echo "no order card"
 tapText "Item arrived damaged" && { sleep 3; cap shots/and_ac_sup4.png; } || echo "no issue chip"
-adb shell input text "The%sglass%scover%sarrived%scracked"; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 2; cap shots/and_ac_sup5.png
+tapText "Type your message" || echo "no message box"; sleep 1; adb shell input text "The%sglass%scover%sarrived%scracked"; sleep 2; cap shots/and_ac_sup5.png
 tapText "Send" && { sleep 5; cap shots/and_ac_sup6.png; } || echo "no send button"
 openAcc supporto; cap shots/and_ac_supo.png
 openAcc home; swipeUp

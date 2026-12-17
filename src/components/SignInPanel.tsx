@@ -149,7 +149,7 @@ function Box({
  * The store's own sign-in, drawn by the app: a 6-digit code on WhatsApp, or Google.
  * No Shop button and no web page for the phone route. Calls onDone() once signed in.
  */
-export default function SignInPanel({ onDone }: { onDone: () => void }) {
+export default function SignInPanel({ onDone, title = "Sign in to see your orders" }: { onDone: () => void; title?: string }) {
   const DEMO = useRef(signInDemo()).current;
   const [step, setStep] = useState<Step>("phone");
   const [phone, setPhone] = useState("");
@@ -480,7 +480,7 @@ export default function SignInPanel({ onDone }: { onDone: () => void }) {
             <Animated.View style={part(1)}>
               <Text style={s.h} accessibilityRole="header">
                 {step === "phone"
-                  ? "Sign in to see your orders"
+                  ? title
                   : "Enter the 6-digit code"}
               </Text>
             </Animated.View>

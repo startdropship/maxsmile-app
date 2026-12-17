@@ -44,6 +44,13 @@ const phoneOut = (p: string) => {
  * The signed-in shopper's own account, drawn by the app: who they are, points, saved addresses,
  * orders, help, and Log out. Everything comes from the store's sign-in server (/api/me).
  */
+const SIGN_IN_TITLE: Partial<Record<View_, string>> = {
+  home: 'Sign in to your account',
+  points: 'Sign in to see your points',
+  addresses: 'Sign in to see your addresses',
+  support: 'Sign in to get help with an order',
+};
+
 export default function Account({ view, go, bottom = 0, onBuyAgain, openId, supportOrder }: { view: View_; go: (v: View_, orderId?: string) => void; bottom?: number; onBuyAgain?: (h: string) => void; openId?: string; supportOrder?: string }) {
   const acct = useAccount();
   const [me, setMe] = useState<MS.Me | null>(null);
@@ -67,9 +74,10 @@ export default function Account({ view, go, bottom = 0, onBuyAgain, openId, supp
       setAccount({ signedIn: false, name: '', points: 0, pending: 0, history: [], orders: null });
     } else setPhase((p) => (p === 'ready' ? p : 'failed'));
   }, []);
+  // the orders page loads its own list, so it skips the profile call
   useEffect(() => {
-    load();
-  }, [load]);
+    if (view !== 'orders') load();
+  }, [load, view]);
   // Signed out somewhere else (the orders page): show the sign-in here too.
   useEffect(() => {
     if (!acct.signedIn && phase === 'ready' && view !== 'orders') load();
@@ -94,12 +102,13 @@ export default function Account({ view, go, bottom = 0, onBuyAgain, openId, supp
     ]);
   }, [go]);
 
-  if (view === 'orders') return <MyOrders bottom={bottom} onBuyAgain={onBuyAgain} openId={openId} onHelp={(id) => go('support', id)} />;
+  if (view === 'orders') return <MyOrders bottom={bottom} onBuyAgain={onBuyAgain} openId={openId} onHelp={(id) => go('support', id)} inAccount />;
 
   if (phase === 'checking') return <Skeleton />;
   if (phase === 'signedOut')
     return (
       <SignInPanel
+        title={SIGN_IN_TITLE[view] ?? 'Sign in to your account'}
         onDone={() => {
           setPhase('checking');
           load();
@@ -288,7 +297,7 @@ function Points({ me, bottom, refresh }: { me: MS.Me; bottom: number; refresh: R
         <Earn k="Every order" v={`1 point for every ₹${POINTS.rupeesPerPoint} you pay`} />
         <Earn k="On a ₹999 order" v={`${fmt(Math.floor(999 / POINTS.rupeesPerPoint))} points, worth ₹${Math.floor(Math.floor(999 / POINTS.rupeesPerPoint) * POINTS.pointValue)}`} last />
         <Text style={s.fine}>
-          Points unlock {POINTS.unlockDaysAfterDelivery} days after delivery and last {POINTS.expiryMonths} months. Use up to {POINTS.maxRedeemPercent}% of an order of ₹{POINTS.minOrderToRedeem} or more.
+          Points unlock {POINTS.unlockDaysAfterDelivery} days after delivery and last {POINTS.expiryMonths} months.
           Cancelled and returned orders earn no points.
         </Text>
       </View>

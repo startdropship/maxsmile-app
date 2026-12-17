@@ -19,7 +19,7 @@ type Phase = 'checking' | 'signedOut' | 'signingIn' | 'ready' | 'failed';
  * The shopper's orders, drawn by the app itself. Sign-in is Shopify's one-time email code in a
  * sign-in sheet that closes by itself and comes back here; nothing opens in the browser.
  */
-export default function MyOrders({ bottom = 0, onBuyAgain, openId, onHelp }: { bottom?: number; onBuyAgain?: (handle: string) => void; openId?: string; onHelp?: (orderId: string) => void }) {
+export default function MyOrders({ bottom = 0, onBuyAgain, openId, onHelp, inAccount }: { bottom?: number; onBuyAgain?: (handle: string) => void; openId?: string; onHelp?: (orderId: string) => void; inAccount?: boolean }) {
   const [open, setOpen] = useState<Order | null>(null);
   const opened = useRef('');
   const [phase, setPhase] = useState<Phase>('checking');
@@ -61,7 +61,11 @@ export default function MyOrders({ bottom = 0, onBuyAgain, openId, onHelp }: { b
     if (!openId || !data || opened.current === openId) return;
     opened.current = openId;
     const hit = data.orders.find((x) => x.id === openId);
-    if (hit) setOpen(hit);
+    // wait for the account sheet to finish sliding in, or Android can draw the details behind it
+    if (hit) {
+      const t = setTimeout(() => alive.current && setOpen(hit), 450);
+      return () => clearTimeout(t);
+    }
   }, [openId, data]);
 
   const onSignIn = useCallback(async () => {
@@ -177,9 +181,11 @@ export default function MyOrders({ bottom = 0, onBuyAgain, openId, onHelp }: { b
               </Text>
             ) : null}
           </View>
-          <Pressable onPress={onSignOut} hitSlop={10} accessibilityRole="button">
-            <Text style={s.link}>Sign out</Text>
-          </Pressable>
+          {inAccount ? null : (
+            <Pressable onPress={onSignOut} hitSlop={10} accessibilityRole="button">
+              <Text style={s.link}>Sign out</Text>
+            </Pressable>
+          )}
         </View>
       }
       ListEmptyComponent={
