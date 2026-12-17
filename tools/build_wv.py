@@ -1684,42 +1684,72 @@ def html_esc(t):
 # 900 characters of plain text, so lists, tables and specs were lost and the whole block hid).
 DXBUILD = r"""window.__dxBuild=function(html,title){var out={hl:[],ov:'',spec:[],bh:''};try{
  var E=function(t){return String(t).replace(/[&<>"'`]/g,function(c){return '&#'+c.charCodeAt(0)+';'})};
- var cl=function(t){return String(t||'').replace(/[\u00a0\u200b\u200c\u200d\ufeff]/g,' ').replace(/\s+/g,' ').trim().replace(/^[\s\u2022\u25cf\u25aa\u25c6\u2714\u2713\u2705\u2611\u27a4\u25ba*>\u2013\u2014-]+/,'').replace(/^\d{1,2}[.)]\s+/,'').replace(/^[^\p{L}\p{N}"'(【]+/u,'').replace(/^【([^】]{2,40})】\s*/,'$1: ').trim()};
+ var MKT=/about this item:?|[\u3010\u3011\u2122\u00ae]/gi;
+ var cl=function(t){return String(t||'').replace(MKT,' ').replace(/[\u00a0\u200b\u200c\u200d\ufeff]/g,' ').replace(/\s+/g,' ').trim().replace(/^[\s\u2022\u25cf\u25aa\u25c6\u2714\u2713\u2705\u2611\u27a4\u25ba*>\u2013\u2014-]+/,'').replace(/^\d{1,2}[.)]\s+/,'').replace(/^[^\p{L}\p{N}"'(]+/u,'').replace(/([a-z])([,.;:])([A-Za-z])/g,'$1$2 $3').replace(/\s*-{2,}\s*/g,', ').trim()};
  var shout=function(t){var a=t.replace(/[^A-Za-z]/g,''),u=t.replace(/[^A-Z]/g,'');return a.length>6&&u.length/a.length>0.6?t.toLowerCase().replace(/(^|[.!?]\s+)([a-z])/g,function(m,p,c){return p+c.toUpperCase()}):t};
- var tc=function(k){return k.toLowerCase().replace(/(^|[\s\/(])([a-z])/g,function(m,p,c){return p+c.toUpperCase()})};
- var BAD=/as per (stock )?availab|allow \d|manual measurement|error due|order fast|limited stock|we ship|very important|while ordering|correct size|https?:|www\.|click|buy now|order now|add to cart|whatsapp|call us|discount|coupon|\boffer\b|maxsmile|indiamart|amazon|flipkart|meesho|\brs\.?\s?\d|\u20b9|\bprice\b|cash on delivery|\bcod\b|disclaimer|note:|please note|we are|our store|seller|shipping|delivery/i;
- var SKIPK=/^(product name|name|title|sku|model no|item code|hsn|gst|additional information|additional info|features?|key features|description|product description|note|disclaimer|highlights?|specifications?|details|product details|about|about this item|why choose.*|benefits?)$/i;
- var KNOWN=/material|fabric|colou?r|size|weight|dimension|length|breadth|width|height|depth|capacity|volume|voltage|power|watt|battery|charging|adapter|runtime|warranty|pattern|fit|sleeve|neck|occasion|combo|pack|set of|ideal|suitable|package|contain|box|brand|model|type|shape|origin|closure|sole|usage|assembly|age|care|finish|mount|quantity|count|pieces|form|scent|flavou?r|handle|bristle|sponge|blade|motor|speed|range|display|connectivity|compatib/i;
+ var ACR=/^(LED|UV|USB|AC|DC|PP|ABS|PVC|BPA|LCD|DIY|RV|SPF|AAA|AA|PU|EVA|PEVA|TV|ML|XL|XXL|BLDC)$/;var caps=function(t){return t.replace(/\b[A-Z]{2,}(?:[\s&\/-]+[A-Z]{2,})+\b/g,function(m){return m.split(/(\s+|&|\/|-)/).map(function(x){return ACR.test(x)?x:x.toLowerCase()}).join('')})};var sc=function(t){t=caps(shout(t));t=t.charAt(0).toUpperCase()+t.slice(1);var w=t.split(' ').filter(function(x){return /^[A-Za-z]/.test(x)});if(w.length>=4&&w.filter(function(x){return /^[A-Z]/.test(x)}).length/w.length>=0.7){t=t.split(' ').map(function(x,i){return /^[A-Z]{2,4}s?$/.test(x)?x:x.toLowerCase()}).join(' ');t=t.charAt(0).toUpperCase()+t.slice(1)}return t};
+ var sk=function(k){k=k.toLowerCase().replace(/^package contain$/,'package contains').replace(/^sleeves type$/,'sleeve type').replace(/^combo(\/set of)?$/,'pack').replace(/^lxwxh$/,'dimensions (L x W x H)');return k.charAt(0).toUpperCase()+k.slice(1)};
+ var BAD=/as per (stock )?availab|allow \d|manual measurement|error due|we ship|very important|while ordering|correct size|https?:|www\.|click|buy now|add to cart|whatsapp|call us|discount|coupon|\boffer\b|maxsmile|indiamart|amazon|flipkart|meesho|\brs\.?\s?\d|\u20b9|\bprice\b|cash on delivery|\bcod\b|disclaimer|note:|please note|we are|our store|seller|shipping|delivery/i;
+ var URG=/limited (period|stock|time|offer)|limited stocks?|order (fast|now|today)|stock out|hurry|grab (this|it|yours)|this week|!!|only \u20b9|\u20b9\s?\d|before it/i;
+ var FLUFF=/imagine|revolution|experience (the|limitless|ultimate)|crafted with|trusted provider|thousands|latest and greatest|look no further|perfect gift|must[- ]have|\bgrab\b|don'?t miss|many (people )?don'?t realize|isn'?t just|\bdelve|\belevate|\bunleash|game[- ]?changer|head[- ]turner|amazing|bull'?s[- ]eye|best quality|high[- ]quality materials?|top[- ]notch|second to none|eye catchy|step into|you deserve|say goodbye|why wait|allure/i;
+ var HOWTO=/^(how to|step \d|slide|apply|wear (it|the|during|for|on)|use (it|the|on|this)|put|adjust|wash|clean (it|the)|insert|place|attach|press|turn (on|off)|open|take|fill|pour|spray|rub|massage|wipe|connect|plug|hold|remove|tighten|simply|first|then|after)\b/i;
+ var SKIPK=/^(product name|name|title|sku|model no|item code|hsn|gst|additional information|additional info|features?|key features|description|product description|note|disclaimer|highlights?|specifications?|details|product details|about|about this item|why choose.*|benefits?|how to use|directions?)$/i;
+ var KNOWN=/material|fabric|colou?r|size|weight|dimension|lxwxh|length|breadth|width|height|depth|capacity|volume|voltage|power|watt|battery|charging|adapter|runtime|warranty|pattern|fit|sleeve|neck|occasion|combo|pack|set of|ideal|suitable|package|contain|box|brand|model|type|shape|origin|closure|sole|usage|assembly|age|care|finish|mount|quantity|count|pieces|form|scent|flavou?r|handle|bristle|sponge|blade|motor|speed|range|display|connectivity|compatib/i;
  var VAGUE=/^(others?|na|n\/a|none|-|as per (availability|image|picture)|colou?r as per availability|multi ?colou?r|assorted|standard|free size)$/i;
+ var VERB=/\b(is|are|stays|keeps|makes|helps|provides|allows|choose|designed|ensures|can|will|lets|gives|moves)\b/i;
  html=String(html||'');var isH=/<[a-z][^>]*>/i.test(html);
  var d=new DOMParser().parseFromString(isH?html:'<p>'+html.replace(/[<>]/g,function(c){return {'<':'&lt;','>':'&gt;'}[c]}).replace(/\r?\n/g,'<br>')+'</p>','text/html').body;
- var hasImg=!!d.querySelector('img');
- d.querySelectorAll('script,style,iframe,img,svg,noscript,video').forEach(function(e){e.remove()});
- var seenK={},spec=[],feats=[],prose=[];
- var addSpec=function(k,v){k=cl(k).replace(/[:\-\u2013]+$/,'').trim();v=cl(v).replace(/^it\s+(has|contains)\s+/i,'').replace(/[,.;:\s]+$/,'');if(!k||!v||SKIPK.test(k)||VAGUE.test(v)||k.split(' ').length>4||v.length>90||BAD.test(v)||BAD.test(k))return false;if(!KNOWN.test(k)&&v.split(' ').length>=3)return false;var kk=k.toLowerCase();if(seenK[kk])return true;
-  if(/^(net )?weight$/i.test(k)&&/^\d+(\.\d+)?$/.test(v))v+=' g';if(/dimension|size/i.test(k))v=v.replace(/\s*[*x\u00d7]\s*/gi,' x ');
-  if(/^[a-z]/.test(v))v=v.charAt(0).toUpperCase()+v.slice(1);seenK[kk]=1;spec.push([tc(k),v]);return true};
+ d.querySelectorAll('script,style,iframe,svg,noscript,video').forEach(function(e){e.remove()});
+ var imgs=[];d.querySelectorAll('img').forEach(function(im){var u=im.getAttribute('src')||'';if(/^https:\/\//.test(u)&&imgs.length<6){imgs.push(u);im.replaceWith('\n\u00a7I'+(imgs.length-1)+'\n')}else im.remove()});
+ var seenK={},spec=[],feats=[],used={},lis=[];
+ var addSpec=function(k,v){k=cl(k).replace(/[:\-\u2013]+$/,'').trim();v=cl(v).replace(/^it\s+(has|contains)\s+/i,'').replace(/[,.;:\s]+$/,'');if(!k||!v||SKIPK.test(k)||VAGUE.test(v)||k.split(' ').length>4||v.length>60||BAD.test(v)||BAD.test(k)||URG.test(k+' '+v))return false;
+  var nw=v.split(' ').length;if(nw>(/package|contain|box|ideal|suitable/i.test(k)?8:6))return false;if(nw>3&&VERB.test(v))return false;if(nw>=4&&!/\d/.test(v)&&!/package|contain|box|ideal|suitable|material|fabric|colou?r|pattern|occasion/i.test(k))return false;if(!KNOWN.test(k)&&nw>=3)return false;var kk=sk(k).toLowerCase();if(seenK[kk])return true;
+  v=v.replace(/^others?\s*\((.+)\)$/i,'$1').replace(/\b(\d+(\.\d+)?)\s*(gms?|gm|grams?)\b/gi,'$1 g').replace(/\b(\d+(\.\d+)?)\s*kgs\b/gi,'$1 kg');
+  if(/weight/i.test(k)&&/^\d+(\.\d+)?$/.test(v))v+=' g';if(/dimension|size|lxwxh/i.test(k))v=v.replace(/\s*[*x\u00d7]\s*/gi,' x ');
+  v=sc(v);if(/^[a-z]/.test(v))v=v.charAt(0).toUpperCase()+v.slice(1);seenK[kk]=1;spec.push([sk(k),v]);return true};
  d.querySelectorAll('tr').forEach(function(tr){var c=[].slice.call(tr.children).map(function(x){return cl(x.textContent)}).filter(Boolean);if(c.length>=2)addSpec(c[0],c.slice(1).join(' '));tr.remove()});
- var lis=[];d.querySelectorAll('li').forEach(function(li){var t=cl(li.textContent);if(t)lis.push(t);li.textContent='';});
+ d.querySelectorAll('li').forEach(function(li){var t=cl(li.textContent.replace(/\u00a7I\d+/g,' '));var im=(li.textContent.match(/\u00a7I\d+/g)||[]).join('\n');if(t){lis.push(t);li.replaceWith('\n\u00a7L'+(lis.length-1)+'\n'+im+'\n')}else li.replaceWith('\n'+im+'\n')});
  d.querySelectorAll('br').forEach(function(b){b.replaceWith('\n')});
  d.querySelectorAll('p,div,h1,h2,h3,h4,h5,h6,ul,ol,table,section').forEach(function(e){e.append('\n')});
- var LB=/\s((?:Product Name|Package Contains?|Package Contents?|In The Box|Material|Fabric|Colou?r|Pattern|Net Weight|Weight|Size|Fit|Sleeves? Type|Sleeve Length|Neck Type|Occasion|Combo(?:\/Set Of)?|Set Of|Pack Of|Ideal For|Suitable For|Length|Breadth|Width|Height|Dimensions?|Capacity|Brand|Power|Voltage|Wattage|Battery|Warranty|Country Of Origin|Additional Information|Shape|Model|Usage|Type)\s*[:\-\u2013])/g;
- var lines=d.textContent.replace(LB,'\n$1').split(/\n+/).map(cl).filter(Boolean);
+ var LB=/\s((?:Product Name|Package Contains?|Package Contents?|In The Box|Material|Fabric|Colou?r|Pattern|Net Weight|Weight|Size|Fit|Sleeves? Type|Sleeve Length|Neck Type|Occasion|Combo(?:\/Set Of)?|Set Of|Pack Of|Ideal For|Suitable For|Length|Breadth|Width|Height|LxWxH|Dimensions?|Capacity|Brand|Power|Voltage|Wattage|Battery|Warranty|Country Of Origin|Additional Information|Shape|Model|Usage|Type)\s*[:\-\u2013])/g;
+ var lines=(' '+d.textContent).replace(LB,'\n$1').split(/\n+/).map(function(t){return /^\s*\u00a7[IL]\d+\s*$/.test(t)?t.trim():cl(t)}).filter(Boolean);
  var TT=String(title||'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(function(w){return w.length>2});
+ var wds=function(t){return t.toLowerCase().replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(function(x){return x.length>3})};
  var likeTitle=function(t){var w=t.toLowerCase().replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(function(x){return x.length>2});if(!w.length||!TT.length)return false;var n=w.filter(function(x){return TT.indexOf(x)>=0}).length;return n/w.length>=0.7};
- var take=function(t){t=shout(cl(t)).replace(/^([^–:]{3,40}?)\s[–—-]\s+/,'$1: ').replace(/^([A-Z][A-Z' &]{3,40}[A-Z])(?=[:\s])/,function(m){return m.charAt(0)+m.slice(1).toLowerCase()});if(/^(combo|dimensions?|colou?r|weight|size|package contains?|set of|pack of)\b/i.test(t))return;if(t.length>150){var m=t.match(/^.{25,150}?[.!;](?=\s|$)/);if(m)t=m[0];else{var c=t.slice(0,150).lastIndexOf(', ');if(c<40)return;t=t.slice(0,c)}}t=t.replace(/[.;,\s]+$/,'');if(t.length<18||t.length>150||BAD.test(t)||/[?!:]$/.test(t)||/^[a-z]/.test(t)||likeTitle(t)||/^(welcome|introducing|discover|presenting)\b/i.test(t))return;if(feats.some(function(f){return f.toLowerCase()===t.toLowerCase()}))return;feats.push(t)};
- var lead=function(k,v){k=shout(cl(k));v=shout(cl(v));if(VAGUE.test(v)||BAD.test(k))return;var m=v.match(/^.{12,140}?[.!;](?=\s|$)/);v=(m?m[0]:v).replace(/[.\s]+$/,'');if(k.split(' ').length<=6&&v.length>=12)take(k.charAt(0).toUpperCase()+k.slice(1).toLowerCase()+': '+v)};
- lis.forEach(function(t){var m=t.match(/^([^:]{2,40}?)\s*[:\-\u2013]\s+(.+)$/);if(m&&m[2].length<=40&&addSpec(m[1],m[2]))return;if(m&&m[2].length>40)lead(m[1],m[2]);else take(t)});
- lines.forEach(function(t){var m=t.match(/^([A-Za-z][A-Za-z0-9 \/&()'.,]{1,40}?)\s*(?::|\s[-\u2013]\s)\s*(.*)$/);
-  if(m){var k=m[1],v=m[2];if(!v||VAGUE.test(cl(v).replace(/[,.;\s]+$/,''))||BAD.test(v)){return}if(v.length<=60&&k.split(' ').length<=4&&addSpec(k,v))return;if(SKIPK.test(cl(k))){if(v.length>40)prose.push(v);return}if(v.length>30){lead(k,v);return}}
-  if(t.length>=25)prose.push(t)});
- if(feats.length<4)prose.forEach(function(t){t.split(/(?<=[.!])\s+/).forEach(function(x){if(feats.length<6)take(x)})});
- if(feats.length<2){var add=[];spec.forEach(function(p){var k=p[0].toLowerCase(),v=p[1];
-   if(/combo|pack of|set of/.test(k))add.push(/pack|set|piece/i.test(v)?v:'Pack of '+v);else if(/package|in the box/.test(k))add.push('In the box: '+v.charAt(0).toLowerCase()+v.slice(1));else if(/material|fabric/.test(k))add.push('Made of '+v.toLowerCase());else if(k==='fit')add.push(v+' fit');else if(/ideal for|suitable for/.test(k))add.push('Made for '+v.toLowerCase());else if(k==='occasion')add.push('Good for '+v.toLowerCase()+' use');else if(/sleeve|neck/.test(k))add.push(new RegExp(k.replace(/ type$/,'').replace(/s$/,''),'i').test(v)?v:v+' '+k.replace(/ type$/,''))});
-   add.forEach(function(x){if(feats.length<4&&feats.indexOf(x)<0)feats.push(x)})}
+ var dup=function(t){var a=wds(t);if(!a.length)return false;return feats.some(function(f){var b=wds(f),n=a.filter(function(x){return b.indexOf(x)>=0}).length;return n/Math.min(a.length,b.length||1)>=0.6})};
+ var specLike=function(t){var u=(t.match(/\d+(\.\d+)?\s*(mm|cm|m|g|kg|gm|gms|nm|w|v|mah|ml|l|inch|inches|°\s?[cf])\b/gi)||[]).length;return u>=3||(u>=2&&t.split(' ').length<14)};
+ var take=function(t,src){t=sc(cl(t)).replace(/^([^\u2013:]{3,40}?)\s[\u2013\u2014-]\s+/,'$1: ').replace(/^([A-Z][A-Z' &]{3,40}[A-Z])(?=[:\s])/,function(m){return m.charAt(0)+m.slice(1).toLowerCase()});
+  if(/^(combo|dimensions?|colou?r|weight|size|package|set of|pack of|in the box|made of|material|ingredients?|functions?)\b/i.test(t)||/\?/.test(t))return;var sg=t.replace(/^[^:]{2,40}:\s*/,'').split(',');if(sg.length>=4&&sg.filter(function(x){return x.trim().split(' ').length<=3}).length>=sg.length-1)return;
+  if(t.length>150){var m=t.match(/^.{25,150}?[.!;](?=\s|$)/);if(m)t=m[0];else{var c=t.slice(0,150).lastIndexOf(', ');if(c<40)return;t=t.slice(0,c)}}t=t.replace(/[.;,\s]+$/,'');
+  if(t.length<18||t.length>150||BAD.test(t)||URG.test(t)||FLUFF.test(t)||HOWTO.test(t)||specLike(t)||/[?!:]$/.test(t)||/^[a-z]/.test(t)||likeTitle(t)||/^(welcome|introducing|discover|presenting)\b/i.test(t)||dup(t))return;
+  feats.push(t);if(src!=null)used[src]=1};
+ var lead=function(k,v,src){k=shout(cl(k));v=shout(cl(v));if(VAGUE.test(v)||BAD.test(k)||HOWTO.test(v))return;var m=v.match(/^.{12,140}?[.!;](?=\s|$)/);v=(m?m[0]:v).replace(/[.\s]+$/,'');if(likeTitle(k)){take(v.charAt(0).toUpperCase()+v.slice(1),src);return}if(k.split(' ').length<=6&&v.length>=12)take(k.charAt(0).toUpperCase()+k.slice(1).toLowerCase()+': '+v,src)};
+ var cons={},prose=[],howto=false;
+ lis.forEach(function(t,i){var m=t.match(/^([^:]{2,40}?)\s*[:\-\u2013]\s+(.+)$/);if(m&&m[2].length<=40&&addSpec(m[1],m[2])){cons['L'+i]=1;return}if(m&&m[2].length>40)lead(m[1],m[2],'L'+i);else take(t,'L'+i)});
+ lines.forEach(function(t,i){if(/^\u00a7/.test(t))return;if(/^how to use|^directions/i.test(t))howto=true;
+  var m=t.match(/^([A-Za-z][A-Za-z0-9 \/&()'.,]{1,40}?)\s*(?::|\s[-\u2013]\s)\s*(.*)$/);
+  if(m){var k=m[1],v=m[2];if(!v){if(SKIPK.test(cl(k)))cons[i]=1;return}if(VAGUE.test(cl(v).replace(/[,.;\s]+$/,''))||(BAD.test(v)&&k.split(' ').length<=4)){cons[i]=1;return}if(v.length<=60&&k.split(' ').length<=4&&addSpec(k,v)){cons[i]=1;return}if(SKIPK.test(cl(k))){if(/^product name|^name|^title/i.test(cl(k))){cons[i]=1;return}if(v.length>40)prose.push([i,v]);return}if(v.length>30){lead(k,v,i);prose.push([i,t]);return}}
+  if(URG.test(t)){cons[i]=1;return}if(t.length>=25)prose.push([i,t])});
+ if(feats.length<5)prose.forEach(function(p){p[1].split(/(?<=[.!])\s+/).forEach(function(x){if(feats.length<5)take(x)})});
  out.hl=feats.length>=2?feats.slice(0,5).map(E):[];out.spec=spec.slice(0,12).map(function(p){return [E(p[0]),E(p[1])]});
- var pl=prose.join(' ').length+lis.join(' ').length;out.bh=(pl>=300||(hasImg&&pl>=60)||lis.length>5)?html.slice(0,60000):'';
- if(!out.hl.length&&!out.bh&&!out.spec.length){var tx=cl(d.textContent);if(tx.length>20)out.ov=E(tx.length>460?tx.slice(0,460).replace(/\s\S*$/,'')+'...':tx)}
+ var hlSet=feats.map(function(f){return f.toLowerCase().replace(/[^a-z0-9]+/g,'')});
+ var inHl=function(s){var z=s.toLowerCase().replace(/[^a-z0-9]+/g,'');return z.length>10&&hlSet.some(function(h){return h&&(z.indexOf(h)>=0||h.indexOf(z)>=0)})};
+ var HSKIP=/^(product name|name|title|sku|features?|key features|description|product description|highlights?|specifications?|details|product details|about this item|additional information)$/i;var build=function(skipUsed){var o=[],txt=0,ul=[],hd='';var put=function(x){if(hd){o.push(hd);hd=''}o.push(x)};var flush=function(){if(ul.length){put('<ul>'+ul.join('')+'</ul>');ul=[]}};
+  lines.forEach(function(t,i){var mm=t.match(/^\u00a7([IL])(\d+)$/);
+   if(mm&&mm[1]==='I'){flush();o.push('<img src="'+E(imgs[+mm[2]])+'" alt="">');return}
+   if(mm){var li=lis[+mm[2]];if(cons['L'+mm[2]]||URG.test(li)||FLUFF.test(li))return;if(skipUsed&&(used['L'+mm[2]]||inHl(li)))return;li=sc(li).replace(/^([^:\u2013]{2,40}?)\s[\u2013\u2014-]\s+/,'$1: ');ul.push('<li>'+E(li.replace(/[,;\s]+$/,''))+'</li>');txt+=li.length;return}
+   flush();if(cons[i])return;var s=sc(t);if(URG.test(s))return;
+   s=s.replace(/:\s*it (contains|has)\s+/i,': ').replace(/^(additional information|additional info|about|description|product description|key features|features|details)\s*:\s*/i,'');if(s.length<=40&&(/:$/.test(s)||s.split(' ').length<=4&&!/[.!,]/.test(s)&&/^[A-Z]/.test(s)&&t===lines[i]&&!/\d/.test(s))){hd=HSKIP.test(s.replace(/:$/,'').trim())?'':'<h4>'+E(s.replace(/:$/,''))+'</h4>';return}
+   if(s.split(' ').length<3&&!/[.!]$/.test(s))return;
+   if(!/[.,!;:]/.test(s)&&s.split(' ').length>=10)return;var parts=s.split(/(?<=[.!])\s+/).filter(function(x){return !URG.test(x)&&!FLUFF.test(x)&&!(skipUsed&&inHl(x))});if(!parts.length)return;var p=parts.join(' ').replace(/[,;\s]+$/,'');put('<p>'+E(p)+'</p>');txt+=p.length});
+  flush();return [o.join(''),txt]};
+ var r=build(true);if(r[1]<60&&!/<img/.test(r[0]))r=build(false);
+ if(r[1]<30){var bits=[],g=function(re){var p=spec.filter(function(x){return re.test(x[0])})[0];return p?p[1]:''};
+  var pk=g(/^pack|set of|package|in the box/i),mt=g(/^material|^fabric/i),ft=g(/^fit$/i),sl=g(/sleeve/i),nk=g(/neck/i),oc=g(/occasion/i),id=g(/ideal|suitable/i),wt=g(/weight/i),dm=g(/dimension|size/i);
+  if(pk)bits.push(/pack|set|piece/i.test(pk)?pk:'Pack of '+pk.toLowerCase());if(mt)bits.push('Made of '+mt.toLowerCase());var st=[ft&&ft.toLowerCase()+' fit',sl&&sl.toLowerCase(),nk&&nk.toLowerCase()].filter(Boolean);if(st.length)bits.push(st.join(', ').replace(/^./,function(c){return c.toUpperCase()}));if(id)bits.push('Made for '+id.toLowerCase());if(oc)bits.push('Good for '+oc.toLowerCase()+' use');if(wt)bits.push('Weighs '+wt.toLowerCase());if(dm)bits.push('Size '+dm);
+  if(bits.length>=2)r=['<p>'+E(bits.join('. ')+'.')+'</p>'+r[0],99]}
+ out.bh=r[1]>=30||/<img/.test(r[0])?r[0]:'';
+ if(!out.hl.length&&!out.bh&&!out.spec.length){var tx=cl(d.textContent.replace(/\u00a7[IL]\d+/g,' '));if(tx.length>20)out.ov=E(tx.length>460?tx.slice(0,460).replace(/\s\S*$/,'')+'...':tx)}
 }catch(e){}return out};
 window.__DXset=function(k,h){if(typeof P==='undefined'||!P[k]||!P[k].live||!h)return false;var x=window.__dxBuild(h,P[k].n);if(!x.hl.length&&!x.spec.length&&!x.bh&&!x.ov)return false;DX[k]=x;return true};
 """
@@ -1738,6 +1768,11 @@ must("""return /^https:\\/\\/[^"'\\s<>]+$/.test(u)?`<img src="${u}" alt="" loadi
      """if(!/^https:\\/\\/(cdn\\.shopify\\.com|maxsmile\\.in\\/cdn)\\/[^"'\\s<>]+$/.test(u))return '';const u2=u.replace(/_(\\d+x\\d*|\\d*x\\d+)(?=\\.[a-z]{3,4}(\\?|$))/i,'').replace(/([?&])width=\\d+/,'$1');return `<img src="${u2}${u2.indexOf('?')<0?'?':'&'}width=1080" alt="" loading="lazy" data-dimg>`}""")
 must("const descBox=h=>", """document.addEventListener('load',e=>{const t=e.target;if(t&&t.hasAttribute&&t.hasAttribute('data-dimg')&&t.naturalWidth<500)t.remove()},true);document.addEventListener('error',e=>{const t=e.target;if(t&&t.hasAttribute&&t.hasAttribute('data-dimg'))t.remove()},true);
 const descBox=h=>""")
+
+# 17 Dec QA pass 2: clean title separators, readable spec and description text
+must("const rn=String(p.title||'').replace(/^\\d{3,5}[a-z]?\\s+/i,'').replace(/\\s+/g,' ').trim(),", "const rn=String(p.title||'').replace(/^\\d{3,5}[a-z]?\\s+/i,'').replace(/\\s+/g,' ').trim().replace(/\\s+[-\\u2013\\u2014]\\s*|\\s*[-\\u2013\\u2014]\\s+/g,', ').replace(/^[a-z]/,c=>c.toUpperCase()),")
+must(".spec b{font-weight:600;color:#2b2530;overflow-wrap:anywhere}", ".spec b{font-weight:600;color:#2b2530;overflow-wrap:anywhere}.spec div{font-size:14px!important}.spec span{color:#5b5360!important}.hl div{font-size:14px!important}.pdDescB{font-size:14.5px!important;color:#2f2a35!important}.pdDescB img{display:block;max-width:100%;height:auto;margin:10px auto;border-radius:10px}.pdDescB p:empty,.pdDescB li:empty{display:none}")
+
 # Readability (16 Dec QA, read as a 50-year-old buyer would): only the smallest text grows a
 # little; text of 12px and up is left exactly as designed.
 def _fs(m):
