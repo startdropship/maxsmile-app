@@ -24,7 +24,8 @@ export async function adminToken(shop, now = Date.now()) {
     const why = j ? [j.error, j.error_description, j.errors && JSON.stringify(j.errors)].filter(Boolean).join(' ') : raw.replace(/<(style|script|head)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
     throw new Error(`shopify token ${r.status} ${why.slice(0, 300)} (shop ${shop.replace(/\.myshopify\.com$/, '')})`);
   }
-  cached = { token: j.access_token, until: now + Math.max(60, (Number(j.expires_in) || 86399) - 600) * 1000 };
+  // Kept 10 minutes at most, so a permission added to the app reaches the server soon after release.
+  cached = { token: j.access_token, until: now + Math.min(600, Math.max(60, (Number(j.expires_in) || 86399) - 600)) * 1000 };
   return cached.token;
 }
 
@@ -44,8 +45,10 @@ export async function admin(query, variables = {}) {
 // Health check: can this server get a store key and read customers? Returns 'ok' or a short reason.
 export async function storeCheck() {
   try {
-    const d = await admin('{customers(first:1){nodes{id}}}');
-    return d && d.customers ? 'ok' : 'no customers field';
+    const d = await admin('{customers(first:1){nodes{id}} currentAppInstallation{accessScopes{handle}}}');
+    if (!d || !d.customers) return 'no customers field';
+    const scopes = ((d.currentAppInstallation && d.currentAppInstallation.accessScopes) || []).map((x) => x.handle);
+    return 'ok; scopes ' + scopes.filter((h) => /customers|orders/.test(h)).join(',');
   } catch (e) {
     return String(e.message || e).replace(/shpat_\w+/g, '').slice(0, 160);
   }
