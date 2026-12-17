@@ -136,8 +136,7 @@ export default function AppWebView() {
   // (?start=cart&add=<handle> also puts one of that product in the cart)
   useEffect(() => {
     if (!ready) return;
-    Linking.getInitialURL()
-      .then((u) => {
+    const handle = (u: string | null | undefined) => {
         if (!u) return;
         const th = /[?&]theme=([a-z]{3,14})\b/.exec(u);
         if (th) ref.current?.injectJavaScript(`setTimeout(function(){try{if(Object.prototype.hasOwnProperty.call(TH,${JSON.stringify(th[1])})||${JSON.stringify(th[1])}==='default'){S.theme=${JSON.stringify(th[1])};render(true)}}catch(e){}},900);true;`);
@@ -171,10 +170,13 @@ export default function AppWebView() {
         const after = hideCss + cq + aq + (yv ? `setTimeout(function(){var b=document.querySelector('.screen .body');if(b)b.scrollTop=${Number(yv[1])}},${ph ? 3000 : 1200});` : '') + (of ? `setTimeout(function(){var o=document.querySelector('[data-ofall]');if(o)o.click()},1600);` : '');
         const jump = after + (vi ? `setTimeout(function(){var r=document.getElementById('reel');var x=r&&r.querySelectorAll('.rl')[${vi[1]}];if(x)r.scrollTop=x.offsetTop},1500);` : '');
         ref.current?.injectJavaScript(
-          `setTimeout(function(){try{if(window.__hasScr&&!window.__hasScr(${JSON.stringify(st[1])}))return;${pre}${qv ? `S.sq=${JSON.stringify(qv)};` : ''}go(${JSON.stringify(st[1])},false);${addH}${openH}${jump}}catch(e){}},${qv ? 6000 : 1500});true;`,
+          `(function w(n){if(typeof go!=='function'||typeof S==='undefined'||!window.__openH){if(n<40)setTimeout(function(){w(n+1)},500);return}setTimeout(function(){try{if(window.__hasScr&&!window.__hasScr(${JSON.stringify(st[1])}))return;${pre}${qv ? `S.sq=${JSON.stringify(qv)};` : ''}go(${JSON.stringify(st[1])},false);${addH}${openH}${jump}}catch(e){}},${qv ? 6000 : 1500})})(0);true;`,
         );
-      })
-      .catch(() => {});
+    };
+    Linking.getInitialURL().then(handle).catch(() => {});
+    // a link that arrives while the app is already open (the phone check opens many in a row)
+    const sub = Linking.addEventListener('url', (e) => handle(e.url));
+    return () => sub.remove();
   }, [ready]);
 
   // The page is loaded from a string; where a platform reports that load as a data:
