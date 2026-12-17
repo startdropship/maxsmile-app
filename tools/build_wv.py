@@ -326,9 +326,9 @@ function pstore(){const v=S.pv||199,{t,ks,wait,g}=pst(v),[,,bg,ink,acc]=t;S.pn=S
  ${!S.pty?`<div class="sec"><div class="pstOff"><b>Buy 2, get 15% off</b><span>Buy 3 Get 4: the 4th is free. Mix any products under ₹${v}.</span></div></div>`:''}
  ${!S.pty&&best.length?`<div class="sec"><div class="secH"><h4>Bestsellers under ₹${v}</h4></div><div class="row">${best.map(k=>card(k,{tag:1})).join('')}</div></div>`:''}
  <div class="sec"><div class="secH"><h4>${S.pty||'All under ₹'+v}</h4><span class="pstN">${nIN(shown.length)}${g&&!g.done?'+':''} items</span></div>${wait?skel(4):`<div class="grid" data-gl="p${v}${S.pty||''}">${shownOf('p'+v+(S.pty||''),shown,24).map(cardT).join('')}</div>${more('p'+v+(S.pty||''),shown,24,cardT,t[1])}`}</div>
- </div>`+tabs('home')}
+ </div>`+tabs(tabNear())}
 function lcol(){const c=S.lc||{h:SC.bestsellers||'best-seller',n:'Bestsellers'};const h=c.h,g=pgOf(h);if(!g.page&&!g.busy)pgMore(h);colsLoad();
- const meta=COLS[h]||{},name=c.n||meta.t||'Shop';
+ const isAll=h==='all'||h==='all-products',meta=COLS[h]||(isAll&&window.__LIVE&&window.__LIVE.live?{n:window.__LIVE.live}:{}),name=c.n||meta.t||(isAll?'All products':'Shop');
  const ks=g.ks.filter(k=>P[k]),inS=ks.filter(k=>!P[k].oos);const total=g.done?inS.length:meta.n||0;
  /* types as the store spells them, merged regardless of case, never the category's own name */const ty={},tyN={},un=v=>String(v||'').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim(),cn=un(name).toLowerCase();inS.forEach(k=>{const r=un(P[k].ty);if(!r||r.length>32)return;const lk=r.toLowerCase();if(lk===cn)return;const y=tyN[lk]||(tyN[lk]=r.replace(/\b[a-z]/g,c=>c.toUpperCase()));(ty[y]=ty[y]||[]).push(k)});const TY=Object.keys(ty).filter(y=>ty[y].length>=2).sort((a,b)=>ty[b].length-ty[a].length).slice(0,8);
  let shown=(S.lty&&ty[S.lty]?ty[S.lty]:inS);if(S.lmax)shown=shown.filter(k=>P[k].p<=S.lmax);if(!S.lty&&!S.lmax)shown=shown.concat(ks.filter(k=>P[k].oos));
@@ -343,7 +343,7 @@ function lcol(){const c=S.lc||{h:SC.bestsellers||'best-seller',n:'Bestsellers'};
  ${!S.lty&&!S.lmax&&byOff.length>=4?`<div class="sec"><div class="secH"><h4>${ic('bolt')}Biggest discounts</h4></div><div class="row">${byOff.map(cardT).join('')}</div></div>`:''}
  ${!S.lty&&!S.lmax&&inS.length>=2?`<div class="sec"><div class="pstOff"><b>Buy 2, get 15% off</b><span>Buy 3 Get 4: the 4th is free. Mix anything from ${name}.</span></div></div>`:''}
  <div class="sec"><div class="secH"><h4>${S.lty||(S.lmax?'Under ₹'+S.lmax:'All products')}</h4><span class="pstN">${nIN(shown.length)}${g.done?'':'+'} items</span></div>${wait?skel(4):shown.length?`<div class="grid" data-gl="${key}">${shownOf(key,shown,24).map(cardT).join('')}</div>${more(key,shown,24,cardT,h)}`:g.done?'<p class="lEmpty">No products at this price yet. Showing all prices is one tap away.</p><div style="text-align:center"><button class="lAll" data-lmax="0">Show all prices</button></div>':g.err?'<p class="lEmpty">These products didn\'t load. Check your internet and try again.</p><div style="text-align:center"><button class="lAll" data-lretry="1">Try again</button></div>':skel(4)}</div>
- </div>`+tabs('home')}
+ </div>`+tabs(tabNear())}
 /* each home tab gets its own tiles and rows */
 const TABX={};Object.keys(SC.tabs||{}).forEach(k=>{const t=SC.tabs[k];TABX[k]={tiles:t.tiles,secs:t.rows||[]}});if(!TABX.default)TABX.default={secs:[[ 'Bestsellers',SC.bestsellers||'best-seller']]};
 const tabKey=d=>d?d:(S.htab&&S.htab!=='default'?S.htab:'default');
@@ -490,6 +490,7 @@ must("""const tabs=a=>`<nav class="tabs">""", r"""const pcBtn=k=>{const n=S.cart
 const cBarIn=a=>{const n=cartN();if(!n||!['home','cats','orders'].includes(a)||['cart','prod','videos','login','track','co'].includes(S.scr))return '';const ks=Object.keys(S.cart).filter(k=>S.cart[k]>0&&P[k]);const tot=ks.reduce((v,k)=>v+P[k].p*S.cart[k],0);
  return `<button class="cBar" data-go="cart"><span class="cbI">${ks.slice(-3).reverse().map(k=>`<img src="${img(k,120)}" alt="">`).join('')}</span><span class="cbT"><b>${n} ${n>1?'items':'item'}</b><small>${r(tot)}${n<2?' · add 1 more for 15% off':''}</small></span><span class="cbV">View cart${ic('chev')}</span></button>`};
 window.cUpd=k=>{document.querySelectorAll('[data-pk="'+k+'"]').forEach(e=>{e.outerHTML=pcBtn(k)});const w=document.querySelector('.cBarW');if(w)w.innerHTML=cBarIn(S.cbA||'home');document.querySelectorAll('.tabs .badge').forEach(b=>b.textContent=cartN())};
+const tabNear=()=>{try{for(let i=hist.length-1;i>=0;i--)if(['home','cats','videos','orders','cart'].includes(hist[i]))return hist[i]}catch(e){}return 'home'};
 const tabs=a=>`${(S.cbA=a,'')}<div class="cBarW">${cBarIn(a)}</div><nav class="tabs">""")
 must("""<button class="btn o" data-add="${k}" data-n="${S.qb}">""", """${S.cart[k]?`<button class="btn o inC" data-go="cart">${ic('bag')}In cart (${S.cart[k]}) · View</button>`:''}<button class="btn o"${S.cart[k]?' hidden':''} data-add="${k}" data-n="${S.qb}">""")
 # compact bundle tiles
