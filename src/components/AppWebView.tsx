@@ -23,7 +23,11 @@ const BASE_URL = `https://${store.domain}/`;
 
 // In Expo Go (the preview you test with) a small theme switcher shows, so every
 // festival and season theme can be checked. Shoppers never see it.
-const PREVIEW = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+const PREVIEW =
+  Constants.executionEnvironment === ExecutionEnvironment.StoreClient ||
+  Constants.appOwnership === 'expo' ||
+  !!(Constants as unknown as { expoGoConfig?: unknown }).expoGoConfig;
+console.log('ORDCHK env', String(Constants.executionEnvironment), String(Constants.appOwnership), PREVIEW);
 
 // Pages that may load inside the app: the screens themselves and the
 // inline video players. Everything else opens outside (WhatsApp, the browser).
