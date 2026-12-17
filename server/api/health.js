@@ -19,8 +19,8 @@ export async function GET(req) {
       if (!id) out.orders = 'no customer with orders';
       else {
         const r = {};
-        for (const [k, w] of [['withAddress', true], ['withoutAddress', false]]) {
-          try { await admin(ORDERS_QUERY(w), { id }); r[k] = 'ok'; } catch (e) { r[k] = why(e); }
+        for (const [k, w, p] of [['full', true, true], ['noAddress', false, true], ['noProduct', true, false], ['lean', false, false]]) {
+          try { await admin(ORDERS_QUERY(w, p), { id }); r[k] = 'ok'; } catch (e) { r[k] = why(e); }
         }
         out.orders = r;
       }

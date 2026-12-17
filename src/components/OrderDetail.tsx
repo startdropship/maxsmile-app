@@ -205,18 +205,18 @@ export default function OrderDetail({ order, onClose, onBuyAgain }: { order: Ord
               </View>
             </View>
 
-            <Text style={s.sec}>Delivery address</Text>
-            <View style={s.card}>
-              {o.detail.address.length ? (
-                o.detail.address.map((l, i) => (
-                  <Text key={i} style={i === 0 ? s.addrN : s.txt}>
-                    {l}
-                  </Text>
-                ))
-              ) : (
-                <Text style={s.muted}>No delivery address on this order.</Text>
-              )}
-            </View>
+            {o.detail.address.length ? (
+              <>
+                <Text style={s.sec}>Delivery address</Text>
+                <View style={s.card}>
+                  {o.detail.address.map((l, i) => (
+                    <Text key={i} style={i === 0 ? s.addrN : s.txt}>
+                      {l}
+                    </Text>
+                  ))}
+                </View>
+              </>
+            ) : null}
 
             <View style={s.actions}>
               {!o.detail.cancelled && o.detail.steps.some((x) => x.label === 'Delivered' && x.done) ? (

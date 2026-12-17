@@ -221,7 +221,8 @@ export async function fetchOrders(
     const d = parseOrders(await r.json());
     return d ? { ok: true, data: d } : { ok: false, reason: "failed" };
   } catch {
-    return { ok: false, reason: "failed" };
+    // fetch itself failed: no connection to the sign-in server
+    return { ok: false, reason: "offline" };
   }
 }
 

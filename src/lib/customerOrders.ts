@@ -212,7 +212,7 @@ export function orderDetail(o: Record<string, any>, items: OrderItem[]): OrderDe
   };
 }
 
-export type OrdersResult = { ok: true; data: OrdersData } | { ok: false; reason: 'signedOut' | 'failed' };
+export type OrdersResult = { ok: true; data: OrdersData } | { ok: false; reason: 'signedOut' | 'failed' | 'offline' };
 
 /** Loads the orders, or says the shopper must sign in (again). */
 export async function fetchOrders(cfg: AuthConfig | null = authConfig(), f: typeof fetch = fetch): Promise<OrdersResult> {

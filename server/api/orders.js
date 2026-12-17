@@ -7,14 +7,15 @@ const M = '{presentmentMoney{amount currencyCode}}';
 // The delivery address needs Shopify's protected customer data permission for addresses. If the
 // store has not granted it, the orders are read without the address instead of failing.
 const ADDR = 'shippingAddress{name address1 address2 city province zip}';
-const query = (withAddr) => `query($id:ID!){customer(id:$id){displayName defaultEmailAddress{emailAddress} defaultPhoneNumber{phoneNumber}
+const query = (withAddr, withProd = true) => `query($id:ID!){customer(id:$id){displayName defaultEmailAddress{emailAddress} defaultPhoneNumber{phoneNumber}
  orders(first:30,sortKey:PROCESSED_AT,reverse:true){nodes{id name processedAt cancelledAt cancelReason displayFinancialStatus displayFulfillmentStatus paymentGatewayNames
   totalPriceSet${M} subtotalPriceSet${M} totalDiscountsSet${M} totalShippingPriceSet${M} totalTaxSet${M}
   ${withAddr ? ADDR : ''}
   fulfillments(first:5){createdAt inTransitAt deliveredAt displayStatus estimatedDeliveryAt trackingInfo(first:3){company number url}}
-  lineItems(first:20){nodes{name quantity variantTitle image{url} originalUnitPriceSet${M} discountedTotalSet${M} product{handle}}}}}}}`;
+  lineItems(first:20){nodes{name quantity variantTitle image{url} originalUnitPriceSet${M} discountedTotalSet${M} ${withProd ? 'product{handle}' : ''}}}}}}}`;
 export const ORDERS_QUERY = query;
 
+let good = { a: true, p: true, until: 0 };
 const money = (x) => (x && x.presentmentMoney) || null;
 
 export async function GET(req) {
@@ -23,12 +24,20 @@ export async function GET(req) {
   if (tooMany('ord:' + s.c, 60, 36e5)) return json({ error: 'wait' }, 429);
   try {
     const id = `gid://shopify/Customer/${s.c}`;
+    // Try with the address and product links first; drop what the store has not allowed yet.
+    // The first set that works is remembered for 10 minutes.
     let d;
-    try {
-      d = await admin(query(true), { id });
-    } catch (e) {
-      console.error('orders with address: ' + String(e).slice(0, 300));
-      d = await admin(query(false), { id });
+    const sets = [[true, true], [false, true], [true, false], [false, false]];
+    const start = Math.max(0, sets.findIndex(([a, p]) => a === good.a && p === good.p && good.until > Date.now()));
+    for (let i = start; i < sets.length; i++) {
+      try {
+        d = await admin(query(sets[i][0], sets[i][1]), { id });
+        good = { a: sets[i][0], p: sets[i][1], until: Date.now() + 600e3 };
+        break;
+      } catch (e) {
+        if (i === sets.length - 1) throw e;
+        console.error(`orders ${sets[i]}: ` + String(e).slice(0, 200));
+      }
     }
     const c = d.customer;
     if (!c) return json({ error: 'signedOut' }, 401);

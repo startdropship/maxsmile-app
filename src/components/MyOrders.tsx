@@ -26,6 +26,7 @@ export default function MyOrders({ bottom = 0, onBuyAgain, openId }: { bottom?: 
   const [data, setData] = useState<OrdersData | null>(null);
   const [note, setNote] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [offline, setOffline] = useState(false);
   const alive = useRef(true);
   useEffect(
     () => () => {
@@ -45,7 +46,10 @@ export default function MyOrders({ bottom = 0, onBuyAgain, openId }: { bottom?: 
       setData(null);
       setPhase('signedOut');
       setAccount({ signedIn: false, name: '', orders: null });
-    } else setPhase((p) => (p === 'ready' ? p : 'failed'));
+    } else {
+      setOffline(r.reason === 'offline');
+      setPhase((p) => (p === 'ready' ? p : 'failed'));
+    }
   }, []);
 
   useEffect(() => {
@@ -145,7 +149,7 @@ export default function MyOrders({ bottom = 0, onBuyAgain, openId }: { bottom?: 
     return (
       <View style={s.center}>
         <Text style={s.h}>Your orders didn't load</Text>
-        <Text style={s.p}>Check your internet and try again.</Text>
+        <Text style={s.p}>{offline ? 'Check your internet and try again.' : "The store didn't answer just now. Please try again in a minute."}</Text>
         <Pressable style={s.btn} onPress={() => (setPhase('checking'), load())} accessibilityRole="button">
           <Text style={s.btnT}>Try again</Text>
         </Pressable>
