@@ -195,7 +195,7 @@ export default function AppWebView() {
           if (d) {
             demoState.data = d;
             setAccount({ signedIn: true, name: d.name, orders: d });
-            ref.current?.injectJavaScript(`(function w(n){if(typeof go!=='function'||typeof S==='undefined'){if(n<40)setTimeout(function(){w(n+1)},500);return}setTimeout(function(){try{go('orders',false)}catch(e){}},1500)})(0);true;`);
+            ref.current?.injectJavaScript(`(function(){function d(t){try{window.__post({t:'pdx',k:'ORDDBG '+t+' scr='+(window.S&&window.S.scr)+' go='+typeof go+' in='+!!(window.__ACCT&&window.__ACCT.in)})}catch(e){}}d('start');(function w(n){if(typeof go!=='function'||typeof S==='undefined'){if(n<40)setTimeout(function(){w(n+1)},500);else d('gaveup');return}setTimeout(function(){try{go('orders',false);d('went')}catch(e){d('err '+e)}},1500)})(0);[3000,6000,10000,16000].forEach(function(t){setTimeout(function(){d('at'+t)},t)})})();true;`);
             if (od[1] !== 'tab')
               setTimeout(() => {
                 setAcctOrder(od[1] === 'detail' ? d.orders[0].id : '');
