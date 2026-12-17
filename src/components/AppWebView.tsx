@@ -27,7 +27,6 @@ const PREVIEW =
   Constants.executionEnvironment === ExecutionEnvironment.StoreClient ||
   Constants.appOwnership === 'expo' ||
   !!(Constants as unknown as { expoGoConfig?: unknown }).expoGoConfig;
-console.log('ORDCHK env', String(Constants.executionEnvironment), String(Constants.appOwnership), PREVIEW);
 
 // Pages that may load inside the app: the screens themselves and the
 // inline video players. Everything else opens outside (WhatsApp, the browser).
@@ -174,21 +173,23 @@ export default function AppWebView() {
   useEffect(() => {
     if (!ready) return;
     const handle = (u: string | null | undefined) => {
-        if (PREVIEW) console.log('ORDCHK url', String(u).slice(-60));
         if (!u) return;
+        // Newer Expo Go reports itself as a plain build, so a link that only Expo Go can open
+        // (exp://) also counts as the preview. The store build answers to its own scheme only.
+        const pvw = PREVIEW || /^exps?:\/\//.test(u);
+        console.log('ORDCHK url', u.slice(0, 6), pvw);
         const th = /[?&]theme=([a-z]{3,14})\b/.exec(u);
         if (th) ref.current?.injectJavaScript(`setTimeout(function(){try{if(Object.prototype.hasOwnProperty.call(TH,${JSON.stringify(th[1])})||${JSON.stringify(th[1])}==='default'){S.theme=${JSON.stringify(th[1])};render(true)}}catch(e){}},900);true;`);
         // phone check only (Expo Go, never the store build): opens My Orders with a sign-in that
         // sends nothing, so the sign-in screens can be pictured. sid=code also opens the code step.
-        const sid = PREVIEW ? /[?&]sid=(phone|code)\b/.exec(u) : null;
+        const sid = pvw ? /[?&]sid=(phone|code)\b/.exec(u) : null;
         if (sid) {
           setSignInDemo(sid[1] as 'phone' | 'code');
           setTimeout(() => setAcct('/orders'), 2500);
         }
         // phone check only: two sample orders, so the Orders tab and order details can be pictured.
         // ord=tab stays on the Orders tab, ord=list opens the list, ord=detail opens the first order.
-        const od = PREVIEW ? /[?&]ord=(tab|list|detail)\b/.exec(u) : null;
-        if (PREVIEW && /ord=/.test(u)) console.log('ORDCHK link', u.slice(-40), !!od);
+        const od = pvw ? /[?&]ord=(tab|list|detail)\b/.exec(u) : null;
         if (od) try {
           const d = demoOrders();
           if (d) {
@@ -238,8 +239,7 @@ export default function AppWebView() {
           `(function w(n){if(typeof go!=='function'||typeof S==='undefined'||!window.__openH){if(n<40)setTimeout(function(){w(n+1)},500);return}setTimeout(function(){try{if(window.__hasScr&&!window.__hasScr(${JSON.stringify(st[1])}))return;${pre}${qv ? `S.sq=${JSON.stringify(qv)};` : ''}go(${JSON.stringify(st[1])},false);${addH}${openH}${jump}}catch(e){}},${qv ? 6000 : 1500})})(0);true;`,
         );
     };
-    if (PREVIEW) console.log('ORDCHK ready');
-    Linking.getInitialURL().then(handle).catch((e) => PREVIEW && console.log('ORDCHK initial failed', String(e)));
+    Linking.getInitialURL().then(handle).catch(() => {});
     // a link that arrives while the app is already open (the phone check opens many in a row)
     const sub = Linking.addEventListener('url', (e) => handle(e.url));
     return () => sub.remove();
@@ -276,7 +276,6 @@ export default function AppWebView() {
           // On some Android phones the start-of-page script runs late, so the page may not have
           // its key yet; give it once more here (the page keeps the first key it gets).
           ref.current?.injectJavaScript(`window.__setBK&&window.__setBK(${JSON.stringify(BRIDGE_KEY)});true;`);
-          if (PREVIEW) console.log('ORDCHK loadEnd');
           setReady(true);
           applySet(latestSet.current); // also after the page reloads
         }}
