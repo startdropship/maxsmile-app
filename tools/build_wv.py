@@ -538,10 +538,14 @@ must("function orders(){", r"""const cleanHtml=h=>{try{const d=new DOMParser().p
  return walk(d).replace(/(<br>\s*){2,}/g,'<br>')}catch(e){return ''}};
 const descBox=h=>{const c=cleanHtml(h);if(!c)return '';const long=c.replace(/<[^>]+>/g,'').length>520||/<img/.test(c);return `<div class="box pdDesc"><h5>Product description</h5><div class="pdDescB${long?' clip':''}" id="pdDesc">${c}</div>${long?'<button class="pdMore" data-dmore>Read more</button>':''}</div>`};
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-dmore]');if(!b)return;e.stopImmediatePropagation();const d=document.getElementById('pdDesc');if(!d)return;d.classList.toggle('clip');b.textContent=d.classList.contains('clip')?'Read more':'Show less'},true);
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-acct],[data-go="login"]');if(!b||b.closest('#adm'))return;e.preventDefault();e.stopImmediatePropagation();window.__post&&window.__post({t:'account',path:b.dataset.acct||'/orders'})},true);
-function orders(){return status()+`<div class="bar"><h2>${T("My orders")}</h2><span class="ib" data-acct="/profile" aria-label="Account">${ic('user')}</span></div>
- <div class="body"><div class="ordIn"><span class="ordInI">${ic('box')}</span><b>All your ${STORE.name||''} orders</b><p>Sign in with the email or phone you used at checkout to see each order and its delivery status.</p><button class="btn p" data-acct="/orders">Sign in to see my orders</button><small>You get a one-time code. No password needed.</small></div>
- <div class="ordL"><button data-acct="/orders">${ic('truck')}<span><b>Track an order</b><small>Order status and courier details</small></span>${ic('chev')}</button><button data-go="retpol">${ic('rotate')}<span><b>Returns and replacement</b><small>Within 5 days for a damaged or wrong item</small></span>${ic('chev')}</button></div></div>${tabs('orders')}`}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-acct],[data-go="login"]');if(!b||b.closest('#adm'))return;e.preventDefault();e.stopImmediatePropagation();window.__post&&window.__post({t:'account',path:b.dataset.acct||'/orders',oid:b.dataset.oid||''})},true);
+window.__ACCT={in:false};window.__setAcct=a=>{if(!a||typeof a!=='object')return;window.__ACCT=a;if(S.scr==='orders')render(false)};
+function orders(){const A=window.__ACCT||{in:false},L=Array.isArray(A.orders)?A.orders:[];const chip=t=>{const k=/cancel|refund/i.test(t)?'x':/deliver/i.test(t)?'d':/ship|way|transit/i.test(t)?'s':'p';return `<em class="ordS ${k}">${esc(String(t||''))}</em>`};
+ const row=o=>`<button class="ordC" data-acct="/orders" data-oid="${esc(String(o.id||''))}">${o.img?`<img src="${esc(String(o.img))}" alt="" loading="lazy">`:`<span class="ordPh">${ic('box')}</span>`}<span class="ordM"><span class="ordTop"><b>${esc(String(o.n||''))}</b>${chip(o.s)}</span><span class="ordIt">${esc(String(o.it||''))}${o.c>1?` <i>+${o.c-1} more</i>`:''}</span><small>${esc(String(o.d||''))} · ${esc(String(o.p||''))}</small></span>${ic('chev')}</button>`;
+ const top=A.in?(L.length?`<p class="ordHi">${A.name?`Hi ${esc(String(A.name))}, `:''}here ${L.length>1?'are your '+L.length+' orders':'is your order'}. Tap one for details.</p><div class="ordList">${L.map(row).join('')}</div>`:`<div class="ordIn"><span class="ordInI">${ic('box')}</span><b>No orders on this account yet</b><p>Orders placed with this account's email or phone show here. Used another email or phone at checkout? Sign in with that one.</p><button class="btn o" data-acct="/profile">Switch account</button></div>`):`<div class="ordIn"><span class="ordInI">${ic('box')}</span><b>All your ${STORE.name||''} orders</b><p>Sign in with the email or phone you used at checkout to see each order and its delivery status.</p><button class="btn p" data-acct="/orders">Sign in to see my orders</button><small>You get a one-time code. No password needed.</small></div>`;
+ return status()+`<div class="bar"><h2>${T("My orders")}</h2><span class="ib" data-acct="/profile" aria-label="Account">${ic('user')}</span></div>
+ <div class="body">${top}
+ <div class="ordL">${A.in?'':`<button data-acct="/orders">${ic('truck')}<span><b>Track an order</b><small>Order status and courier details</small></span>${ic('chev')}</button>`}<button data-go="retpol">${ic('rotate')}<span><b>Returns and replacement</b><small>Within 5 days for a damaged or wrong item</small></span>${ic('chev')}</button></div></div>${tabs('orders')}`}
 function ordersDemo(){""")
 
 
@@ -1069,6 +1073,16 @@ html.and .tabs{margin:0!important;border-radius:18px 18px 0 0!important;padding:
 .ordIn b{font-size:17px;color:var(--ink)}.ordIn p{margin:0;font-size:13.5px;line-height:1.5;color:var(--mute)}
 .ordIn .btn{width:100%;margin-top:8px}.ordIn small{font-size:12px;color:var(--mute)}
 .ordL{margin:0 16px;background:#fff;border-radius:16px;overflow:hidden}
+.ordHi{margin:4px 16px 10px;font-size:13px;line-height:18px;color:var(--mute)}
+.ordList{margin:0 16px 14px;display:flex;flex-direction:column;gap:10px}
+.ordC{width:100%;display:flex;align-items:center;gap:12px;padding:12px;background:#fff;border-radius:14px;text-align:left;border:1px solid var(--line)}
+.ordC:active{opacity:.7}.ordC>img,.ordPh{width:56px;height:56px;border-radius:10px;object-fit:cover;background:#f3f1f4;flex:none;display:flex;align-items:center;justify-content:center}
+.ordPh svg{width:24px;height:24px;color:#8a828d}.ordC>svg:last-child{width:16px;height:16px;color:#8a828d;flex:none}
+.ordM{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.ordTop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ordTop b{font-size:14px;line-height:18px;color:var(--ink)}.ordIt{font-size:13px;line-height:17px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ordIt i{font-style:normal;color:var(--mute)}
+.ordM small{font-size:12px;line-height:16px;color:var(--mute)}
+.ordS{font-style:normal;font-size:11px;line-height:14px;font-weight:600;padding:3px 8px;border-radius:999px;white-space:nowrap;background:#fff4e5;color:#9a5b00}
+.ordS.d{background:#e8f5ec;color:#1b7a3a}.ordS.s{background:#e8f0fe;color:#1a56c4}.ordS.x{background:#f4f1f4;color:#6b6470}
 .ordL button{width:100%;display:flex;align-items:center;gap:12px;padding:14px;text-align:left;border-top:1px solid var(--line)}.ordL button:first-child{border-top:0}
 .ordL button>svg:first-child{width:22px;height:22px;color:var(--brand);flex:none}.ordL button>svg:last-child{width:16px;height:16px;color:#8a828d}
 .ordL span{flex:1;display:flex;flex-direction:column}.ordL b{font-size:14px;color:var(--ink)}.ordL small{font-size:12px;color:var(--mute)}

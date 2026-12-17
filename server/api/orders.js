@@ -3,11 +3,15 @@
 import { json, sessionOf, tooMany } from '../lib/util.js';
 import { admin } from '../lib/shopify.js';
 
+const M = '{presentmentMoney{amount currencyCode}}';
 const Q = `query($id:ID!){customer(id:$id){displayName defaultEmailAddress{emailAddress} defaultPhoneNumber{phoneNumber}
- orders(first:30,sortKey:PROCESSED_AT,reverse:true){nodes{id name processedAt cancelledAt displayFinancialStatus displayFulfillmentStatus
-  totalPriceSet{presentmentMoney{amount currencyCode}}
-  fulfillments(first:5){displayStatus estimatedDeliveryAt trackingInfo(first:3){company number url}}
-  lineItems(first:6){nodes{name quantity variantTitle image{url}}}}}}}`;
+ orders(first:30,sortKey:PROCESSED_AT,reverse:true){nodes{id name processedAt cancelledAt cancelReason displayFinancialStatus displayFulfillmentStatus paymentGatewayNames
+  totalPriceSet${M} subtotalPriceSet${M} totalDiscountsSet${M} totalShippingPriceSet${M} totalTaxSet${M}
+  shippingAddress{name address1 address2 city province zip}
+  fulfillments(first:5){createdAt inTransitAt deliveredAt displayStatus estimatedDeliveryAt trackingInfo(first:3){company number url}}
+  lineItems(first:20){nodes{name quantity variantTitle image{url} originalUnitPriceSet${M} discountedTotalSet${M} product{handle}}}}}}}`;
+
+const money = (x) => (x && x.presentmentMoney) || null;
 
 export async function GET(req) {
   const s = sessionOf(req);
@@ -25,8 +29,15 @@ export async function GET(req) {
       financialStatus: o.displayFinancialStatus,
       fulfillmentStatus: o.displayFulfillmentStatus,
       totalPrice: o.totalPriceSet && o.totalPriceSet.presentmentMoney,
-      fulfillments: { nodes: (o.fulfillments || []).map((f) => ({ latestShipmentStatus: f.displayStatus, estimatedDeliveryAt: f.estimatedDeliveryAt, trackingInformation: f.trackingInfo || [] })) },
-      lineItems: o.lineItems,
+      cancelReason: o.cancelReason,
+      subtotal: money(o.subtotalPriceSet),
+      discounts: money(o.totalDiscountsSet),
+      shipping: money(o.totalShippingPriceSet),
+      tax: money(o.totalTaxSet),
+      payment: o.paymentGatewayNames || [],
+      address: o.shippingAddress || null,
+      fulfillments: { nodes: (o.fulfillments || []).map((f) => ({ latestShipmentStatus: f.displayStatus, estimatedDeliveryAt: f.estimatedDeliveryAt, createdAt: f.createdAt, inTransitAt: f.inTransitAt, deliveredAt: f.deliveredAt, trackingInformation: f.trackingInfo || [] })) },
+      lineItems: { nodes: ((o.lineItems && o.lineItems.nodes) || []).map((li) => ({ name: li.name, quantity: li.quantity, variantTitle: li.variantTitle, image: li.image, unitPrice: money(li.originalUnitPriceSet), lineTotal: money(li.discountedTotalSet), handle: li.product && li.product.handle })) },
     }));
     return json({ data: { customer: { displayName: c.displayName || '', emailAddress: { emailAddress: (c.defaultEmailAddress && c.defaultEmailAddress.emailAddress) || '' }, phone: (c.defaultPhoneNumber && c.defaultPhoneNumber.phoneNumber) || '', orders: { nodes: orders } } } });
   } catch (e) {

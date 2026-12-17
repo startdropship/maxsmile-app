@@ -249,7 +249,7 @@ describe('orders from the Customer Account API', () => {
     expect(d.orders).toHaveLength(2);
     const [a, b] = d.orders;
     expect(a).toMatchObject({ name: '#1042', date: '16 Dec 2026', total: '₹1,299', eta: '19 Dec 2026', status: { label: 'On the way', tone: 'wait' } });
-    expect(a.items[0]).toEqual({ name: 'Citrus Juicer <b>', qty: 2, variant: '', image: 'https://cdn.shopify.com/s/files/1/j.jpg' });
+    expect(a.items[0]).toMatchObject({ name: 'Citrus Juicer <b>', qty: 2, variant: '', image: 'https://cdn.shopify.com/s/files/1/j.jpg' });
     expect(a.items[1].image).toBe(''); // pictures only from Shopify's CDN
     expect(a.tracks).toEqual([{ company: 'Delhivery', number: 'DL123', url: 'https://www.delhivery.com/track/package/DL123' }]);
     expect(b).toMatchObject({ status: { label: 'Cancelled', tone: 'bad' }, total: '₹199.50' });

@@ -8,7 +8,9 @@ import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 import APP_HTML from '../web/appHtml';
 import { pageSettingsJson, useHomeSettings } from '../lib/appSettings';
-import { setSignInDemo } from '../lib/msAuth';
+import { fetchOrders as fetchOwnOrders, msAuthEnabled, setSignInDemo } from '../lib/msAuth';
+import { ordersSummary, setAccount, useAccount } from '../lib/account';
+import { demoOrders, demoState } from '../lib/orderDemo';
 import store from '../../stores/active';
 const FIRST_CODE = ((c) => (/^[A-Z0-9-]{4,40}$/.test(c) ? c : ''))(String((store.offers as { firstAppOrderCode?: string }).firstAppOrderCode || ''));
 import AccountSheet from './AccountSheet';
@@ -63,7 +65,7 @@ export function addHandleFrom(url: string): string | null {
   return m ? m[1] : null;
 }
 
-type BridgeMsg = { k?: string; t?: string; style?: string; text?: string; url?: string; handled?: boolean; lines?: CheckoutLine[]; handle?: string; dc?: unknown; path?: string; count?: number; added?: number; seen?: number; pages?: number; live?: number; oos?: number; noimg?: number; dup?: number; src?: string; done?: boolean; error?: string };
+type BridgeMsg = { k?: string; t?: string; style?: string; text?: string; url?: string; handled?: boolean; lines?: CheckoutLine[]; handle?: string; dc?: unknown; path?: string; oid?: string; count?: number; added?: number; seen?: number; pages?: number; live?: number; oos?: number; noimg?: number; dup?: number; src?: string; done?: boolean; error?: string };
 
 // Reads a message from the page; null unless it is an object that carries the key.
 export function readBridge(data: string, key: string = BRIDGE_KEY): BridgeMsg | null {
@@ -85,6 +87,24 @@ export default function AppWebView() {
   const [co, setCo] = useState<{ lines: CheckoutLine[]; dc?: string } | null>(null);
   const [warm, setWarm] = useState(false);
   const [acct, setAcct] = useState<string | null>(null);
+  const [acctOrder, setAcctOrder] = useState('');
+  // The Orders tab shows the signed-in shopper's orders: loaded once at start from the saved
+  // sign-in, kept in step after every sign-in, sign-out or refresh in the orders sheet.
+  const account = useAccount();
+  const summary = useMemo(() => JSON.stringify(ordersSummary(account)), [account]);
+  useEffect(() => {
+    if (!ready || !msAuthEnabled()) return;
+    let live = true;
+    fetchOwnOrders().then((r) => {
+      if (live && r.ok) setAccount({ signedIn: true, name: r.data.name, orders: r.data });
+    });
+    return () => {
+      live = false;
+    };
+  }, [ready]);
+  useEffect(() => {
+    if (ready) ref.current?.injectJavaScript(`window.__setAcct&&window.__setAcct(${summary});true;`);
+  }, [ready, summary]);
   useEffect(() => {
     if (!ready) return;
     const t = setTimeout(() => setWarm(true), 2500);
@@ -133,7 +153,10 @@ export default function AppWebView() {
     else if (m.t === 'share' && typeof m.text === 'string') Share.share({ message: m.text.slice(0, 500) }).catch(() => {});
     else if (m.t === 'open' && typeof m.url === 'string' && canOpen(m.url)) Linking.openURL(m.url).catch(() => {});
     else if (m.t === 'backResult' && !m.handled) BackHandler.exitApp();
-    else if (m.t === 'account') setAcct(typeof m.path === 'string' ? m.path : '/orders');
+    else if (m.t === 'account') {
+      setAcctOrder(typeof m.oid === 'string' && /^gid:\/\/shopify\/Order\/\d{1,20}$/.test(m.oid) ? m.oid : '');
+      setAcct(typeof m.path === 'string' ? m.path : '/orders');
+    }
     else if (m.t === 'pdx') console.log('[pdx] ' + JSON.stringify(m).slice(0, 300));
     else if (m.t === 'catalog') console.log('[catalog] ' + JSON.stringify({ count: m.count, live: m.live, oos: m.oos, noimg: m.noimg, dup: m.dup, added: m.added, seen: m.seen, pages: m.pages, src: m.src, done: m.done, error: m.error }));
     else if (m.t === 'checkout' && Array.isArray(m.lines) && m.lines.length) setCo({ lines: m.lines.slice(0, 50), dc: typeof m.dc === 'string' && /^[A-Z0-9-]{4,40}$/.test(m.dc) ? m.dc : firstCode.current });
@@ -153,6 +176,22 @@ export default function AppWebView() {
         if (sid) {
           setSignInDemo(sid[1] as 'phone' | 'code');
           setTimeout(() => setAcct('/orders'), 2500);
+        }
+        // phone check only: two sample orders, so the Orders tab and order details can be pictured.
+        // ord=tab stays on the Orders tab, ord=list opens the list, ord=detail opens the first order.
+        const od = PREVIEW ? /[?&]ord=(tab|list|detail)\b/.exec(u) : null;
+        if (od) {
+          const d = demoOrders();
+          if (d) {
+            demoState.data = d;
+            setAccount({ signedIn: true, name: d.name, orders: d });
+            ref.current?.injectJavaScript(`setTimeout(function(){try{window.S.scr='orders';window.render(true)}catch(e){}},1200);true;`);
+            if (od[1] !== 'tab')
+              setTimeout(() => {
+                setAcctOrder(od[1] === 'detail' ? d.orders[0].id : '');
+                setAcct('/orders');
+              }, 2500);
+          }
         }
         const st = /[?&]start=([a-z]{2,12})\b/.exec(u);
         if (!st) return;
@@ -258,7 +297,15 @@ export default function AppWebView() {
           ref.current?.injectJavaScript('window.__orderDone&&window.__orderDone();true;');
         }}
       />
-      <AccountSheet path={acct} onClose={() => setAcct(null)} />
+      <AccountSheet
+        path={acct}
+        openId={acctOrder}
+        onClose={() => setAcct(null)}
+        onBuyAgain={(h) => {
+          setAcct(null);
+          if (/^[a-z0-9][a-z0-9-]{0,120}$/.test(h)) ref.current?.injectJavaScript(`setTimeout(function(){window.__openH&&window.__openH(${JSON.stringify(h)})},450);true;`);
+        }}
+      />
       {!ready && (
         <View style={s.loading} pointerEvents="none">
           <ActivityIndicator size="large" color="#ca0914" />

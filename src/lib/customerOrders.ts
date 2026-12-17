@@ -20,7 +20,20 @@ export const ORDERS_QUERY = `query MyOrders {
 }`;
 
 export type Track = { company: string; number: string; url: string };
-export type OrderItem = { name: string; qty: number; variant: string; image: string };
+export type OrderItem = { name: string; qty: number; variant: string; image: string; unit: string; total: string; handle: string };
+export type OrderStep = { label: string; at: string; done: boolean };
+export type OrderDetail = {
+  placedAt: string;
+  payment: string;
+  address: string[];
+  mrp: string;
+  discount: string;
+  shipping: string;
+  tax: string;
+  steps: OrderStep[];
+  cancelled: boolean;
+  note: string;
+};
 export type Order = {
   id: string;
   name: string;
@@ -30,6 +43,7 @@ export type Order = {
   items: OrderItem[];
   tracks: Track[];
   eta: string;
+  detail: OrderDetail;
 };
 export type OrdersData = { name: string; email: string; orders: Order[] };
 
@@ -40,10 +54,15 @@ const okImg = (v: unknown) => {
   return /^https:\/\/cdn\.shopify\.com\//i.test(u) ? u : '';
 };
 
+const amt = (m: unknown): number => {
+  const n = Number((m as { amount?: unknown })?.amount);
+  return isFinite(n) ? n : NaN;
+};
+
 function money(m: unknown): string {
   const o = m as { amount?: unknown; currencyCode?: unknown };
   const n = Number(o?.amount);
-  if (!isFinite(n)) return '';
+  if (o == null || o.amount == null || o.amount === '' || !isFinite(n)) return '';
   const cur = str(o?.currencyCode, 3);
   const v = Math.round(n * 100) / 100;
   const txt = v.toLocaleString('en-IN', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
@@ -57,6 +76,25 @@ export function shortDate(iso: unknown): string {
   if (!isFinite(t)) return '';
   const d = new Date(t + 330 * 60_000);
   return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
+/** "16 Dec 2026, 4:05 PM", in India time. */
+export function dateTime(iso: unknown): string {
+  const t = typeof iso === 'string' ? Date.parse(iso) : NaN;
+  if (!isFinite(t)) return '';
+  const d = new Date(t + 330 * 60_000);
+  const h = d.getUTCHours();
+  const m = String(d.getUTCMinutes()).padStart(2, '0');
+  return `${shortDate(iso)}, ${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/** How the order was paid, in the shopper's words. */
+export function paymentLabel(gateways: unknown, financial: unknown): string {
+  const g = (Array.isArray(gateways) ? gateways : []).map((x) => str(x, 40)).filter(Boolean);
+  if (!g.length) return '';
+  if (g.some((x) => /cash on delivery|\bcod\b/i.test(x))) return financial === 'PAID' ? 'Cash on delivery, paid' : 'Cash on delivery';
+  const name = g.find((x) => !/^(manual|gift_card|shopify_payments)$/i.test(x)) || '';
+  return name && name.length <= 24 ? `Paid online (${name})` : 'Paid online';
 }
 
 const SHIP: Record<string, string> = {
@@ -106,15 +144,72 @@ export function parseOrders(json: unknown): OrdersData | null {
         if ((tr.number || tr.url) && tracks.length < 4) tracks.push(tr);
       }
     }
-    const items: OrderItem[] = (Array.isArray(o.lineItems?.nodes) ? o.lineItems.nodes : []).slice(0, 6).map((li: any) => ({
-      name: str(li?.name, 90),
-      qty: Math.max(1, Math.min(999, Number(li?.quantity) | 0)),
-      variant: str(li?.variantTitle, 40) === 'Default Title' ? '' : str(li?.variantTitle, 40),
-      image: okImg(li?.image?.url),
-    }));
-    orders.push({ id, name: str(o.name, 20), date: shortDate(o.processedAt), status: orderStatus(o), total: money(o.totalPrice), items, tracks, eta });
+    const items: OrderItem[] = (Array.isArray(o.lineItems?.nodes) ? o.lineItems.nodes : []).slice(0, 20).map((li: any) => {
+      const qty = Math.max(1, Math.min(999, Number(li?.quantity) | 0));
+      const unit = amt(li?.unitPrice);
+      return {
+        name: str(li?.name, 90),
+        qty,
+        variant: str(li?.variantTitle, 40) === 'Default Title' ? '' : str(li?.variantTitle, 40),
+        image: okImg(li?.image?.url),
+        unit: money(li?.unitPrice),
+        total: isFinite(unit) ? money({ amount: unit * qty, currencyCode: li?.unitPrice?.currencyCode }) : '',
+        handle: /^[a-z0-9][a-z0-9-]{0,120}$/.test(String(li?.handle || '')) ? String(li.handle) : '',
+      };
+    });
+    orders.push({ id, name: str(o.name, 20), date: shortDate(o.processedAt), status: orderStatus(o), total: money(o.totalPrice), items, tracks, eta, detail: orderDetail(o, items) });
   }
   return { name: str(c.displayName, 60), email: str(c.emailAddress?.emailAddress, 120), orders };
+}
+
+/** The order's details for its own screen: price breakdown, payment, address and progress. */
+export function orderDetail(o: Record<string, any>, items: OrderItem[]): OrderDetail {
+  const cur = o.totalPrice?.currencyCode;
+  let mrpN = 0;
+  let known = items.length > 0;
+  for (const li of Array.isArray(o.lineItems?.nodes) ? o.lineItems.nodes.slice(0, 20) : []) {
+    const u = amt(li?.unitPrice);
+    if (!isFinite(u)) known = false;
+    else mrpN += u * Math.max(1, Math.min(999, Number(li?.quantity) | 0));
+  }
+  const dis = amt(o.discounts);
+  const shipN = amt(o.shipping);
+  const taxN = amt(o.tax);
+  const a = o.address || {};
+  const address = [str(a.name, 60), [str(a.address1, 120), str(a.address2, 120)].filter(Boolean).join(', '), [str(a.city, 40), str(a.province, 40), str(a.zip, 10)].filter(Boolean).join(', ')].filter(Boolean);
+  const fs: any[] = Array.isArray(o.fulfillments?.nodes) ? o.fulfillments.nodes : [];
+  const first = (k: string) => fs.map((f) => f?.[k]).filter((x) => typeof x === 'string').sort()[0] || '';
+  const cancelled = !!o.cancelledAt;
+  const steps: OrderStep[] = [{ label: 'Order placed', at: dateTime(o.processedAt), done: true }];
+  let note = '';
+  if (cancelled) {
+    steps.push({ label: 'Cancelled', at: dateTime(o.cancelledAt), done: true });
+    const refunded = o.financialStatus === 'REFUNDED' || o.financialStatus === 'PARTIALLY_REFUNDED';
+    note = refunded ? 'This order was cancelled and the money was refunded to how you paid.' : 'This order was cancelled.';
+  } else {
+    const shipped = first('createdAt');
+    const moving = first('inTransitAt');
+    const delivered = first('deliveredAt');
+    const st = orderStatus(o).label;
+    const isDelivered = !!delivered || st === 'Delivered';
+    const isMoving = isDelivered || !!moving || st === 'On the way' || st === 'Out for delivery';
+    const isShipped = isMoving || !!shipped || fs.length > 0 || o.fulfillmentStatus === 'FULFILLED';
+    steps.push({ label: 'Shipped', at: dateTime(shipped), done: isShipped });
+    steps.push({ label: 'On the way', at: dateTime(moving), done: isMoving });
+    steps.push({ label: 'Delivered', at: dateTime(delivered), done: isDelivered });
+  }
+  return {
+    placedAt: dateTime(o.processedAt),
+    payment: paymentLabel(o.payment, o.financialStatus),
+    address,
+    mrp: known && mrpN > 0 ? money({ amount: mrpN, currencyCode: cur }) : '',
+    discount: isFinite(dis) && dis > 0 ? money({ amount: dis, currencyCode: cur }) : '',
+    shipping: isFinite(shipN) ? (shipN > 0 ? money({ amount: shipN, currencyCode: cur }) : 'Free') : '',
+    tax: isFinite(taxN) && taxN > 0 ? money({ amount: taxN, currencyCode: cur }) : '',
+    steps,
+    cancelled,
+    note,
+  };
 }
 
 export type OrdersResult = { ok: true; data: OrdersData } | { ok: false; reason: 'signedOut' | 'failed' };

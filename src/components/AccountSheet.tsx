@@ -35,7 +35,7 @@ export function accountUrl(path: string): string {
   return ACCOUNT + p;
 }
 
-export default function AccountSheet({ path, onClose }: { path: string | null; onClose: () => void }) {
+export default function AccountSheet({ path, onClose, onBuyAgain, openId }: { path: string | null; onClose: () => void; onBuyAgain?: (handle: string) => void; openId?: string }) {
   const insets = useSafeAreaInsets();
   const ref = useRef<React.ComponentRef<typeof WebView>>(null);
   const [loading, setLoading] = useState(true);
@@ -79,7 +79,7 @@ export default function AccountSheet({ path, onClose }: { path: string | null; o
         </View>
         {path && NATIVE ? (
           <View style={s.web}>
-            <MyOrders key={path} bottom={insets.bottom} />
+            <MyOrders key={path} bottom={insets.bottom} onBuyAgain={onBuyAgain} openId={openId} />
           </View>
         ) : path ? (
           <WebView
