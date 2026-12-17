@@ -54,9 +54,20 @@ export default function OrderDetail({ order, onClose, onBuyAgain }: { order: Ord
     setBusy(true);
     setMsg('');
     try {
-      const { uri } = await Print.printToFileAsync({ html: invoiceHtml(o) });
-      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: `Invoice ${o.name}` });
-      else setMsg('Sharing is not available on this phone.');
+      const html = invoiceHtml(o);
+      let shared = false;
+      try {
+        const { uri } = await Print.printToFileAsync({ html });
+        if (await Sharing.isAvailableAsync()) {
+          await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: `Invoice ${o.name}` });
+          shared = true;
+        }
+      } catch {
+        shared = false;
+      }
+      // Some phones refuse to hand the file to other apps; the phone's own print screen then
+      // offers Save as PDF instead.
+      if (!shared) await Print.printAsync({ html });
     } catch (e) {
       console.log('ORDCHK invoice', String(e).slice(0, 200));
       setMsg("The invoice couldn't be made. Please try again.");
