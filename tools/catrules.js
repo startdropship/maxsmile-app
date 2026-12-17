@@ -80,11 +80,18 @@ const crFetch=(q,tries)=>crQ(()=>fetch('/search/suggest.json?q='+encodeURICompon
 const crSearch=q=>CRQC[q]||(CRQC[q]=crFetch(q,0).then(a=>{if(!a){delete CRQC[q];return []}return a}));
 /* products of one group, from the store's own search, filtered to that group */
 /* group spec: class[|class]~word,word@maxprice^ (^ = best sellers first) */
-const crSpec=sp=>{const m=/^([^~@^]+)(?:~([^@^]*))?(?:@(\d+))?(\^)?$/.exec(sp)||[];const cls=(m[1]||sp).split('|');return {cls,ws:m[2]?m[2].split(','):[].concat(...cls.map(c=>CR_Q[c]||[])),mx:m[3]?+m[3]:0,bs:!!m[4]}};
+const crSpec=sp=>{const m=/^([^~@^]+)(?:~([^@^]*))?(?:@(\d+))?(\^)?$/.exec(sp)||[];const cls=(m[1]||sp).split('|');return {cls,ws:m[2]?m[2].split(','):[].concat(...cls.map(c=>CR_Q[c]||[])),ex:!!m[2],mx:m[3]?+m[3]:0,bs:!!m[4]}};
 const crGroup=(cl,max)=>{const sp=crSpec(cl);const inC=x=>sp.cls.includes(crClass(x));
+ /* the live catalogue already loaded answers first: matching class and, when the tile names words, one of those words in the title */
+ const wre=sp.ex?new RegExp('\\b('+sp.ws.map(w=>w.trim().replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).filter(Boolean).join('|')+')','i'):null;
+ const loc=()=>{const o=[];for(const k of Object.keys(P)){const x=P[k];if(!x||x.oos||!x.live||!x.u)continue;if(sp.mx&&x.p>sp.mx)continue;if(!inC(x))continue;if(wre&&!wre.test(x.n))continue;o.push(k)}return o};
+ const need=6,L0=loc();if(L0.length>=need&&!sp.bs)return Promise.resolve(L0.sort((a,b)=>off(b)-off(a)).slice(0,max||60));
  const bsP=sp.bs&&typeof liveGet==='function'?liveGet(SC.bestsellers||'best-seller',250).then(ks=>(ks||[]).filter(k=>P[k]&&!P[k].oos&&inC(P[k])&&(!sp.mx||P[k].p<=sp.mx))).catch(()=>[]):Promise.resolve([]);
  return Promise.all([bsP,Promise.all(sp.ws.map(crSearch))]).then(([top,a])=>{const seen=new Set(top),out=top.slice();[].concat(...a).forEach(p=>{if(!p||seen.has(p.id))return;seen.add(p.id);const q=crAdapt(p);if(p.available===false)return;
- if(!inC({title:q.title,product_type:q.product_type,tags:q.tags}))return;const k=liveReg(q,'');if(k&&!P[k].oos&&!seen.has(k)&&(!sp.mx||P[k].p<=sp.mx)){seen.add(k);out.push(k)}});return out.slice(0,max||60)})};
+ if(!inC({title:q.title,product_type:q.product_type,tags:q.tags}))return;const k=liveReg(q,'');if(k&&!P[k].oos&&!seen.has(k)&&(!sp.mx||P[k].p<=sp.mx)){seen.add(k);out.push(k)}});
+ /* top up from the live catalogue already loaded, so a slow or refused search never leaves a group empty */
+ const lim=max||60;if(out.length<lim){for(const k of loc()){if(out.length>=lim)break;if(seen.has(k))continue;seen.add(k);out.push(k)}}
+ return out.slice(0,lim)})};
 /* Frequently bought together: Shopify's own complementary picks first, then matching groups; never an unrelated product */
 const FBTC={},FBTP={};
 const crRank=(k,ks)=>{const a=P[k],ca=crClass(a),comp=CR_COMP[ca]||[ca],seen=new Set([crNorm(a.n)]);
