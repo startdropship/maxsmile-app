@@ -1774,6 +1774,33 @@ const descBox=h=>""")
 must("const rn=String(p.title||'').replace(/^\\d{3,5}[a-z]?\\s+/i,'').replace(/\\s+/g,' ').trim(),", "const rn=String(p.title||'').replace(/^\\d{3,5}[a-z]?\\s+/i,'').replace(/\\s+/g,' ').trim().replace(/\\s+[-\\u2013\\u2014]\\s*|\\s*[-\\u2013\\u2014]\\s+/g,', ').replace(/^[a-z]/,c=>c.toUpperCase()),")
 must(".spec b{font-weight:600;color:#2b2530;overflow-wrap:anywhere}", ".spec b{font-weight:600;color:#2b2530;overflow-wrap:anywhere}.spec div{font-size:14px!important}.spec span{color:#5b5360!important}.hl div{font-size:14px!important}.pdDescB{font-size:14.5px!important;color:#2f2a35!important}.pdDescB img{display:block;max-width:100%;height:auto;margin:10px auto;border-radius:10px}.pdDescB p:empty,.pdDescB li:empty{display:none}")
 
+
+# 17 Dec QA: Similar products from the same kind of product (Shopify's related picks, then same class and shared words), never a fixed list
+must('const sim=Object.keys(P).filter(j=>P[j].c===x.c&&j!==k).concat(["mug","lamp","teeth","juicer"]).filter((j,i,a)=>j!==k&&a.indexOf(j)===i).slice(0,5);', 'const sim=window.__simPick?__simPick(k):[];')
+must('<div class="box" style="margin-bottom:10px"><h5>Similar products</h5><div class="row" style="padding:0">${sim.map(j=>card(j)).join(\'\')}</div></div>', '${sim.length<2?\'\':`<div class="box" style="margin-bottom:10px"><h5>Similar products</h5><div class="row" style="padding:0">${sim.map(j=>card(j)).join(\'\')}</div></div>`}')
+SIMJS=r"""(function(){var SC={},SP={},STOP={with:1,for:1,and:1,the:1,pack:1,set:1,pcs:1,piece:1,pieces:1,new:1,best:1,premium:1,quality:1,from:1,your:1,this:1,that:1,size:1,free:1,combo:1,women:1,womens:1,men:1,mens:1,kids:1,unisex:1,black:1,white:1,blue:1,red:1,green:1,pink:1,grey:1,gray:1};
+ function W(n){return String(n||'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(function(w){return w.length>=4&&!STOP[w]&&!/^\d+$/.test(w)})}
+ function inS(j){var b=P[j];return b&&!b.oos&&(typeof crInStock!=='function'||crInStock(j))}
+ function cls(x){try{return window.__CR?__CR.crClass(x):''}catch(e){return ''}}
+ function rank(k,ks){var a=P[k];if(!a)return [];var wa=W(a.n),ca=cls(a),ta=(a.tg||[]).map(function(t){return String(t).toLowerCase().trim()}).filter(function(t){return t&&t.length>2&&!/sale|new|offer|^\d+$|christmas|winter|deal/.test(t)});
+  var seen={};seen[String(a.n).toLowerCase().slice(0,40)]=1;var out=[];
+  ks.forEach(function(j){if(j===k||!inS(j))return;var b=P[j],sc=0,wb=W(b.n);
+   wa.forEach(function(w){if(wb.indexOf(w)>=0)sc+=2});
+   if(ca&&ca!=='other'&&cls(b)===ca)sc+=3;
+   if(a.ty&&b.ty&&a.ty.toLowerCase()===b.ty.toLowerCase())sc+=2;
+   (b.tg||[]).forEach(function(t){if(ta.indexOf(String(t).toLowerCase().trim())>=0)sc+=1});
+   if(sc>=4){var nm=String(b.n).toLowerCase().slice(0,40);if(seen[nm])return;seen[nm]=1;out.push({j:j,s:sc})}});
+  return out.sort(function(x,y){return y.s-x.s}).map(function(x){return x.j})}
+ window.__simPick=function(k){if(SC[k])return SC[k];var now=rank(k,Object.keys(P)).slice(0,8);var a=P[k];
+  if(a&&a.live&&!SP[k]){var id=String(k).replace(/^s/,'');
+   SP[k]=fetch('/recommendations/products.json?product_id='+id+'&limit=10&intent=related',{credentials:'omit'}).then(function(r){return r.ok?r.json():{}}).then(function(d){
+     var rec=(d.products||[]).map(function(p){try{return window.__CR?__CR.reg(__CR.crAdapt(p)):null}catch(e){return null}}).filter(Boolean);
+     var r=rec.filter(function(j){return j!==k&&inS(j)}).concat(rank(k,Object.keys(P))).filter(function(j,i,x){return x.indexOf(j)===i}).slice(0,8);SC[k]=r;
+     if(typeof S!=='undefined'&&S.scr==='prod'&&S.prod===k&&r.join()!==now.join()){try{render(false)}catch(e){}}return r}).catch(function(){SC[k]=now;return now})}
+  return now}})();
+"""
+must("const descBox=h=>", SIMJS + "const descBox=h=>")
+
 # Readability (16 Dec QA, read as a 50-year-old buyer would): only the smallest text grows a
 # little; text of 12px and up is left exactly as designed.
 def _fs(m):

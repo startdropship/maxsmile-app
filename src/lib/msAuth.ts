@@ -20,6 +20,18 @@ export function authServer(cfg: { authServer?: string } = store as { authServer?
 }
 export const msAuthEnabled = () => Platform.OS !== 'web' && !!authServer();
 
+/** Which ways to sign in the server has set up: WhatsApp needs its three settings, Google its two. */
+export async function signInWays(f: typeof fetch = fetch): Promise<{ whatsapp: boolean; google: boolean }> {
+  try {
+    const r = await f(`${authServer()}/api/health`, { headers: { accept: 'application/json' } });
+    const j = (await r.json()) as { set?: Record<string, boolean> };
+    const set = (j && j.set) || {};
+    return { whatsapp: !!(set.WA_TOKEN && set.WA_PHONE_ID && set.WA_TEMPLATE), google: !!(set.GOOGLE_CLIENT_ID && set.GOOGLE_CLIENT_SECRET) };
+  } catch {
+    return { whatsapp: true, google: true };
+  }
+}
+
 const OPT = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 const okSession = (t: unknown): t is string => typeof t === 'string' && /^[A-Za-z0-9_-]{10,3000}\.[A-Za-z0-9_-]{20,100}$/.test(t);
 

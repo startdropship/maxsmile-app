@@ -19,7 +19,7 @@
   "publicToken": "799ec92756d5425ccf080bb656cedf74",
   "apiVersion": "2026-10"
  },
- "authServer": "",
+ "authServer": "https://maxsmile-app-server.vercel.app",
  "customerAccount": {
   "shopId": "74490708285",
   "clientId": ""
