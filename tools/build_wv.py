@@ -1187,7 +1187,7 @@ window.addEventListener('error',function(e){__post({t:'error',m:String(e.message
   var nm=(P[k]&&P[k].n)||'';d.ent=shuf(d.v).map(function(id){return {id:id,ks:[k],k:k,t:nm,v:'New',src:'yt',th:'https://i.ytimg.com/vi/'+id+'/hqdefault.jpg',pv:k}});
   for(var i=d.ent.length-1;i>=0;i--)VID.unshift(d.ent[i]);d.ent.forEach(hd)}
  window.__pdx=function(k){var d=C[k];if(!d)return '';var h='';
-  if(d.ent&&d.ent.length>1)h+='<div class="box pvB"><h5>Watch it in action</h5><div class="pvRow">'+d.ent.map(function(e,i){return '<button class="pvT" data-pvgo="'+k+'" data-pvi="'+i+'" aria-label="Play video '+(i+1)+'"><img data-pvth="'+e.id+'" src="'+e.th+'" alt="" loading="lazy"><span class="pvP">'+(typeof ic==='function'?ic('play'):'')+'</span><span class="pvN">'+(i+1)+' of '+d.ent.length+'</span></button>'}).join('')+'</div></div>';
+  if(d.ent&&d.ent.length)h+='<div class="box pvB"><h5>Watch it in action</h5><div class="pvRow">'+d.ent.map(function(e,i){return '<button class="pvT" data-pvgo="'+k+'" data-pvi="'+i+'" aria-label="Play video '+(i+1)+'"><img data-pvth="'+e.id+'" src="'+e.th+'" alt="" loading="lazy"><span class="pvP">'+(typeof ic==='function'?ic('play'):'')+'</span>'+(d.ent.length>1?'<span class="pvN">'+(i+1)+' of '+d.ent.length+'</span>':'')+'</button>'}).join('')+'</div></div>';
   if(d.a.length){var w=Math.min(1080,Math.ceil((window.innerWidth||390)*(window.devicePixelRatio||2)))>760?1080:720;
    h+='<div class="apl">'+d.a.map(function(im,i){return '<img src="'+esc(im.url+(im.url.indexOf('?')<0?'?':'&')+'width='+w)+'" alt="'+esc(im.altText)+'" width="'+(im.width||1080)+'" height="'+(im.height||1350)+'"'+(i>1?' loading="lazy"':'')+'>'}).join('')+'</div>'}
   return h};
@@ -1439,7 +1439,7 @@ SHOPPER = r"""(function(){
  var od=window.__orderDone;
  window.__orderDone=function(){epoch++;pend.c=[];var r;try{if(od)r=od.apply(this,arguments)}finally{save()}return r};
  /* add one of a live store product to the cart by its handle (the app's add= deep link) */
- window.__addH=function(h,n){if(typeof h!=='string'||!HR.test(h))return;n=n||0;look(h).then(function(k){if(k===undefined&&n<5){setTimeout(function(){window.__addH(h,n+1)},2000);return}if(!k)return;S.cart[k]=Math.min(20,(Math.floor(+S.cart[k])||0)+1);save();show()})};
+ window.__addH=function(h,n){if(typeof h!=='string'||!HR.test(h))return;n=n||0;look(h).then(function(k){return k?k:(window.__sfOne?window.__sfOne(h).then(function(x){return x&&P[x]?x:k},function(){return k}):k)}).then(function(k){if(k===undefined&&n<5){setTimeout(function(){window.__addH(h,n+1)},2000);return}if(!k)return;S.cart[k]=Math.min(20,(Math.floor(+S.cart[k])||0)+1);save();show()})};
  /* recent searches: kept when the shopper presses Enter, picks a suggestion or opens a result */
  function addRs(q){q=cleanQ(q);if(!q)return;S.rs=[q].concat((S.rs||[]).filter(function(x){return x.toLowerCase()!==q.toLowerCase()})).slice(0,12)}
  document.addEventListener('keydown',function(e){var t=e.target;if(e.key!=='Enter'||!t)return;if(t.id==='sQ'){addRs(t.value);if(t.blur)t.blur()}else if(t.id==='pinIn'){var p=t.parentNode&&t.parentNode.querySelector('[data-pinchk]');if(p){e.preventDefault();p.click()}}},true);
