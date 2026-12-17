@@ -8,9 +8,9 @@ import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 import APP_HTML from '../web/appHtml';
 import { pageSettingsJson, useHomeSettings } from '../lib/appSettings';
-import { fetchOrders as fetchOwnOrders, msAuthEnabled, setSignInDemo } from '../lib/msAuth';
+import { fetchMe, fetchOrders as fetchOwnOrders, msAuthEnabled, setMeDemo, setSignInDemo } from '../lib/msAuth';
 import { ordersSummary, setAccount, useAccount } from '../lib/account';
-import { demoOrders, demoState } from '../lib/orderDemo';
+import { demoMe, demoOrders, demoState } from '../lib/orderDemo';
 import store from '../../stores/active';
 const FIRST_CODE = ((c) => (/^[A-Z0-9-]{4,40}$/.test(c) ? c : ''))(String((store.offers as { firstAppOrderCode?: string }).firstAppOrderCode || ''));
 import AccountSheet from './AccountSheet';
@@ -100,6 +100,10 @@ export default function AppWebView() {
     let live = true;
     fetchOwnOrders().then((r) => {
       if (live && r.ok) setAccount({ signedIn: true, name: r.data.name, orders: r.data });
+    });
+    // the points balance and history for the Orders tab, the points page and the cart
+    fetchMe().then((r) => {
+      if (live && r.ok) setAccount({ points: r.me.points.balance, pending: r.me.points.pending, history: r.me.points.history });
     });
     return () => {
       live = false;
@@ -199,6 +203,27 @@ export default function AppWebView() {
               setTimeout(() => {
                 setAcctOrder(od[1] === 'detail' ? d.orders[0].id : '');
                 setAcct('/orders');
+              }, 2500);
+          }
+        } catch (e) {
+          void e;
+        }
+        // phone check only: a sample account, so the account pages can be pictured.
+        // acc=home|points|addresses|support opens that page (supporto: about the first order);
+        // acc=tab stays on the Orders tab, acc=wpts opens the shop page's points screen.
+        const ac = pvw ? /[?&]acc=(home|points|addresses|supporto|support|tab|wpts)\b/.exec(u) : null;
+        if (ac) try {
+          const d = demoOrders();
+          const m = demoMe();
+          if (d) {
+            demoState.data = d;
+            setMeDemo(m);
+            setAccount({ signedIn: true, name: m.profile.name, orders: d, points: m.points.balance, pending: m.points.pending, history: m.points.history });
+            ref.current?.injectJavaScript(`(function w(n){if(typeof go!=='function'||typeof S==='undefined'){if(n<40)setTimeout(function(){w(n+1)},500);return}setTimeout(function(){try{go(${ac[1] === 'wpts' ? "'points'" : "'orders'"},false)}catch(e){}},1500)})(0);true;`);
+            if (ac[1] !== 'tab' && ac[1] !== 'wpts')
+              setTimeout(() => {
+                setAcctOrder(ac[1] === 'supporto' ? d.orders[0].id : '');
+                setAcct(ac[1] === 'home' ? '/profile' : ac[1] === 'supporto' ? '/support' : '/' + ac[1]);
               }, 2500);
           }
         } catch (e) {

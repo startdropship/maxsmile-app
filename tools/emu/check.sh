@@ -35,6 +35,7 @@ if [ "${FOCUS:-}" = 5 ]; then . tools/emu/disc.sh; exit 0; fi
 if [ "${FOCUS:-}" = 6 ] || [ "${FOCUS:-}" = 7 ]; then . tools/emu/pdesc.sh; exit 0; fi
 if [ "${FOCUS:-}" = 8 ]; then . tools/emu/signin.sh; exit 0; fi
 if [ "${FOCUS:-}" = 9 ]; then . tools/emu/orders.sh; exit 0; fi
+if [ "${FOCUS:-}" = 10 ]; then . tools/emu/account.sh; exit 0; fi
 case "${FOCUS:-}" in 3*) HIDE="${FOCUS#3}"; . tools/emu/allprobe.sh; exit 0;; esac
 run home "" 6 20
 echo "==TOP"; timeout 20 adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | head -3

@@ -133,7 +133,7 @@ td{padding:12px 0;border-bottom:1px solid #eee;vertical-align:top}.n{text-align:
 </body></html>`;
 }
 
-export default function OrderDetail({ order, buyer = '', onClose, onBuyAgain }: { order: Order | null; buyer?: string; onClose: () => void; onBuyAgain?: (handle: string) => void }) {
+export default function OrderDetail({ order, buyer = '', onClose, onBuyAgain, onHelp }: { order: Order | null; buyer?: string; onClose: () => void; onBuyAgain?: (handle: string) => void; onHelp?: (orderId: string) => void }) {
   const insets = useSafeAreaInsets();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
@@ -165,7 +165,7 @@ export default function OrderDetail({ order, buyer = '', onClose, onBuyAgain }: 
     setBusy(false);
   };
 
-  const help = () => Linking.openURL(`https://${store.domain}/pages/contact`).catch(() => {});
+  const help = () => (onHelp && order ? onHelp(order.id) : Linking.openURL(`https://${store.domain}/pages/contact`).catch(() => {}));
 
   return (
     <Modal visible={!!o} animationType="slide" presentationStyle="fullScreen" statusBarTranslucent onRequestClose={onClose}>

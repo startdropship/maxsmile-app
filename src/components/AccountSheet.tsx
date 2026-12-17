@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView } from 'react-native-webview';
@@ -7,7 +7,7 @@ import type { ShouldStartLoadRequest, WebViewNavigation } from 'react-native-web
 import store from '../../stores/active';
 import { customerAuthEnabled } from '../lib/customerAuth';
 import { msAuthEnabled } from '../lib/msAuth';
-import MyOrders from './MyOrders';
+import Account, { TITLES, viewOf, type View_ } from './Account';
 
 // The shopper's real orders come from the store's own customer account
 // (Shopify customer accounts, sign-in with a one-time code).
@@ -42,6 +42,20 @@ export default function AccountSheet({ path, onClose, onBuyAgain, openId }: { pa
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [site, setSite] = useState('');
+  // Account pages stack like an app: each step back returns to the page before.
+  const [stack, setStack] = useState<{ v: View_; order?: string }[]>([]);
+  useEffect(() => {
+    setStack(path ? [{ v: viewOf(path), order: viewOf(path) === 'support' ? openId : undefined }] : []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path]);
+  const top = stack[stack.length - 1];
+  const go = useCallback((v: View_, order?: string) => {
+    setStack((st) => (v === 'home' ? [{ v: 'home' }] : [...st, { v, order }]));
+  }, []);
+  const back = useCallback(() => {
+    if (stack.length > 1) setStack((st) => st.slice(0, -1));
+    else onClose();
+  }, [stack.length, onClose]);
 
   const onShouldStart = useCallback((req: ShouldStartLoadRequest) => {
     const url = req.url || '';
@@ -63,12 +77,17 @@ export default function AccountSheet({ path, onClose, onBuyAgain, openId }: { pa
   }, []);
 
   return (
-    <Modal visible={!!path} animationType="slide" presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'} statusBarTranslucent onRequestClose={onClose}>
+    <Modal visible={!!path} animationType="slide" presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'} statusBarTranslucent onRequestClose={NATIVE ? back : onClose}>
       <View style={[s.root, { paddingTop: Platform.OS === 'ios' ? 0 : insets.top }]}>
         <StatusBar style="dark" />
         <View style={s.head}>
+          {NATIVE && stack.length > 1 ? (
+            <Pressable onPress={back} hitSlop={12} style={s.back} accessibilityRole="button" accessibilityLabel="Back">
+              <Text style={s.backT}>‹</Text>
+            </Pressable>
+          ) : null}
           <View style={s.titleBox}>
-            <Text style={s.title}>My orders</Text>
+            <Text style={s.title}>{NATIVE && top ? TITLES[top.v] : 'My orders'}</Text>
             {site ? (
               <Text style={s.site} numberOfLines={1} ellipsizeMode="head">
                 {site}
@@ -79,9 +98,17 @@ export default function AccountSheet({ path, onClose, onBuyAgain, openId }: { pa
             <Text style={s.closeT}>Done</Text>
           </Pressable>
         </View>
-        {path && NATIVE ? (
+        {path && NATIVE && top ? (
           <View style={s.web}>
-            <MyOrders key={path} bottom={insets.bottom} onBuyAgain={onBuyAgain} openId={openId} />
+            <Account
+              key={stack.length + top.v}
+              view={top.v}
+              go={go}
+              bottom={insets.bottom}
+              onBuyAgain={onBuyAgain}
+              openId={stack.length === 1 ? openId : undefined}
+              supportOrder={top.order}
+            />
           </View>
         ) : path ? (
           <WebView
@@ -137,6 +164,8 @@ const s = StyleSheet.create({
   titleBox: { alignItems: 'center', maxWidth: '62%' },
   title: { fontSize: 16, fontWeight: '700', color: '#18141d' },
   site: { fontSize: 11.5, color: '#5f5866', marginTop: 1 },
+  back: { position: 'absolute', left: 8, height: 44, width: 44, alignItems: 'center', justifyContent: 'center' },
+  backT: { fontSize: 34, lineHeight: 38, color: '#18141d', fontWeight: '300' },
   close: { position: 'absolute', right: 16, height: 44, justifyContent: 'center' },
   closeT: { fontSize: 15, fontWeight: '700', color: '#ca0914' },
   web: { flex: 1 },

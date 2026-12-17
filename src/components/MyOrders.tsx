@@ -19,7 +19,7 @@ type Phase = 'checking' | 'signedOut' | 'signingIn' | 'ready' | 'failed';
  * The shopper's orders, drawn by the app itself. Sign-in is Shopify's one-time email code in a
  * sign-in sheet that closes by itself and comes back here; nothing opens in the browser.
  */
-export default function MyOrders({ bottom = 0, onBuyAgain, openId }: { bottom?: number; onBuyAgain?: (handle: string) => void; openId?: string }) {
+export default function MyOrders({ bottom = 0, onBuyAgain, openId, onHelp }: { bottom?: number; onBuyAgain?: (handle: string) => void; openId?: string; onHelp?: (orderId: string) => void }) {
   const [open, setOpen] = useState<Order | null>(null);
   const opened = useRef('');
   const [phase, setPhase] = useState<Phase>('checking');
@@ -45,7 +45,7 @@ export default function MyOrders({ bottom = 0, onBuyAgain, openId }: { bottom?: 
     } else if (r.reason === 'signedOut') {
       setData(null);
       setPhase('signedOut');
-      setAccount({ signedIn: false, name: '', orders: null });
+      setAccount({ signedIn: false, name: '', points: 0, pending: 0, history: [], orders: null });
     } else {
       setOffline(r.reason === 'offline');
       setPhase((p) => (p === 'ready' ? p : 'failed'));
@@ -81,7 +81,7 @@ export default function MyOrders({ bottom = 0, onBuyAgain, openId }: { bottom?: 
   const onSignOut = useCallback(async () => {
     if (OWN) await MS.signOut();
     else await signOut();
-    setAccount({ signedIn: false, name: '', orders: null });
+    setAccount({ signedIn: false, name: '', points: 0, pending: 0, history: [], orders: null });
     setData(null);
     setPhase('signedOut');
   }, []);
@@ -196,6 +196,14 @@ export default function MyOrders({ bottom = 0, onBuyAgain, openId }: { bottom?: 
       order={open}
       buyer={d.name}
       onClose={() => setOpen(null)}
+      onHelp={
+        onHelp
+          ? (id) => {
+              setOpen(null);
+              onHelp(id);
+            }
+          : undefined
+      }
       onBuyAgain={
         onBuyAgain
           ? (h) => {

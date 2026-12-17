@@ -1,4 +1,5 @@
 import { parseOrders, type OrdersData } from './customerOrders';
+import type { Me } from './msAuth';
 
 /** Set only by the phone check's sample orders, so the orders sheet shows them too. */
 export const demoState: { data: OrdersData | null } = { data: null };
@@ -75,4 +76,28 @@ export function demoOrders() {
       },
     },
   });
+}
+
+/** A sample account for the phone check only: profile, two addresses and points. */
+export function demoMe(): Me {
+  const a = (id: string, address1: string, city: string, province: string, provinceCode: string, zip: string, isDefault: boolean) => ({
+    id, name: 'Akshay Singh', firstName: 'Akshay', lastName: 'Singh', phone: '+919876543210', address1, address2: '', city, province, provinceCode, zip, isDefault,
+  });
+  return {
+    profile: { name: 'Akshay Singh', firstName: 'Akshay', lastName: 'Singh', email: 'sample@example.com', phone: '+919876543210', since: '2023-05-27T10:00:00Z', orders: 2 },
+    addresses: {
+      allowed: true,
+      defaultId: 'demo-1',
+      list: [a('demo-1', 'Flat 402, Green Park Apartments, Sector 21', 'Gurugram', 'Haryana', 'HR', '122016', true), a('demo-2', '18 Lake View Road', 'Patna', 'Bihar', 'BR', '800001', false)],
+    },
+    points: {
+      balance: 312,
+      pending: 249,
+      value: 62,
+      history: [
+        { title: 'Order #MS160214', at: '2026-12-12T10:35:00Z', points: 249, status: 'wait' },
+        { title: 'Order #MS158890', at: '2026-11-20T09:10:00Z', points: 312, status: 'ok' },
+      ],
+    },
+  };
 }

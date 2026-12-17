@@ -60,6 +60,7 @@ async function saveSession(t: string) {
   await SecureStore.setItemAsync(KEY, t, OPT);
 }
 export async function signOut() {
+  demoMe = null;
   try {
     await SecureStore.deleteItemAsync(KEY);
   } catch {}
@@ -250,3 +251,144 @@ export async function registerPush(
 }
 
 export const verifyWhatsAppCode = verifyCode;
+
+/* ---------- The shopper's account page: profile, saved addresses, points, support ---------- */
+
+export type Address = {
+  id: string;
+  name: string;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  address1: string;
+  address2: string;
+  city: string;
+  province: string;
+  provinceCode: string;
+  zip: string;
+  isDefault: boolean;
+};
+export type PointsLine = { title: string; at: string; points: number; status: "ok" | "wait" | "expired" };
+export type Me = {
+  profile: { name: string; firstName: string; lastName: string; email: string; phone: string; since: string; orders: number };
+  addresses: { allowed: boolean; list: Address[]; defaultId: string };
+  points: { balance: number; pending: number; value: number; history: PointsLine[] };
+};
+export type MeResult = { ok: true; me: Me } | { ok: false; reason: "signedOut" | "failed" | "offline" | "notAllowed" | "wait" | string };
+
+const str = (v: unknown, n = 300) => (typeof v === "string" ? v.slice(0, n) : "");
+const num = (v: unknown) => (typeof v === "number" && isFinite(v) ? v : 0);
+
+/** Checks the server's reply field by field, so a broken reply never reaches the screen. */
+export function parseMe(j: unknown): Me | null {
+  const o = j as Record<string, any> | null;
+  if (!o || typeof o !== "object" || !o.profile || !o.addresses || !o.points) return null;
+  const p = o.profile;
+  const list = Array.isArray(o.addresses.list) ? o.addresses.list : [];
+  const hist = Array.isArray(o.points.history) ? o.points.history : [];
+  return {
+    profile: { name: str(p.name, 80), firstName: str(p.firstName, 40), lastName: str(p.lastName, 40), email: str(p.email, 120), phone: str(p.phone, 20), since: str(p.since, 40), orders: num(p.orders) },
+    addresses: {
+      allowed: o.addresses.allowed === true,
+      defaultId: str(o.addresses.defaultId, 120),
+      list: list
+        .filter((a: any) => a && typeof a.id === "string" && /^gid:\/\/shopify\/MailingAddress\/\d{1,20}$/.test(a.id))
+        .slice(0, 20)
+        .map((a: any) => ({
+          id: a.id,
+          name: str(a.name, 80),
+          firstName: str(a.firstName, 40),
+          lastName: str(a.lastName, 40),
+          phone: str(a.phone, 20),
+          address1: str(a.address1, 120),
+          address2: str(a.address2, 120),
+          city: str(a.city, 60),
+          province: str(a.province, 60),
+          provinceCode: str(a.provinceCode, 4),
+          zip: str(a.zip, 10),
+          isDefault: a.isDefault === true,
+        })),
+    },
+    points: {
+      balance: num(o.points.balance),
+      pending: num(o.points.pending),
+      value: num(o.points.value),
+      history: hist.slice(0, 30).map((h: any) => ({ title: str(h.title, 60), at: str(h.at, 40), points: num(h.points), status: h.status === "ok" || h.status === "wait" ? h.status : "expired" })),
+    },
+  };
+}
+
+/** Phone check only (Expo Go preview, never the store build): a sample account that lives in
+ * memory, so the account pages can be pictured and tried without signing in. Nothing is sent. */
+let demoMe: Me | null = null;
+export const setMeDemo = (m: Me | null) => {
+  demoMe = m;
+};
+export const meDemo = () => demoMe;
+function demoCall(body: { op?: string; id?: string; address?: AddressInput; makeDefault?: boolean } | null): MeResult {
+  const m = demoMe as Me;
+  if (body && body.op) {
+    let list = m.addresses.list.slice();
+    const mk = (id: string, a: AddressInput): Address => ({ id, name: `${a.firstName} ${a.lastName}`.trim(), firstName: a.firstName, lastName: a.lastName, phone: a.phone, address1: a.address1, address2: a.address2, city: a.city, province: a.provinceCode, provinceCode: a.provinceCode, zip: a.zip, isDefault: false });
+    if (body.op === "add" && body.address) list.push(mk(`demo-${Date.now()}`, body.address));
+    if (body.op === "edit" && body.address) list = list.map((x) => (x.id === body.id ? { ...mk(x.id, body.address as AddressInput), isDefault: x.isDefault } : x));
+    if (body.op === "delete") list = list.filter((x) => x.id !== body.id);
+    let def = m.addresses.defaultId;
+    if (body.op === "default" || body.makeDefault) def = body.op === "add" ? list[list.length - 1].id : body.id || def;
+    if (!list.some((x) => x.id === def)) def = list[0] ? list[0].id : "";
+    list = list.map((x) => ({ ...x, isDefault: x.id === def })).sort((x, y) => Number(y.isDefault) - Number(x.isDefault));
+    demoMe = { ...m, addresses: { ...m.addresses, list, defaultId: def } };
+  }
+  return { ok: true, me: demoMe as Me };
+}
+
+async function meCall(method: "GET" | "POST", body: unknown, f: typeof fetch): Promise<MeResult> {
+  if (demoMe) return demoCall(body as Parameters<typeof demoCall>[0]);
+  const s = await getSession();
+  if (!s) return { ok: false, reason: "signedOut" };
+  try {
+    const r = await f(`${authServer()}/api/me`, {
+      method,
+      headers: { authorization: `Bearer ${s}`, accept: "application/json", ...(body ? { "content-type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const j = (await r.json().catch(() => null)) as { error?: string } | null;
+    if (r.status === 401) {
+      await signOut();
+      return { ok: false, reason: "signedOut" };
+    }
+    if (!r.ok) return { ok: false, reason: (j && typeof j.error === "string" && j.error.slice(0, 20)) || "failed" };
+    const me = parseMe(j);
+    return me ? { ok: true, me } : { ok: false, reason: "failed" };
+  } catch {
+    return { ok: false, reason: "offline" };
+  }
+}
+export const fetchMe = (f: typeof fetch = fetch) => meCall("GET", null, f);
+export type AddressInput = { firstName: string; lastName: string; phone: string; address1: string; address2: string; city: string; provinceCode: string; zip: string };
+export const saveAddress = (op: "add" | "edit" | "delete" | "default", id: string, address?: AddressInput, makeDefault = false, f: typeof fetch = fetch) =>
+  meCall("POST", { op, id, address, makeDefault }, f);
+
+export type Ticket = { orderId?: string; issue: string; details: string; photos?: string[]; test?: boolean };
+export type TicketResult = { ok: true; ticket: string } | { ok: false; reason: "signedOut" | "wait" | "notReady" | "failed" | "offline" | "bad" };
+/** Sends the shopper's support request to the store's support inbox; photos are small JPEGs in base64. */
+export async function sendTicket(t: Ticket, f: typeof fetch = fetch): Promise<TicketResult> {
+  if (demoMe) return { ok: true, ticket: "SAMPLE-0001" };
+  const s = await getSession();
+  if (!s) return { ok: false, reason: "signedOut" };
+  try {
+    const r = await f(`${authServer()}/api/support`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${s}`, accept: "application/json", "content-type": "application/json" },
+      body: JSON.stringify(t),
+    });
+    const j = (await r.json().catch(() => null)) as { ticket?: string; error?: string } | null;
+    if (r.ok && j && typeof j.ticket === "string") return { ok: true, ticket: j.ticket.slice(0, 40) };
+    if (r.status === 401) return { ok: false, reason: "signedOut" };
+    if (r.status === 429) return { ok: false, reason: "wait" };
+    if (r.status === 400) return { ok: false, reason: "bad" };
+    return { ok: false, reason: j && j.error === "notReady" ? "notReady" : "failed" };
+  } catch {
+    return { ok: false, reason: "offline" };
+  }
+}
