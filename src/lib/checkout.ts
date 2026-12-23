@@ -14,6 +14,17 @@ export const STORE = `https://${DOMAIN}`;
 // checkout or a known payment company, and after a tap on any other site.
 export const APP_SCHEMES = /^(upi|phonepe|paytmmp|tez|gpay|credpay|bhim|whatsapp|intent|tel|mailto):/i;
 
+// Android payment pages often ask for an app as intent://...#Intent;scheme=upi;package=...;end,
+// which the app's link opener cannot read. This turns it into the plain upi://... link
+// (any UPI app can take it). Other links come back unchanged.
+export function appLink(url: string): string {
+  const m = /^intent:\/\/([^#]*)#Intent;(.*);end;?$/i.exec(url);
+  if (!m) return url;
+  const sch = /(?:^|;)scheme=([a-z][a-z0-9+.-]{0,30})(?:;|$)/i.exec(m[2]);
+  if (!sch || /^(https?|file|content|javascript|intent)$/i.test(sch[1])) return '';
+  return `${sch[1]}://${m[1]}`;
+}
+
 export function hostOf(url: string): string {
   const m = /^https:\/\/([^/?#:@]+)(?::\d+)?(?=[/?#]|$)/i.exec(url);
   return m ? m[1].toLowerCase() : '';
@@ -71,8 +82,10 @@ if(sessionStorage.getItem('msGo')==='${rid}'){sessionStorage.removeItem('msGo');
 /* re-check every item against the live product first: a saved variant id can go stale when the store edits a product */
 function fix(it){if(!it.h)return Promise.resolve({id:it.id,quantity:it.quantity});
  return fetch('/products/'+it.h+'.js',{credentials:'omit',headers:{'Accept':'application/json'}}).then(function(r){return r.ok?r.json():null}).then(function(p){var vs=(p&&p.variants)||[];if(!vs.length)return {id:it.id,quantity:it.quantity};
-  var same=vs.filter(function(v){return v.id===it.id})[0];if(same&&same.available)return {id:same.id,quantity:it.quantity};
-  var av=vs.filter(function(v){return v.available})[0];if(!av)throw new Error('SOLDOUT:'+(p.title||''));return {id:av.id,quantity:it.quantity}}).catch(function(e){if(String(e&&e.message).indexOf('SOLDOUT:')===0)throw e;return {id:it.id,quantity:it.quantity}})}
+  /* the shopper's own size or colour, never another one: sold out means sold out; only a product with one option can take its new id */
+  var same=vs.filter(function(v){return v.id===it.id})[0];if(same){if(same.available)return {id:same.id,quantity:it.quantity};throw new Error('SOLDOUT:'+(p.title||''))}
+  if(vs.length===1){if(vs[0].available)return {id:vs[0].id,quantity:it.quantity};throw new Error('SOLDOUT:'+(p.title||''))}
+  return {id:it.id,quantity:it.quantity}}).catch(function(e){if(String(e&&e.message).indexOf('SOLDOUT:')===0)throw e;return {id:it.id,quantity:it.quantity}})}
 /* the item checks and emptying the store cart run side by side, and the add's own answer gives the count, to save round trips */
 Promise.all([Promise.all(items.map(fix)),fetch('/cart/clear.js',{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json'}})]).then(function(rs){items=rs[0];
  return fetch('/cart/add.js',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({items:items})})})

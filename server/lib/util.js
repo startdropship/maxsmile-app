@@ -63,6 +63,12 @@ export function tooMany(key, max, windowMs, now = Date.now()) {
   return h.n > max;
 }
 
+// Takes back one count, for a request that failed on our side and should not use up the shopper's tries.
+export function giveBack(key) {
+  const h = hits.get(key);
+  if (h && h.n > 0) h.n--;
+}
+
 export const ipOf = (req) => (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown';
 
 export async function bodyOf(req, limit = 4000) {

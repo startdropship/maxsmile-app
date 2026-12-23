@@ -143,7 +143,7 @@ export async function sendWhatsAppCode(
   }
 }
 
-type Verify = { ok: true } | { ok: false; reason: "code" | "wait" | "failed" };
+type Verify = { ok: true } | { ok: false; reason: "code" | "expired" | "wait" | "failed" };
 /** Checks a code sent on WhatsApp or by email (the ticket says which). */
 export async function verifyCode(
   ticket: string,
@@ -158,9 +158,9 @@ export async function verifyCode(
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ ticket, code: c }),
     });
-    const j = (await r.json().catch(() => null)) as { session?: string } | null;
+    const j = (await r.json().catch(() => null)) as { session?: string; error?: string } | null;
     if (r.status === 429) return { ok: false, reason: "wait" };
-    if (r.status === 400) return { ok: false, reason: "code" };
+    if (r.status === 400) return { ok: false, reason: j && j.error === "expired" ? "expired" : "code" };
     if (!r.ok || !j || !okSession(j.session))
       return { ok: false, reason: "failed" };
     await saveSession(j.session);

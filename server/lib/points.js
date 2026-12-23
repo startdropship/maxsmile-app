@@ -30,7 +30,8 @@ export function pointsFrom(orders, now = Date.now()) {
         status = 'ok';
         balance += pts;
       }
-    } else if (now - placed < RULES.pendingDays * DAY) {
+    } else if (unlock > now || now - placed < RULES.pendingDays * DAY) {
+      // delivered or shipped, waiting for its week: on the way however old the order is
       status = 'wait';
       pending += pts;
     } else continue;

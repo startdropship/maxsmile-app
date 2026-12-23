@@ -56,6 +56,8 @@ export default function Support({ me, bottom = 0, orderId }: { me: MS.Me; bottom
   const [note, setNote] = useState('');
   const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const first = (me.profile.firstName || me.profile.name || '').split(' ')[0];
+  // where the team answers: by email when there is one, otherwise on the phone number
+  const reach = me.profile.email ? `by email at ${me.profile.email}` : me.profile.phone ? `on ${me.profile.phone}` : 'on your contact details';
 
   useEffect(() => {
     if (orders) return;
@@ -81,12 +83,23 @@ export default function Support({ me, bottom = 0, orderId }: { me: MS.Me; bottom
       const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: 3 - photos.length, quality: 1 });
       if (r.canceled) return;
       const out: Photo[] = [];
+      let skipped = 0;
       for (const a of r.assets.slice(0, 3 - photos.length)) {
         const w = a.width && a.width < 1400 ? a.width : 1400;
         const m = await ImageManipulator.manipulateAsync(a.uri, [{ resize: { width: w } }], { compress: 0.62, format: ImageManipulator.SaveFormat.JPEG, base64: true });
-        if (m.base64 && m.base64.length < 1_050_000) out.push({ uri: m.uri, b64: m.base64 });
+        let b64 = m.base64 || '';
+        let uri = m.uri;
+        if (b64.length >= 1_050_000) {
+          // a very detailed photo: one smaller copy before giving up on it
+          const m2 = await ImageManipulator.manipulateAsync(a.uri, [{ resize: { width: 1000 } }], { compress: 0.45, format: ImageManipulator.SaveFormat.JPEG, base64: true });
+          b64 = m2.base64 || '';
+          uri = m2.uri;
+        }
+        if (b64 && b64.length < 1_050_000) out.push({ uri, b64 });
+        else skipped++;
       }
       setPhotos((p) => [...p, ...out].slice(0, 3));
+      if (skipped) setNote(skipped > 1 ? `${skipped} photos were too large to add. Please try others.` : 'One photo was too large to add. Please try another.');
     } catch {
       setNote("That photo couldn't be added. Please try another.");
     }
@@ -97,7 +110,7 @@ export default function Support({ me, bottom = 0, orderId }: { me: MS.Me; bottom
     if (!issue) return;
     setNote('');
     setStep('sending');
-    const r = await MS.sendTicket({ orderId: order ? order.id : undefined, issue: issue[0], details: text.trim(), photos: photos.map((p) => p.b64) });
+    const r = await MS.sendTicket({ orderId: order ? order.id : about === 'other' ? undefined : orderId || undefined, issue: issue[0], details: text.trim(), photos: photos.map((p) => p.b64) });
     if (r.ok) {
       setTicket(r.ticket);
       setStep('done');
@@ -128,7 +141,7 @@ export default function Support({ me, bottom = 0, orderId }: { me: MS.Me; bottom
           </View>
           <View>
             <Text style={s.hdrT}>{store.name || 'MaxSmile'} support</Text>
-            <Text style={s.hdrS}>Our team replies by email at {me.profile.email || 'your email'}</Text>
+            <Text style={s.hdrS}>Our team replies {reach}</Text>
           </View>
         </View>
 
@@ -293,7 +306,7 @@ export default function Support({ me, bottom = 0, orderId }: { me: MS.Me; bottom
             {step === 'done' ? (
               <>
                 <Bot>{`Thanks${first ? ', ' + first : ''}. Your request is with our support team. Ticket ${ticket}.`}</Bot>
-                <Bot>{`They have ${picked ? picked + ', ' : ''}your contact details and everything you sent, and they'll reply to ${me.profile.email || 'your email'}.`}</Bot>
+                <Bot>{`They have ${picked ? picked + ', ' : ''}your contact details and everything you sent, and they'll reply ${reach}.`}</Bot>
                 <Choices items={[['new', 'Raise another issue']]} onPick={restart} />
               </>
             ) : null}
@@ -303,7 +316,7 @@ export default function Support({ me, bottom = 0, orderId }: { me: MS.Me; bottom
                   {why === 'notReady'
                     ? "Our support inbox isn't connected to the app yet, so this couldn't be sent from here."
                     : why === 'wait'
-                      ? "You've sent a few requests just now. Please wait a minute and try again."
+                      ? "You've sent a few requests just now. Please try again a little later."
                       : why === 'offline'
                         ? "There's no connection right now. Please check your internet and try again."
                         : "Your message didn't send. Please try again."}

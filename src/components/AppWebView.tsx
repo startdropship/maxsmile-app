@@ -88,12 +88,15 @@ export default function AppWebView() {
   const [bar, setBar] = useState<StatusBarStyle>('light');
   const [ready, setReady] = useState(false);
   const [co, setCo] = useState<{ lines: CheckoutLine[]; dc?: string } | null>(null);
+  const coOpen = useRef(false);
+  coOpen.current = !!co;
   const [warm, setWarm] = useState(false);
   const [acct, setAcct] = useState<string | null>(null);
   const [acctOrder, setAcctOrder] = useState('');
   // The Orders tab shows the signed-in shopper's orders: loaded once at start from the saved
   // sign-in, kept in step after every sign-in, sign-out or refresh in the orders sheet.
   const account = useAccount();
+  const meAt = useRef(0);
   const summary = useMemo(() => JSON.stringify(ordersSummary(account)), [account]);
   useEffect(() => {
     if (!ready || !msAuthEnabled()) return;
@@ -102,6 +105,7 @@ export default function AppWebView() {
       if (live && r.ok) setAccount({ signedIn: true, name: r.data.name, orders: r.data });
     });
     // the points balance and history for the Orders tab, the points page and the cart
+    meAt.current = Date.now();
     fetchMe().then((r) => {
       if (live && r.ok) setAccount({ points: r.me.points.balance, pending: r.me.points.pending, history: r.me.points.history });
     });
@@ -109,6 +113,19 @@ export default function AppWebView() {
       live = false;
     };
   }, [ready]);
+  // After a sign-in anywhere in the app (orders, account, points), load the points too,
+  // so the Orders tab and the cart show them without restarting the app.
+  useEffect(() => {
+    if (!ready || !account.signedIn || !msAuthEnabled() || Date.now() - meAt.current < 8000) return;
+    meAt.current = Date.now();
+    let live = true;
+    fetchMe().then((r) => {
+      if (live && r.ok) setAccount({ points: r.me.points.balance, pending: r.me.points.pending, history: r.me.points.history });
+    });
+    return () => {
+      live = false;
+    };
+  }, [ready, account.signedIn]);
   useEffect(() => {
     if (ready) ref.current?.injectJavaScript(`window.__setAcct&&window.__setAcct(${summary});true;`);
   }, [ready, summary]);
@@ -147,6 +164,11 @@ export default function AppWebView() {
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      // the checkout screen sits over the shop page: Back closes it first
+      if (coOpen.current) {
+        setCo(null);
+        return true;
+      }
       ref.current?.injectJavaScript(`(function(){var h=window.__back&&window.__back();window.__post&&window.__post({t:'backResult',handled:!!h})})();true;`);
       return true;
     });
@@ -170,7 +192,11 @@ export default function AppWebView() {
     else if (m.t === 'probe' && typeof m.d === 'string') console.log('[probe] ' + m.d.slice(0, 2000));
     else if (m.t === 'pdx') console.log('[pdx] ' + JSON.stringify(m).slice(0, 300));
     else if (m.t === 'catalog') console.log('[catalog] ' + JSON.stringify({ count: m.count, live: m.live, oos: m.oos, noimg: m.noimg, dup: m.dup, added: m.added, seen: m.seen, pages: m.pages, src: m.src, done: m.done, error: m.error }));
-    else if (m.t === 'checkout' && Array.isArray(m.lines) && m.lines.length) setCo({ lines: m.lines.slice(0, 50), dc: typeof m.dc === 'string' && /^[A-Z0-9-]{4,40}$/.test(m.dc) ? m.dc : firstCode.current });
+    // a second tap while the checkout is already opening is ignored
+    else if (m.t === 'checkout' && Array.isArray(m.lines) && m.lines.length && !coOpen.current) {
+      coOpen.current = true;
+      setCo({ lines: m.lines.slice(0, 50), dc: typeof m.dc === 'string' && /^[A-Z0-9-]{4,40}$/.test(m.dc) ? m.dc : firstCode.current });
+    }
   }, []);
 
   // Open on a given screen from a link, e.g. ...?start=videos or ?start=search&q=juicer
@@ -247,16 +273,16 @@ export default function AppWebView() {
         const addH = ad ? `setTimeout(function(){window.__addH&&window.__addH(${JSON.stringify(ad)})},300);` : '';
         const pre = (pk ? `S.prod=${JSON.stringify(pk[1])};` : '') + (ht ? `S.htab=${JSON.stringify(ht[1])};` : '') + (pv ? `S.pv=${Number(pv[1])};S.pty='';S.pn=24;` : '') + (lc ? `S.lc={h:${JSON.stringify(lc[1])},n:''};S.lty='';S.lmax=0;S.nn={};` : '');
         // phone check only: asks the assistant's fixed question set through its own form
-        const dcp = /[?&]dcp=1\b/.test(u) ? `window.__dcProbe='FIRSTORDER';` : '';
-        const aq = /[?&]aq=1\b/.test(u) ? `setTimeout(function(){window.__aiTest&&window.__aiTest(${ph ? JSON.stringify(ph[1]) : ''})},6000);` : '';
+        const dcp = pvw && /[?&]dcp=1\b/.test(u) ? `window.__dcProbe='FIRSTORDER';` : '';
+        const aq = pvw && /[?&]aq=1\b/.test(u) ? `setTimeout(function(){window.__aiTest&&window.__aiTest(${ph ? JSON.stringify(ph[1]) : ''})},6000);` : '';
         // phone check only: presses the cart's own Proceed to checkout button once the cart has loaded
-        const cq = st[1] === 'cart' && /[?&]co=1\b/.test(u) ? `(function w(n){var full=false;try{full=Object.keys(S.cart||{}).length>0}catch(e){}if(full){setTimeout(function(){var b=document.querySelector('[data-fast]');if(b)b.click()},2500);return}if(n<40)setTimeout(function(){w(n+1)},1000)})(0);` : '';
+        const cq = pvw && st[1] === 'cart' && /[?&]co=1\b/.test(u) ? `(function w(n){var full=false;try{full=Object.keys(S.cart||{}).length>0}catch(e){}if(full){setTimeout(function(){var b=document.querySelector('[data-fast]');if(b)b.click()},2500);return}if(n<40)setTimeout(function(){w(n+1)},1000)})(0);` : '';
         // phone check only: hides one part of a list page, to find which part a test phone cannot draw
         const HIDE: Record<string, string> = { hero: '.pstHero{display:none!important}', ty: '.pstTy{display:none!important}', row: '.lcp .row{display:none!important}', grid: '.lcp .grid{display:none!important}', chips: '.pstChips{display:none!important}', imgs: '.lcp img{display:none!important}', body: '.lcp .sec{display:none!important}', off: '.pstOff{display:none!important}', more: '.moreL{display:none!important}', anim: '*,*::before,*::after{animation:none!important;transition:none!important}', shad: '.lcp *{box-shadow:none!important;text-shadow:none!important}', rad: '.lcp *{border-radius:0!important}', doff: '.lcp .pc .dOff{display:none!important}', heart: '.lcp .pc .heart{display:none!important}', add: '.lcp .pcAdd{display:none!important}', pimg: '.lcp .pc img{display:none!important}', cq: '.lcp .pc{container-type:normal!important}.lcp .pcAdd{top:140px!important}', clip: '.lcp .pc{overflow:visible!important;border-radius:0!important}' };
-        const hm = /[?&]hide=([a-z.]{2,40})(?:&|$)/.exec(u);
+        const hm = pvw ? /[?&]hide=([a-z.]{2,40})(?:&|$)/.exec(u) : null;
         const hcss = hm ? hm[1].split('.').map((x) => HIDE[x] || '').join('') : '';
         const hd = hcss ? [hm![0], ''] : null;
-        const noCat = /[?&]hide=nocat\b/.test(u) ? 'window.__noCat=1;' : '';
+        const noCat = pvw && /[?&]hide=nocat\b/.test(u) ? 'window.__noCat=1;' : '';
         const hideCss = noCat + (hd ? `(function(){var st=document.createElement('style');st.textContent=${JSON.stringify(hcss)};document.head.appendChild(st)})();` : '');
         // phone check only: where a tap on a product card lands (card, ADD, or another card's ADD),
         // and whether it opens the product page or fills the cart. Logs [probe] lines; never in the store build.

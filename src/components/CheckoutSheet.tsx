@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { ShouldStartLoadRequest, WebViewNavigation } from 'react-native-webview/lib/WebViewTypes';
 
-import { APP_SCHEMES, BLANK_SCRIPT, type CheckoutLine, checkoutScript, hostOf, isOrderDone, isPaymentPage, STORE, WARM_HANDLE, WARM_SCRIPT } from '../lib/checkout';
+import { APP_SCHEMES, appLink, BLANK_SCRIPT, type CheckoutLine, checkoutScript, hostOf, isOrderDone, isPaymentPage, STORE, WARM_HANDLE, WARM_SCRIPT } from '../lib/checkout';
 
 export type { CheckoutLine };
 
@@ -67,13 +67,39 @@ export default function CheckoutSheet({
 
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  // the first-order code can arrive after the first render, so the scripts read it from here
+  const failed = useRef(false);
+  // load the hidden store page again (after it failed) and open the checkout once it is ready
+  const reload = useCallback((ls: CheckoutLine[]) => {
+    failed.current = false;
+    pending.current = ls;
+    setState('loading');
+    setErr('');
+    setPageReady(false);
+    setKey((k) => k + 1);
+  }, []);
+  const disc = useRef(discount);
+  disc.current = discount;
   const start = useCallback((ls: CheckoutLine[]) => {
     run.current += 1;
     active.current = ls;
     setState('loading');
     setErr('');
-    ref.current?.injectJavaScript(checkoutScript(ls, run.current, discount));
+    ref.current?.injectJavaScript(checkoutScript(ls, run.current, disc.current));
   }, []);
+
+  // If the checkout has not opened 40 seconds after the tap (a page or connection that
+  // never answers), show the error card with Try again instead of a spinner that never ends.
+  useEffect(() => {
+    if (!lines || state !== 'loading') return;
+    const t = setTimeout(() => {
+      mark('timeout');
+      active.current = null;
+      setState('error');
+      setErr('did not load: timeout');
+    }, 40000);
+    return () => clearTimeout(t);
+  }, [lines, state]);
 
   // open or close
   useEffect(() => {
@@ -81,7 +107,8 @@ export default function CheckoutSheet({
       t0.current = Date.now();
       mark(pageReady ? 'tap (page ready)' : 'tap (page still loading)');
       Animated.timing(x, { toValue: 0, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-      if (pageReady) start(lines);
+      if (failed.current) reload(lines);
+      else if (pageReady) start(lines);
       else pending.current = lines;
     } else {
       Animated.timing(x, { toValue: W, duration: 220, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => {
@@ -100,6 +127,7 @@ export default function CheckoutSheet({
   }, [lines]);
 
   const onLoadEnd = useCallback(() => {
+    if (failed.current) return;
     mark('page ready');
     ref.current?.injectJavaScript(WARM_SCRIPT);
     setPageReady(true);
@@ -109,7 +137,7 @@ export default function CheckoutSheet({
       start(ls);
     } else if (active.current) {
       // the cart page loaded after the items were added: open the checkout there
-      ref.current?.injectJavaScript(checkoutScript(active.current, run.current, discount));
+      ref.current?.injectJavaScript(checkoutScript(active.current, run.current, disc.current));
     }
   }, [start]);
 
@@ -140,6 +168,15 @@ export default function CheckoutSheet({
     }
   }, []);
 
+  // Opens a payment app; says so when the phone has none that can take the link.
+  const openApp = useCallback((url: string) => {
+    const link = appLink(url);
+    const fail = () =>
+      Alert.alert('No app found', /^(upi|phonepe|paytmmp|tez|gpay|credpay|bhim):/i.test(link || url) ? 'No UPI app on this phone could open this payment. Choose another way to pay.' : "This phone couldn't open that link.");
+    if (!link) return fail();
+    Linking.openURL(link).catch(fail);
+  }, []);
+
   const onShouldStart = useCallback(
     (req: ShouldStartLoadRequest) => {
       const url = req.url || '';
@@ -154,7 +191,7 @@ export default function CheckoutSheet({
       if (url.startsWith('about:') || url.startsWith('blob:') || url.startsWith('data:')) return true;
       if (APP_SCHEMES.test(url)) {
         if (payPage.current) {
-          Linking.openURL(url).catch(() => {});
+          openApp(url);
         } else if (!asking.current) {
           // Any other site asks first, so it cannot start a payment app by itself.
           asking.current = true;
@@ -165,7 +202,7 @@ export default function CheckoutSheet({
               text: 'Open',
               onPress: () => {
                 asking.current = false;
-                Linking.openURL(url).catch(() => {});
+                openApp(url);
               },
             },
           ], { cancelable: true, onDismiss: () => (asking.current = false) });
@@ -174,7 +211,7 @@ export default function CheckoutSheet({
       }
       return false;
     },
-    [onDone, onTop],
+    [onDone, onTop, openApp],
   );
   const onNav = useCallback((n: WebViewNavigation) => onTop(n.url || ''), [onTop]);
 
@@ -202,6 +239,16 @@ export default function CheckoutSheet({
         source={{ uri: WARM_URL }}
         injectedJavaScriptBeforeContentLoaded={BLANK_SCRIPT}
         onLoadEnd={onLoadEnd}
+        onError={() => {
+          failed.current = true;
+          setPageReady(false);
+          if (!active.current && !pending.current) return;
+          mark('page failed');
+          active.current = null;
+          pending.current = null;
+          setState('error');
+          setErr('did not load: network');
+        }}
         onMessage={onMessage}
         onShouldStartLoadWithRequest={onShouldStart}
         onNavigationStateChange={onNav}
@@ -230,7 +277,7 @@ export default function CheckoutSheet({
           <View style={s.errBox}>
             <Text style={s.errT}>Checkout didn't open</Text>
             <Text style={s.errD}>{friendlyError(err)}</Text>
-            <Pressable accessibilityRole="button" onPress={() => lines && start(lines)} style={s.btn}>
+            <Pressable accessibilityRole="button" onPress={() => lines && (failed.current || !pageReady ? reload(lines) : start(lines))} style={s.btn}>
               <Text style={s.btnT}>Try again</Text>
             </Pressable>
             <Pressable accessibilityRole="button" onPress={onClose} style={s.btn2}>

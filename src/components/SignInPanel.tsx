@@ -306,8 +306,12 @@ export default function SignInPanel({ onDone, title = "Sign in to see your order
     else setNote("We couldn't send the code. Please try again.");
   }, [phone, email, mail, valid, askFor, step, go]);
 
+  // set at once (state updates later), so a paste and an autofill arriving together check the code once
+  const checking = useRef(false);
   const verify = useCallback(
     async (c: string) => {
+      if (checking.current) return;
+      checking.current = true;
       setNote("");
       setBusy("verify");
       const r: Awaited<ReturnType<typeof verifyCode>> = DEMO
@@ -323,6 +327,7 @@ export default function SignInPanel({ onDone, title = "Sign in to see your order
             ),
           )
         : await verifyCode(ticket, c);
+      checking.current = false;
       if (DEMO && r.ok) {
         setOk(true);
         return;
@@ -348,7 +353,9 @@ export default function SignInPanel({ onDone, title = "Sign in to see your order
           setBad(false);
           codeRef.current?.focus();
         }, 650);
-      } else if (r.reason === "wait")
+      } else if (r.reason === "expired")
+        setNote("That code has expired. Ask for a new code.");
+      else if (r.reason === "wait")
         setNote("Too many tries. Ask for a new code.");
       else setNote("We couldn't sign you in. Please try again.");
     },

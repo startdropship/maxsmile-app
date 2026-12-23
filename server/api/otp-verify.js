@@ -8,7 +8,13 @@ export async function POST(req) {
   const b = await bodyOf(req);
   const t = verify(b && b.ticket);
   const code = String((b && b.code) || '').replace(/\D/g, '');
-  if (!t || t.k !== 'otp' || code.length !== 6) return json({ error: 'code' }, 400);
+  if (!t) {
+    // a real ticket whose 5 minutes are over: say so, so the shopper asks for a new code
+    const old = verify(b && b.ticket, 0);
+    if (old && old.k === 'otp') return json({ error: 'expired' }, 400);
+    return json({ error: 'code' }, 400);
+  }
+  if (t.k !== 'otp' || code.length !== 6) return json({ error: 'code' }, 400);
   if (tooMany('ver:n:' + t.n, 5, 10 * 60e3) || tooMany('ver:ph:' + t.p, 15, 36e5) || tooMany('ver:ip:' + ipOf(req), 40, 36e5)) return json({ error: 'wait' }, 429);
   if (used.has(t.n)) return json({ error: 'code' }, 400);
   if (!sameHex(sha(`${t.n}|${t.p}|${code}|${env('SESSION_SECRET')}`), t.h)) return json({ error: 'code' }, 400);

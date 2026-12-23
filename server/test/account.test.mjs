@@ -61,3 +61,11 @@ test('ticket mail carries the order and the customer, and escapes their words', 
   assert.ok(!m.html.includes('<b>broken</b>'));
   assert.match(m.html, /&lt;b&gt;broken/);
 });
+
+import { okReturn } from '../lib/ret.js';
+test('sign-in return address: the app, or Expo Go on Expo\'s own host only', () => {
+  assert.equal(okReturn('maxsmile://auth'), 'maxsmile://auth');
+  assert.equal(okReturn('exp://u.expo.dev/abc/group/def/--/auth'), 'exp://u.expo.dev/abc/group/def/--/auth');
+  assert.equal(okReturn('exp://evil.host/--/auth'), '');
+  assert.equal(okReturn('https://evil.host'), '');
+});

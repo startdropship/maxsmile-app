@@ -3,7 +3,7 @@
 // through Amazon SES, the same sender as the sign-in codes. The order and the customer's
 // details are read again from Shopify here, so a ticket can only be about the shopper's own order.
 import crypto from 'node:crypto';
-import { bodyOf, env, json, sessionOf, tooMany } from '../lib/util.js';
+import { bodyOf, env, giveBack, json, sessionOf, tooMany } from '../lib/util.js';
 import { admin } from '../lib/shopify.js';
 import { sendMail } from '../lib/ses.js';
 
@@ -64,13 +64,16 @@ export function ticketMail({ id, issue, details, customer, order, photos, test }
   }
   row('Photos', photos ? `${photos} attached` : '');
   const items = order && order.items.length ? order.items : [];
+  const answer = customer.email
+    ? 'Reply to this email to answer the customer directly.'
+    : `The customer signed in by phone and has no email: contact them on ${customer.phone || 'the phone number above'}.`;
   const subject = `${test ? '[TEST] ' : ''}Support: ${order ? order.name + ' · ' : ''}${issue} · ${customer.name || customer.email || 'Customer'} · ${id}`;
   const text = [
     test ? 'TEST TICKET, sent while setting up the app. No action needed.\n' : '',
     ...rows.map(([k, v]) => `${k}: ${v}`),
     items.length ? `\nItems:\n${items.map((i) => `- ${i}`).join('\n')}` : '',
     `\nWhat the customer wrote:\n${details}`,
-    '\nReply to this email to answer the customer directly.',
+    '\n' + answer,
   ].join('\n');
   const html = `<!doctype html><html><body style="margin:0;background:#f6f1ec;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1f1a17">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
@@ -84,7 +87,7 @@ ${rows.map(([k, v]) => `<tr><td style="padding:6px 12px 6px 0;color:#6b6470;widt
 ${items.length ? `<tr><td style="padding:14px 24px 0;font-size:13px;color:#6b6470;text-transform:uppercase;letter-spacing:.4px">Items</td></tr><tr><td style="padding:4px 24px 0;font-size:14px;line-height:21px">${items.map((i) => `<div>${esc(i)}</div>`).join('')}</td></tr>` : ''}
 <tr><td style="padding:16px 24px 0;font-size:13px;color:#6b6470;text-transform:uppercase;letter-spacing:.4px">What the customer wrote</td></tr>
 <tr><td style="padding:6px 24px 0"><div style="background:#faf7f5;border-radius:8px;padding:12px 14px;font-size:15px;line-height:22px;white-space:pre-wrap">${esc(details)}</div></td></tr>
-<tr><td style="padding:16px 24px 22px;font-size:13px;color:#6b6470">Reply to this email to answer the customer directly.</td></tr>
+<tr><td style="padding:16px 24px 22px;font-size:13px;color:#6b6470">${esc(answer)}</td></tr>
 </table></td></tr></table></body></html>`;
   return { subject, text, html };
 }
@@ -93,11 +96,16 @@ export async function POST(req) {
   const s = sessionOf(req);
   if (!s) return json({ error: 'signedOut' }, 401);
   if (tooMany('sup:' + s.c, 5, 36e5) || tooMany('sup1:' + s.c, 1, 20e3)) return json({ error: 'wait' }, 429);
+  // a request that fails (bad input, or the mail did not go) gives its tries back
+  const undo = () => {
+    giveBack('sup:' + s.c);
+    giveBack('sup1:' + s.c);
+  };
   const b = await bodyOf(req, 3_600_000);
-  if (!b) return json({ error: 'bad' }, 400);
+  if (!b) return undo(), json({ error: 'bad' }, 400);
   const issue = ISSUES[b.issue];
   const details = clean(b.details, 2000);
-  if (!issue || details.length < 5) return json({ error: 'bad' }, 400);
+  if (!issue || details.length < 5) return undo(), json({ error: 'bad' }, 400);
   const photos = (Array.isArray(b.photos) ? b.photos : []).slice(0, 3).filter((p) => typeof p === 'string' && /^\/9j\//.test(p) && p.length <= 1_100_000);
   const orderId = typeof b.orderId === 'string' && /^gid:\/\/shopify\/Order\/\d{1,20}$/.test(b.orderId) ? b.orderId : '';
   try {
@@ -152,6 +160,7 @@ export async function POST(req) {
     return json({ ok: true, ticket: id });
   } catch (e) {
     console.error(String(e).slice(0, 300));
+    undo();
     return json({ error: /missing setting/.test(String(e)) ? 'notReady' : 'send' }, 502);
   }
 }
