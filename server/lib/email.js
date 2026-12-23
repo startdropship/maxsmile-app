@@ -1,6 +1,6 @@
-// Sends the sign-in code by email through Brevo's free plan (300 emails a day, no monthly fee).
-// Settings: BREVO_API_KEY, and MAIL_FROM, a sender address verified in Brevo. MAIL_NAME is optional.
+// Sends the sign-in code by email through Amazon SES (see lib/ses.js for its settings).
 import { env } from './util.js';
+import { sendMail } from './ses.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -22,10 +22,5 @@ export function codeMail(code, name = 'MaxSmile') {
 export async function sendEmailCode(email, code) {
   const name = env('MAIL_NAME', false) || 'MaxSmile';
   const m = codeMail(code, name);
-  const r = await fetch('https://api.brevo.com/v3/smtp/email', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', accept: 'application/json', 'api-key': env('BREVO_API_KEY') },
-    body: JSON.stringify({ sender: { email: env('MAIL_FROM'), name }, to: [{ email }], subject: m.subject, textContent: m.text, htmlContent: m.html, tags: ['sign-in'] }),
-  });
-  if (!r.ok) throw new Error(`email ${r.status} ${(await r.text()).slice(0, 200)}`);
+  await sendMail({ to: email, fromName: name, subject: m.subject, text: m.text, html: m.html, tag: 'sign-in' });
 }

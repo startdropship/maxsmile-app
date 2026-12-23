@@ -1,10 +1,11 @@
 // POST {orderId?, issue, details, photos?: [base64 JPEG], test?} with "Authorization: Bearer <session>"
 // -> emails a support ticket to the store's support inbox (SUPPORT_EMAIL, else support@maxsmile.in)
-// through Brevo's free plan, the same sender as the sign-in codes. The order and the customer's
+// through Amazon SES, the same sender as the sign-in codes. The order and the customer's
 // details are read again from Shopify here, so a ticket can only be about the shopper's own order.
 import crypto from 'node:crypto';
 import { bodyOf, env, json, sessionOf, tooMany } from '../lib/util.js';
 import { admin } from '../lib/shopify.js';
+import { sendMail } from '../lib/ses.js';
 
 export const ISSUES = {
   late: 'Not delivered yet',
@@ -144,22 +145,10 @@ export async function POST(req) {
     const id = `T${String(d.getUTCFullYear()).slice(2)}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
     const m = ticketMail({ id, issue, details, customer, order, photos: photos.length, test: b.test === true });
     const name = env('MAIL_NAME', false) || 'MaxSmile';
-    const body = {
-      sender: { email: env('MAIL_FROM'), name: `${name} app support` },
-      to: [{ email: env('SUPPORT_EMAIL', false) || 'support@maxsmile.in' }],
-      subject: m.subject,
-      textContent: m.text,
-      htmlContent: m.html,
-      tags: ['support'],
-    };
-    if (/^[^\s@<>]{1,64}@[^\s@<>]{1,190}\.[a-z]{2,}$/i.test(customer.email)) body.replyTo = { email: customer.email, name: customer.name || customer.email };
-    if (photos.length) body.attachment = photos.map((p, i) => ({ name: `${order ? order.name.replace('#', '') + '-' : ''}photo-${i + 1}.jpg`, content: p }));
-    const r = await fetch('https://api.brevo.com/v3/smtp/email', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/json', 'api-key': env('BREVO_API_KEY') },
-      body: JSON.stringify(body),
-    });
-    if (!r.ok) throw new Error(`support mail ${r.status} ${(await r.text()).slice(0, 200)}`);
+    const to = env('SUPPORT_EMAIL', false) || 'support@maxsmile.in';
+    const replyTo = /^[^\s@<>]{1,64}@[^\s@<>]{1,190}\.[a-z]{2,}$/i.test(customer.email) ? { email: customer.email, name: customer.name || '' } : null;
+    const attachments = photos.map((p, i) => ({ name: `${order ? order.name.replace('#', '') + '-' : ''}photo-${i + 1}.jpg`, content: p }));
+    await sendMail({ to, fromName: `${name} app support`, replyTo, subject: m.subject, text: m.text, html: m.html, attachments, tag: 'support' });
     return json({ ok: true, ticket: id });
   } catch (e) {
     console.error(String(e).slice(0, 300));

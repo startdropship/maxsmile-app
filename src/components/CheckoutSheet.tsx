@@ -45,6 +45,11 @@ export default function CheckoutSheet({
   const [pageReady, setPageReady] = useState(false);
   const [key, setKey] = useState(0);
   const run = useRef(0);
+  // Open time, for the phone check's log only: from the tap to each step ([cotime] lines).
+  const t0 = useRef(0);
+  const mark = (step: string) => {
+    if (t0.current) console.log(`[cotime] ${step} ${Date.now() - t0.current}ms`);
+  };
   const pending = useRef<CheckoutLine[] | null>(null);
   const active = useRef<CheckoutLine[] | null>(null);
   // The site the sheet shows (in the header), and whether it is the store's checkout or a
@@ -73,6 +78,8 @@ export default function CheckoutSheet({
   // open or close
   useEffect(() => {
     if (lines) {
+      t0.current = Date.now();
+      mark(pageReady ? 'tap (page ready)' : 'tap (page still loading)');
       Animated.timing(x, { toValue: 0, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
       if (pageReady) start(lines);
       else pending.current = lines;
@@ -93,6 +100,7 @@ export default function CheckoutSheet({
   }, [lines]);
 
   const onLoadEnd = useCallback(() => {
+    mark('page ready');
     ref.current?.injectJavaScript(WARM_SCRIPT);
     setPageReady(true);
     if (pending.current) {
@@ -112,13 +120,18 @@ export default function CheckoutSheet({
     } catch {
       return;
     }
-    if (m.t === 'opened') {
+    if (m.t === 'cart') mark('items in cart');
+    else if (m.t === 'opened') {
+      mark('checkout shown');
+      t0.current = 0;
       active.current = null;
       setState('opened');
     } else if (m.t === 'closed') {
       // the checkout's own back arrow was pressed: go back to the cart
       onCloseRef.current();
     } else if (m.t === 'error') {
+      mark('error');
+      t0.current = 0;
       // shown in the phone's log only, to find the cause; the shopper sees plain words
       console.warn('[checkout] ' + String(m.d || '').slice(0, 300));
       active.current = null;
