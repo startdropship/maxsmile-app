@@ -11,10 +11,10 @@ for lc in home-kitchen all; do
   adb logcat -c || true
   run "lc_$lc" "/--/?start=lcol&lc=$lc&probe=1" 1 25
   sleep 8; cap "shots/and_fx_${lc}_after.png"
-  echo "==PROBE $lc"; timeout 30 adb logcat -d | grep -o "MSPROBE|.*" | head -4
+  echo "==PROBE $lc"; timeout 30 adb logcat -d | grep -o "\[probe\].*" | head -4
 done
 run cats "/--/?start=cats&probe=1" 1 25; sleep 8; cap shots/and_fx_cats_after.png
-echo "==PROBE cats"; timeout 30 adb logcat -d | grep -o "MSPROBE|.*" | tail -2
+echo "==PROBE cats"; timeout 30 adb logcat -d | grep -o "\[probe\].*" | tail -2
 cotime(){ adb logcat -c || true
   adb shell am force-stop host.exp.exponent || true; sleep 2
   adb shell "am start -a android.intent.action.VIEW -d 'exp://u.expo.dev/$PID/group/$GROUP/--/?start=cart&add=electric-usb-rechargeable-citrus-juicer&co=1' host.exp.exponent" || true
@@ -23,8 +23,9 @@ cotime(){ adb logcat -c || true
 cotime first
 # close the sheet with its own Back, then press Proceed to checkout again in the same app session
 tapPick '^Back$' native || adb shell input keyevent KEYCODE_BACK; sleep 20; adb logcat -c || true
-tapPick '^Proceed to checkout' page || { adb shell input tap $((W*65/100)) $((H*91/100)); echo "tapped Proceed to checkout by position"; }
-sleep 30; cap shots/and_fx_co_second.png
+# the same link again while the app is open (no restart): the cart's own button is pressed again
+adb shell "am start -a android.intent.action.VIEW -d 'exp://u.expo.dev/$PID/group/$GROUP/--/?start=cart&co=1' host.exp.exponent" || true
+sleep 40; cap shots/and_fx_co_second.png
 echo "==COTIME second"; timeout 30 adb logcat -d | grep -o "\[cotime\].*" | head -8
 tapPick '^Back$' native || true
 adb shell am force-stop host.exp.exponent || true
