@@ -505,7 +505,7 @@ function AddressForm({ open, onClose, onSaved }: { open: { id: string; v: MS.Add
   const state = STATES.find(([c]) => c === v.provinceCode);
   return (
     <Modal visible={!!open} animationType="slide" presentationStyle={Platform.OS === 'ios' ? 'pageSheet' : 'fullScreen'} onRequestClose={onClose}>
-      <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#fff' }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1, backgroundColor: '#fff' }} behavior="padding">
         <View style={s.fHead}>
           <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button">
             <Text style={s.fCancel}>Cancel</Text>

@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import store from '../../stores/active';
 import { useAccount } from '../lib/account';
 import type { Order } from '../lib/customerOrders';
@@ -70,6 +70,11 @@ export default function Support({ me, bottom = 0, orderId }: { me: MS.Me; bottom
   useEffect(() => {
     if (orderId && orders && !order) setOrder(orders.find((o) => o.id === orderId) || null);
   }, [orderId, orders, order]);
+  // the message box and Send stay in view above the keyboard
+  useEffect(() => {
+    const sub = Keyboard.addListener('keyboardDidShow', () => scroll.current?.scrollToEnd({ animated: true }));
+    return () => sub.remove();
+  }, []);
   useEffect(() => {
     const t = setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 80);
     return () => clearTimeout(t);
@@ -133,7 +138,7 @@ export default function Support({ me, bottom = 0, orderId }: { me: MS.Me; bottom
 
   const picked = order ? order.name : about === 'other' ? 'Something else' : '';
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: BG }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 60 : 0}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: BG }} behavior="padding" keyboardVerticalOffset={Platform.OS === 'ios' ? 60 : 0}>
       <ScrollView ref={scroll} contentContainerStyle={{ padding: 14, paddingBottom: 24 + bottom }} keyboardShouldPersistTaps="handled">
         <View style={s.hdr}>
           <View style={s.botAv}>
