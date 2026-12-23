@@ -147,7 +147,7 @@ export default function OrderDetail({ order, buyer = '', onClose, onBuyAgain, on
       const html = invoiceHtml(o, buyer);
       let shared = false;
       try {
-        const { uri } = await Print.printToFileAsync({ html });
+        const { uri } = await Print.printToFileAsync({ html, width: 595, height: 842 });
         if (await Sharing.isAvailableAsync()) {
           await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: `Invoice ${o.name}` });
           shared = true;
@@ -284,7 +284,7 @@ export default function OrderDetail({ order, buyer = '', onClose, onBuyAgain, on
                 <Text style={s.totalK}>Order total</Text>
                 <Text style={s.totalV}>{o.total || 'Not recorded'}</Text>
               </View>
-              {o.detail.tax ? <Text style={s.muted}>Includes {o.detail.tax} GST</Text> : null}
+              {o.detail.tax ? <Text style={s.muted}>Includes {o.detail.gst && o.detail.gst.kind ? inr(o.detail.gst.tax) : o.detail.tax} GST</Text> : null}
             </View>
 
             <Text style={s.sec}>Payment</Text>

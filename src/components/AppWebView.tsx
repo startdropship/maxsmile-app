@@ -320,7 +320,7 @@ export default function AppWebView() {
 
   return (
     <View style={s.root}>
-      <StatusBar style={bar} />
+      <StatusBar style={co ? 'dark' : bar} />
       <WebView
         ref={ref}
         originWhitelist={['*']}

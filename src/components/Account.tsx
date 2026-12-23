@@ -84,7 +84,7 @@ export default function Account({ view, go, bottom = 0, onBuyAgain, openId, supp
   }, [acct.signedIn, phase, view, load]);
 
   const logOut = useCallback(() => {
-    Alert.alert('Log out?', 'You can sign in again any time with the same email, phone or Google account.', [
+    Alert.alert('Log out?', 'You can sign in again any time to see your orders and points.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Log out',

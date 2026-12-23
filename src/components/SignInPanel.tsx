@@ -274,7 +274,7 @@ export default function SignInPanel({ onDone, title = "Sign in to see your order
   const mail = via === "mail";
   const valid = mail ? !!emailOf(email) : !!indianMobile(phone);
   const askFor = mail
-    ? "Enter the email you order with."
+    ? "Enter the email you ordered with."
     : "Enter your 10-digit mobile number.";
 
   const send = useCallback(async () => {
@@ -494,14 +494,14 @@ export default function SignInPanel({ onDone, title = "Sign in to see your order
             <Animated.View style={part(2)}>
               <Text style={s.p}>
                 {!codeWay
-                  ? "Use the Google account you order with."
+                  ? "Use the Google account you ordered with."
                   : step === "code"
                     ? mail
                       ? `Sent to ${shown}`
                       : `Sent on WhatsApp to ${shown}`
                     : mail
-                      ? "Use the email you order with. We'll send you a 6-digit code."
-                      : "Use the mobile number you order with. We'll send a code on WhatsApp."}
+                      ? "Use the email you ordered with. We'll send you a 6-digit code."
+                      : "Use the mobile number you ordered with. We'll send a code on WhatsApp."}
               </Text>
             </Animated.View>
 
