@@ -151,6 +151,10 @@ must("first=n?APPFIRST:0", "first=n&&window.__firstOn()?APPFIRST:0", 2)
 # image sizes matched to where they show (16-17 Dec): a card no longer pulls a 900px photo,
 # the product page's main photo gets a full-width sharp one
 must('<button class="pc" data-p="${k}"><img src="${img(k)}"', '<button class="pc" data-p="${k}"><img src="${img(k,360)}"')
+# The ADD button sits inside a box around the product photo, so it always stays on its own
+# photo. It used to be placed by a width unit (cqw) that some Android WebViews do not know,
+# which could put it over the card below and make a tap on that card add this one.
+must('<button class="pc" data-p="${k}"><img src="${img(k,360)}" alt="" loading="lazy">', '<button class="pc" data-p="${k}"><span class="pcIm"><img src="${img(k,360)}" alt="" loading="lazy">${P[k].oos?\'\':pcBtn(k)}</span>')
 must('${G.map(g=>`<img src="${img(g)}" alt="">`).join(\'\')}</div>', '${G.map(g=>`<img src="${img(g,720)}" alt="">`).join(\'\')}</div>')
 must('class="${j?\'\':\'on\'}"><img src="${img(g)}" alt=""></button>', 'class="${j?\'\':\'on\'}"><img src="${img(g,160)}" alt=""></button>')
 must('<div class="ci"><img src="${img(k)}"', '<div class="ci"><img src="${img(k,240)}"')
@@ -169,7 +173,7 @@ must('function vOrd(){const ft=curTheme();', 'function vOrd(){const pf=S.scr==="
 must('Watch the video · ${VID[vi].v} views', 'Watch the video${VID[vi].v&&VID[vi].v!=="New"?" · "+VID[vi].v+" views":""}')
 
 # product page pass 14 Dec: offer cards with a see-all sheet, trust row with COD
-must("""<span class="heart ${S.wish.has(k)?'on':''}" data-w="${k}">${ic('heart')}</span><div class="pi">""", """<span class="heart ${S.wish.has(k)?'on':''}" data-w="${k}">${ic('heart')}</span>${P[k].oos?'':pcBtn(k)}<div class="pi">""")
+# (the ADD button now sits in the photo box, see .pcIm)
 must("""function prod(){""", """const OFR=()=>[
  {i:'bag',a:'\\u20b9'+APPFIRST+' off',t:'Your first app order',d:'Only in the MaxSmile app. Taken off at checkout.',tone:'ink',app1:1},
  {i:'tag',a:'15% off',t:'When you buy 2',d:'Add any 2 items. The discount is applied automatically.',tone:'brand'},
@@ -1023,7 +1027,8 @@ html.and .tabs{margin:0!important;border-radius:18px 18px 0 0!important;padding:
 #bns .bn.bnX .bxRing{position:absolute;z-index:0;right:-60px;top:-60px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.18) 0 40%,rgba(255,255,255,.08) 41% 62%,transparent 63%)}
 @media (prefers-reduced-motion:reduce){.crT,.bnX *{animation:none!important}}
 
-.pcAdd{position:absolute;right:6px;top:calc(100cqw - 38px);z-index:2;min-width:58px;height:30px;padding:0 10px;display:flex;align-items:center;justify-content:center;border:1.5px solid #0c831f;color:#0c831f;background:#fff;border-radius:9px;font-size:12.5px;font-weight:800;letter-spacing:.02em;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+.pcIm{position:relative;display:block;width:100%;aspect-ratio:1;flex:none}.pcIm>img{display:block;width:100%;height:100%}
+.pcAdd{position:absolute;right:6px;bottom:8px;z-index:2;min-width:58px;height:30px;padding:0 10px;display:flex;align-items:center;justify-content:center;border:1.5px solid #0c831f;color:#0c831f;background:#fff;border-radius:9px;font-size:12.5px;font-weight:800;letter-spacing:.02em;box-shadow:0 2px 6px rgba(0,0,0,.08)}
 .pcAdd.in{background:#0c831f;color:#fff;font-size:11px}
 
 /* 14 Dec: cart feedback, product page, orders */
@@ -1620,7 +1625,7 @@ must('</head>', '<style id="aiAsk">.aiA{padding:14px;border:1.5px solid #f1d7da;
  '.aiF input:focus{outline:none;border-color:var(--brand,#ca0914)}.aiF button{width:42px;height:42px;border-radius:50%;border:0;background:var(--brand,#ca0914);display:grid;place-items:center;flex:none}'
  '.aiC{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.aiC button{border:1px solid #ecd9db;background:#fff;color:#8f0410;border-radius:18px;padding:9px 14px;font:inherit;font-size:14px;font-weight:600;min-height:40px}'
  '.aiWa,.aiLink{display:block;margin-top:8px;line-height:1.4;border:0;background:none;color:var(--brand,#ca0914);font:inherit;font-weight:700;padding:0;text-decoration:underline}'
- '/* product cards: round the picture itself instead of clipping the whole card, which stalls low-end phones on long lists */.pc{overflow:visible!important}.pc>img{border-radius:16px 16px 0 0;display:block}.wl .pc>img{border-radius:16px 16px 0 0}'
+ '/* product cards: round the picture itself instead of clipping the whole card, which stalls low-end phones on long lists */.pc{overflow:visible!important}.pc>img,.pcIm>img{border-radius:16px 16px 0 0;display:block}.wl .pc>img,.pcIm>img{border-radius:16px 16px 0 0}'
  '/* product cards and list pages: no blurred shadows, which cost a lot to draw on low-end phones */.pc .dOff,.pcAdd{box-shadow:none!important}.pcAdd{background:#fff}.pstTy img{box-shadow:none!important;outline:1px solid rgba(24,20,29,.06);outline-offset:-1px}.pstOff,.pstMore,.pstT span,.pstChips button.on{box-shadow:none!important}.pstMore{outline:1px solid #ece4e6}.pstPh img{box-shadow:0 2px 0 rgba(0,0,0,.08)!important}.pstV{text-shadow:none!important}'
  '/* category list: keep drawing memory low */.lcp .pstV,.lcp .pstPh img,.lcp .pstHead::before{animation:none!important}.lcp .pstPh img{box-shadow:0 4px 10px rgba(0,0,0,.14)}.lcp .pstV{text-shadow:none}.lcp .sec~.sec{content-visibility:auto;contain-intrinsic-size:auto 640px}'
  '</style>\n</head>')
