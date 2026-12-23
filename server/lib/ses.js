@@ -1,6 +1,7 @@
 // Sends email through Amazon SES (API v2), signed with AWS Signature Version 4. No SDK needed.
-// Settings: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION (the SES region, e.g. ap-south-1),
-// and MAIL_FROM, a sender address on a domain verified in SES. MAIL_NAME is optional.
+// Settings: SES_ACCESS_KEY_ID, SES_SECRET_ACCESS_KEY, SES_REGION (the SES region, e.g. ap-south-1),
+// and MAIL_FROM, a sender address on a domain verified in SES. MAIL_NAME is optional. Not AWS_*:
+// Vercel keeps those names for itself.
 import crypto from 'node:crypto';
 import { env } from './util.js';
 
@@ -26,13 +27,13 @@ export function sigv4({ method, host, path, query = '', body = '', region, servi
 }
 
 async function ses(method, path, payload) {
-  const region = env('AWS_REGION');
-  if (!/^[a-z]{2}(-[a-z]+)+-\d$/.test(region)) throw new Error('missing setting AWS_REGION');
+  const region = env('SES_REGION');
+  if (!/^[a-z]{2}(-[a-z]+)+-\d$/.test(region)) throw new Error('missing setting SES_REGION');
   const host = `email.${region}.amazonaws.com`;
   const body = payload ? JSON.stringify(payload) : '';
   const headers = sigv4({
     method, host, path, body, region, service: 'ses',
-    key: env('AWS_ACCESS_KEY_ID'), secret: env('AWS_SECRET_ACCESS_KEY'),
+    key: env('SES_ACCESS_KEY_ID'), secret: env('SES_SECRET_ACCESS_KEY'),
     amzDate: new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''),
     headers: payload ? { 'content-type': 'application/json' } : {},
   });

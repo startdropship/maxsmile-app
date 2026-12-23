@@ -35,7 +35,7 @@ export async function signInWays(f: typeof fetch = fetch): Promise<Ways> {
     const set = (j && j.set) || {};
     return {
       whatsapp: !!(set.WA_TOKEN && set.WA_PHONE_ID && set.WA_TEMPLATE),
-      email: !!(set.AWS_ACCESS_KEY_ID && set.AWS_SECRET_ACCESS_KEY && set.AWS_REGION && set.MAIL_FROM),
+      email: !!(set.SES_ACCESS_KEY_ID && set.SES_SECRET_ACCESS_KEY && set.SES_REGION && set.MAIL_FROM),
       google: !!(set.GOOGLE_CLIENT_ID && set.GOOGLE_CLIENT_SECRET),
     };
   } catch {

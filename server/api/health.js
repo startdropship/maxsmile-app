@@ -4,7 +4,7 @@ import { ORDERS_QUERY } from './orders.js';
 import { mailCheck } from '../lib/ses.js';
 // GET -> which settings are filled in (never their values), to check the setup.
 // GET ?check=store -> also tries the store: 'ok', or why the store refused (no keys shown).
-const NAMES = ['SHOPIFY_SHOP', 'SHOPIFY_CLIENT_ID', 'SHOPIFY_CLIENT_SECRET', 'SESSION_SECRET', 'WA_TOKEN', 'WA_PHONE_ID', 'WA_TEMPLATE', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'SHOPIFY_WEBHOOK_SECRET', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_REGION', 'MAIL_FROM'];
+const NAMES = ['SHOPIFY_SHOP', 'SHOPIFY_CLIENT_ID', 'SHOPIFY_CLIENT_SECRET', 'SESSION_SECRET', 'WA_TOKEN', 'WA_PHONE_ID', 'WA_TEMPLATE', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'SHOPIFY_WEBHOOK_SECRET', 'SES_ACCESS_KEY_ID', 'SES_SECRET_ACCESS_KEY', 'SES_REGION', 'MAIL_FROM'];
 export async function GET(req) {
   const set = Object.fromEntries(NAMES.map((n) => [n, !!env(n, false)]));
   const out = { ok: true, set };

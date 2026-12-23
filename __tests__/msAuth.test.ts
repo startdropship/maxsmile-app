@@ -84,7 +84,7 @@ describe('email code sign-in', () => {
     expect(verifyCode).toBe(verifyWhatsAppCode);
   });
   it('shows email only when the server has its two settings', async () => {
-    const f = jest.fn().mockResolvedValue(res(200, { set: { AWS_ACCESS_KEY_ID: true, AWS_SECRET_ACCESS_KEY: true, AWS_REGION: true, MAIL_FROM: true, GOOGLE_CLIENT_ID: true, GOOGLE_CLIENT_SECRET: true } }));
+    const f = jest.fn().mockResolvedValue(res(200, { set: { SES_ACCESS_KEY_ID: true, SES_SECRET_ACCESS_KEY: true, SES_REGION: true, MAIL_FROM: true, GOOGLE_CLIENT_ID: true, GOOGLE_CLIENT_SECRET: true } }));
     expect(await signInWays(f)).toEqual({ whatsapp: false, email: true, google: true });
   });
 });
