@@ -88,6 +88,7 @@ export default function CheckoutSheet({
   const start = useCallback((ls: CheckoutLine[]) => {
     run.current += 1;
     active.current = ls;
+    mark(disc.current ? 'code given' : 'no code given');
     setState('loading');
     setErr('');
     if (testRef.current === 'stall') ref.current?.injectJavaScript(`try{Object.defineProperty(window,'HeadlessCheckout',{configurable:false,get:function(){return undefined},set:function(){}})}catch(e){}true;`);
@@ -155,6 +156,7 @@ export default function CheckoutSheet({
       return;
     }
     if (m.t === 'cart') mark('items in cart');
+    else if (m.t === 'disc') mark('code on cart ' + String(m.d || '').slice(0, 120));
     else if (m.t === 'opened') {
       mark('checkout shown');
       if (testRef.current === 'upi') setTimeout(() => ref.current?.injectJavaScript(`location.href='intent://pay?pa=test@upi&pn=Test&am=1#Intent;scheme=upi;package=com.phonepe.app;end';true;`), 1500);
