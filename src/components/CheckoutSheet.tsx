@@ -11,6 +11,7 @@ export type { CheckoutLine };
 // Plain words for the shopper; the raw store error is never shown.
 export function friendlyError(e: string): string {
   const t = (e || '').toLowerCase();
+  if (t === 'discount') return 'Your app discount could not be added to this order, so checkout was stopped before showing a higher price. Please try again.';
   if (t.startsWith('soldout:')) return `${e.slice(8) || 'An item in your cart'} just sold out. Remove it from your cart and try again.`;
   if (/sold out|not available|cannot find variant|out of stock|already sold/.test(t)) return 'An item in your cart is no longer available. Remove it from your cart and try again.';
   if (/did not load|network|failed to fetch|timeout|offline/.test(t)) return 'The connection is slow. Check your internet and try again.';
@@ -156,7 +157,8 @@ export default function CheckoutSheet({
       return;
     }
     if (m.t === 'cart') mark('items in cart');
-    else if (m.t === 'disc') mark('code on cart ' + String(m.d || '').slice(0, 120));
+    else if (m.t === 'frame') mark('frame ' + String(m.d || '').slice(0, 140));
+      else if (m.t === 'disc') mark('code on cart ' + String(m.d || '').slice(0, 120));
     else if (m.t === 'opened') {
       mark('checkout shown');
       if (testRef.current === 'upi') setTimeout(() => ref.current?.injectJavaScript(`location.href='intent://pay?pa=test@upi&pn=Test&am=1#Intent;scheme=upi;package=com.phonepe.app;end';true;`), 1500);
