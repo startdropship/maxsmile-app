@@ -87,6 +87,8 @@ export default function CheckoutSheet({
   const disc = useRef(discount);
   // Set when the shopper chooses to go on without the app offer after it failed to apply.
   const noDisc = useRef(false);
+  // One automatic fresh page when the checkout script can't load at all (seen on a cold app start).
+  const autoRe = useRef(false);
   disc.current = noDisc.current ? '' : discount;
   const start = useCallback((ls: CheckoutLine[]) => {
     run.current += 1;
@@ -116,6 +118,7 @@ export default function CheckoutSheet({
     if (lines) {
       t0.current = Date.now();
       noDisc.current = false;
+      autoRe.current = false;
       disc.current = discount;
       mark(pageReady ? 'tap (page ready)' : 'tap (page still loading)');
       Animated.timing(x, { toValue: 0, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
@@ -161,7 +164,13 @@ export default function CheckoutSheet({
       return;
     }
     if (m.t === 'cart') mark('items in cart');
-    else if (m.t === 'frame') mark('frame ' + String(m.d || '').slice(0, 140));
+    else if (m.t === 'sfail') {
+      if (!autoRe.current && active.current) {
+        autoRe.current = true;
+        mark('checkout script failed, fresh page');
+        reload(active.current);
+      }
+    } else if (m.t === 'frame') mark('frame ' + String(m.d || '').slice(0, 140));
       else if (m.t === 'disc') mark('code on cart ' + String(m.d || '').slice(0, 120));
     else if (m.t === 'opened') {
       mark('checkout shown');
