@@ -30,12 +30,15 @@ export default function CheckoutSheet({
   discount = '',
   onClose,
   onDone,
+  test = '',
 }: {
   lines: CheckoutLine[] | null;
   warm: boolean;
   discount?: string;
   onClose: () => void;
   onDone: () => void;
+  /** phone check only (Expo Go): 'stall' hides the checkout so it never opens; 'upi' opens a UPI link after it has opened */
+  test?: '' | 'stall' | 'upi';
 }) {
   const insets = useSafeAreaInsets();
   const ref = useRef<React.ComponentRef<typeof WebView>>(null);
@@ -78,6 +81,8 @@ export default function CheckoutSheet({
     setPageReady(false);
     setKey((k) => k + 1);
   }, []);
+  const testRef = useRef(test);
+  testRef.current = test;
   const disc = useRef(discount);
   disc.current = discount;
   const start = useCallback((ls: CheckoutLine[]) => {
@@ -85,6 +90,7 @@ export default function CheckoutSheet({
     active.current = ls;
     setState('loading');
     setErr('');
+    if (testRef.current === 'stall') ref.current?.injectJavaScript(`try{Object.defineProperty(window,'HeadlessCheckout',{configurable:false,get:function(){return undefined},set:function(){}})}catch(e){}true;`);
     ref.current?.injectJavaScript(checkoutScript(ls, run.current, disc.current));
   }, []);
 
@@ -151,6 +157,7 @@ export default function CheckoutSheet({
     if (m.t === 'cart') mark('items in cart');
     else if (m.t === 'opened') {
       mark('checkout shown');
+      if (testRef.current === 'upi') setTimeout(() => ref.current?.injectJavaScript(`location.href='intent://pay?pa=test@upi&pn=Test&am=1#Intent;scheme=upi;package=com.phonepe.app;end';true;`), 1500);
       t0.current = 0;
       active.current = null;
       setState('opened');

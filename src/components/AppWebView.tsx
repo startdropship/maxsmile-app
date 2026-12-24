@@ -89,6 +89,7 @@ export default function AppWebView() {
   const [ready, setReady] = useState(false);
   const [co, setCo] = useState<{ lines: CheckoutLine[]; dc?: string } | null>(null);
   const coOpen = useRef(false);
+  const [coTest, setCoTest] = useState<'' | 'stall' | 'upi'>('');
   coOpen.current = !!co;
   const [warm, setWarm] = useState(false);
   const [acct, setAcct] = useState<string | null>(null);
@@ -212,6 +213,10 @@ export default function AppWebView() {
         if (th) ref.current?.injectJavaScript(`setTimeout(function(){try{if(Object.prototype.hasOwnProperty.call(TH,${JSON.stringify(th[1])})||${JSON.stringify(th[1])}==='default'){S.theme=${JSON.stringify(th[1])};render(true)}}catch(e){}},900);true;`);
         // phone check only (Expo Go, never the store build): opens My Orders with a sign-in that
         // sends nothing, so the sign-in screens can be pictured. sid=code also opens the code step.
+        // phone check only: cot=stall keeps the checkout from loading (to see the 40-second card),
+        // cot=upi sends the checkout page to a UPI app link once it has opened
+        const cot = pvw ? /[?&]cot=(stall|upi)\b/.exec(u) : null;
+        if (cot) setCoTest(cot[1] as 'stall' | 'upi');
         const sid = pvw ? /[?&]sid=(phone|code)\b/.exec(u) : null;
         if (sid) {
           setSignInDemo(sid[1] as 'phone' | 'code');
@@ -359,6 +364,7 @@ export default function AppWebView() {
         lines={co ? co.lines : null}
         discount={co?.dc || ''}
         warm={warm}
+        test={coTest}
         onClose={() => setCo(null)}
         onDone={() => {
           setCo(null);
