@@ -1,3 +1,9 @@
+## Handover (read first)
+
+This repo is public. The owner keeps a private HANDOVER.md (rules, status, open work) in a separate
+private repo. If you have it, read it before working and update it (status, open bugs, next, change log,
+"App commit" line) before you finish. Never put keys, customer data or business notes in this repo.
+
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
 ## Expo has changed — do not trust your training data

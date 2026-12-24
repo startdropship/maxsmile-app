@@ -1,24 +1,35 @@
 # MaxSmile app
 
-React Native (Expo SDK 58, expo-router) app for maxsmile.in. It matches the clickable designs:
-same section names, data fields and theme tokens.
+Expo (SDK 58, React Native 0.88, expo-router) shopping app for maxsmile.in, plus a small sign-in server.
+Technical notes only; this repository is public, so it holds no keys, customer data or business notes.
 
-## Run
-- `npm install`
-- `npx expo start` then open in Expo Go on a phone (scan the QR code), or press `w` for the web preview.
-- `npm test` runs the unit and security tests. `npx tsc --noEmit` type-checks.
+## Run and test
+```bash
+npm ci
+npx tsc --noEmit
+npx jest
+node --test server/test/*.mjs
+npx expo start            # open in Expo Go
+```
 
-## Data
-- Without `EXPO_PUBLIC_STOREFRONT_TOKEN` the app runs in preview mode on `src/data/catalog.json`
-  (real MaxSmile products, prices, photos and reviews, read on 13 Dec 2026).
-- With the token it reads live products through the Shopify Storefront API (`src/lib/shopify.ts`).
-- Theme override, home banners, home section order, the first-order strip and festival dates come from Shopify metaobjects (`app_settings`, `app_banner`, `app_home_section`, `app_festival`), read with the public Storefront token; see `tools/shopify/README.md` and `docs/dashboard-guide.md`. Without a token the app uses its built-in defaults.
+## How it is put together
+- Shop screens (home, categories, product page, cart) are a web page in a WebView:
+  `design/index.html` is patched and bundled into `src/web/appHtml.ts` by
+  `python3 tools/build_wv.py design/index.html` (needs Python 3 with Pillow). Re-run it after changing
+  `design/`, `tools/build_wv.py` or `stores/<id>/store.json`, and commit `src/web/appHtml.ts`.
+- Native screens (sign-in, account, orders, invoice, support, checkout) are in `src/components/`.
+- Store-specific settings live in `stores/<id>/store.json` (see `stores/README.md`).
+- Checkout opens the store's own hosted checkout (Shiprocket Checkout) inside the app:
+  `src/components/CheckoutSheet.tsx`, script in `src/lib/checkout.ts`.
+- Optional settings from Shopify metaobjects: `src/lib/appSettings.ts`,
+  definitions in `tools/shopify/app-settings-definitions.graphql` (not created in the store yet).
+- `server/`: sign-in, orders, points, support tickets and email, deployed to Vercel. Secrets are
+  environment variables in Vercel only; `/api/health` lists which are set.
 
-## Checkout
-`src/app/checkout.tsx` opens the store's own checkout on maxsmile.in in a WebView and hands it the cart.
-No change to the website theme is needed. See `../checkout-integration.md`.
+## Publish and check
+- Push to `main`: the "Expo Go preview" workflow type-checks, tests and runs `eas update --branch preview`.
+- Android emulator check: `android-check.yml` with input `focus` (see `tools/emu/check.sh`).
 
 ## Security
-- Only the public Storefront token ships in the app. No Admin API keys.
-- Customer tokens are stored with expo-secure-store.
-- Points, discount codes and webhooks are handled on the server (see `../loyalty-points.md`).
+- Only the public Storefront token ships in the app. Admin keys stay on the server.
+- Customer sessions are stored with expo-secure-store.
