@@ -56,16 +56,44 @@ export async function storeCheck() {
 
 const num = (gid) => String(gid || '').replace(/\D/g, '');
 
-// Finds the store customer with this phone or email, or adds one. Orders placed through the
-// faster checkout are saved against the buyer's phone, so a phone sign-in finds them.
-export async function findOrCreateCustomer({ phone = '', email = '', firstName = '', lastName = '' }) {
+// Finds the store customer with exactly this phone or email, or adds one. Orders placed through
+// the faster checkout are saved against the buyer's phone, so a phone sign-in finds them.
+// Shopify's customer search is a loose word search (a search for "gmail.com" returns many
+// customers), so the first result is never trusted: only a customer whose own email or phone
+// equals the verified one is used.
+const normEmail = (e) => String(e || '').trim().toLowerCase();
+const normPhone = (p) => {
+  const d = String(p || '').replace(/\D/g, '');
+  return d.length === 10 ? '91' + d : d.length === 12 && d.startsWith('91') ? d : d;
+};
+export function exactCustomer(nodes, { phone = '', email = '' }) {
+  const want = phone ? normPhone(phone) : normEmail(email);
+  if (!want) return null;
+  return (
+    (nodes || []).find((n) =>
+      phone
+        ? normPhone(n.defaultPhoneNumber && n.defaultPhoneNumber.phoneNumber) === want
+        : normEmail(n.defaultEmailAddress && n.defaultEmailAddress.emailAddress) === want,
+    ) || null
+  );
+}
+const FIND = 'query($q:String!,$n:Int!){customers(first:$n,query:$q){nodes{id defaultEmailAddress{emailAddress} defaultPhoneNumber{phoneNumber}}}}';
+export async function findOrCreateCustomer({ phone = '', email = '', firstName = '', lastName = '' }, run = admin) {
+  const who = { phone, email };
   const q = phone ? `phone:${JSON.stringify(phone)}` : `email:${JSON.stringify(email)}`;
-  const d = await admin('query($q:String!){customers(first:1,query:$q){nodes{id}}}', { q });
-  const hit = d.customers.nodes[0];
+  const d = await run(FIND, { q, n: 25 });
+  const hit = exactCustomer(d.customers.nodes, who);
   if (hit) return num(hit.id);
   const input = phone ? { phone, tags: ['app'] } : { email, firstName: firstName.slice(0, 60), lastName: lastName.slice(0, 60), tags: ['app'] };
-  const c = await admin('mutation($i:CustomerInput!){customerCreate(input:$i){customer{id} userErrors{field message}}}', { i: input });
+  const c = await run('mutation($i:CustomerInput!){customerCreate(input:$i){customer{id} userErrors{field message}}}', { i: input });
   const id = c.customerCreate.customer && c.customerCreate.customer.id;
-  if (!id) throw new Error('customerCreate ' + JSON.stringify(c.customerCreate.userErrors).slice(0, 200));
-  return num(id);
+  if (id) return num(id);
+  // the store says this email or phone is taken, but the first 25 results did not hold it: look wider
+  const errs = JSON.stringify(c.customerCreate.userErrors || []);
+  if (/taken/i.test(errs)) {
+    const d2 = await run(FIND, { q, n: 100 });
+    const again = exactCustomer(d2.customers.nodes, who);
+    if (again) return num(again.id);
+  }
+  throw new Error('customerCreate ' + errs.slice(0, 200));
 }

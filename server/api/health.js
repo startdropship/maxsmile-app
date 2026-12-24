@@ -32,5 +32,13 @@ export async function GET(req) {
   if (u.searchParams.get('check') === 'mail' && !tooMany('hm:' + ipOf(req), 20, 36e5)) {
     try { out.mail = await mailCheck(); } catch (e) { out.mail = String((e && e.message) || e).replace(/AKIA\w+/g, '').slice(0, 220); }
   }
+  // GET ?check=signin -> can sign-in read a customer's own email and phone, which it needs to match
+  // the exact customer: 'ok', or the store's reason. No customer data is shown.
+  if (u.searchParams.get('check') === 'signin' && !tooMany('hs:' + ipOf(req), 20, 36e5)) {
+    try {
+      await admin('{customers(first:1,query:"orders_count:>0"){nodes{id defaultEmailAddress{emailAddress} defaultPhoneNumber{phoneNumber}}}}');
+      out.signin = 'ok';
+    } catch (e) { out.signin = String((e && e.message) || e).replace(/shpat_\w+/g, '').replace(/gid:\/\/\S+/g, '').slice(0, 220); }
+  }
   return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 }

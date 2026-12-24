@@ -69,3 +69,21 @@ test('sign-in return address: the app, or Expo Go on Expo\'s own host only', () 
   assert.equal(okReturn('exp://evil.host/--/auth'), '');
   assert.equal(okReturn('https://evil.host'), '');
 });
+
+import { findOrCreateCustomer, exactCustomer } from '../lib/shopify.js';
+const cust = (id, email, phone) => ({ id: 'gid://shopify/Customer/' + id, defaultEmailAddress: email ? { emailAddress: email } : null, defaultPhoneNumber: phone ? { phoneNumber: phone } : null });
+test('sign-in never takes a look-alike customer from the loose store search', async () => {
+  // what a loose search can return for "test.buyer@example.com": other people first
+  const found = [cust(111, 'buyer@example.com'), cust(222, 'test.buyer@example.co'), cust(333, 'Test.Buyer@Example.com')];
+  const calls = [];
+  const run = async (q, v) => { calls.push(q); return q.startsWith('mutation') ? { customerCreate: { customer: { id: 'gid://shopify/Customer/999' }, userErrors: [] } } : { customers: { nodes: found } }; };
+  assert.equal(await findOrCreateCustomer({ email: 'test.buyer@example.com' }, run), '333');
+  // no exact match: a new customer is made, never the first result
+  assert.equal(await findOrCreateCustomer({ email: 'someone.else@example.com' }, run), '999');
+  assert.ok(calls.some((q) => q.startsWith('mutation')));
+});
+test('phone match ignores format but not digits', () => {
+  const nodes = [cust(1, '', '+919876543210'), cust(2, '', '+919876543211')];
+  assert.equal(exactCustomer(nodes, { phone: '+91 98765 43211' }).id, 'gid://shopify/Customer/2');
+  assert.equal(exactCustomer(nodes, { phone: '+919876543299' }), null);
+});
