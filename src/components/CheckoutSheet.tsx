@@ -11,7 +11,7 @@ export type { CheckoutLine };
 // Plain words for the shopper; the raw store error is never shown.
 export function friendlyError(e: string): string {
   const t = (e || '').toLowerCase();
-  if (t === 'discount') return 'Your app discount could not be added to this order, so checkout was stopped before showing a higher price. Please try again.';
+  if (t === 'discount') return "Your ₹50 app offer couldn't be added to this order. You can try again, or continue at the full price.";
   if (t.startsWith('soldout:')) return `${e.slice(8) || 'An item in your cart'} just sold out. Remove it from your cart and try again.`;
   if (/sold out|not available|cannot find variant|out of stock|already sold/.test(t)) return 'An item in your cart is no longer available. Remove it from your cart and try again.';
   if (/did not load|network|failed to fetch|timeout|offline/.test(t)) return 'The connection is slow. Check your internet and try again.';
@@ -85,7 +85,9 @@ export default function CheckoutSheet({
   const testRef = useRef(test);
   testRef.current = test;
   const disc = useRef(discount);
-  disc.current = discount;
+  // Set when the shopper chooses to go on without the app offer after it failed to apply.
+  const noDisc = useRef(false);
+  disc.current = noDisc.current ? '' : discount;
   const start = useCallback((ls: CheckoutLine[]) => {
     run.current += 1;
     active.current = ls;
@@ -113,6 +115,8 @@ export default function CheckoutSheet({
   useEffect(() => {
     if (lines) {
       t0.current = Date.now();
+      noDisc.current = false;
+      disc.current = discount;
       mark(pageReady ? 'tap (page ready)' : 'tap (page still loading)');
       Animated.timing(x, { toValue: 0, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
       if (failed.current) reload(lines);
@@ -291,6 +295,11 @@ export default function CheckoutSheet({
             <Pressable accessibilityRole="button" onPress={() => lines && (failed.current || !pageReady ? reload(lines) : start(lines))} style={s.btn}>
               <Text style={s.btnT}>Try again</Text>
             </Pressable>
+            {err === 'DISCOUNT' && (
+              <Pressable accessibilityRole="button" onPress={() => { if (!lines) return; noDisc.current = true; disc.current = ''; start(lines); }} style={s.btn2}>
+                <Text style={s.btn2T}>Continue without the offer</Text>
+              </Pressable>
+            )}
             <Pressable accessibilityRole="button" onPress={onClose} style={s.btn2}>
               <Text style={s.btn2T}>Back to cart</Text>
             </Pressable>
