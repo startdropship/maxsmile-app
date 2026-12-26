@@ -8,6 +8,7 @@
     HS[k] = function () { var h = f.apply(this, arguments); return '<i hidden data-hs="' + k + '"></i>' + (h || ''); };
   })(k);
   S.cart = { juicer: 1, inflator: 1 }; S.pin = '110017'; S.pinOk = 1; S.rv = ['moonlamp', 'juicer', 'inflator', 'mug', 'crystal'];
+  window.__msHold = true;
   window.__LOCAL = !(window.__MSD && __MSD.shop);
   var body = function () { return document.querySelector('.screen .body'); };
   var txt = function (el) { return el ? el.textContent.replace(/\s+/g, ' ').trim() : ''; };
@@ -71,13 +72,16 @@
   var R = window.render;
   render = window.render = function () { var r = R.apply(this, arguments); tint(); later(); return r; };
   new MutationObserver(later).observe(document.getElementById('app'), { childList: true, subtree: true });
-  function look(id) {
+  // Keep the picked thing in view while the page redraws, until the person scrolls the phone.
+  var hold = 0; ['wheel', 'touchmove', 'pointerdown'].forEach(function (n) { addEventListener(n, function () { hold = 0; }, { passive: true, capture: true }); });
+  setInterval(function () { if (hold && Date.now() < hold && picked && mode === 'edit' && S.scr === 'home') look(picked, true); }, 350);
+  function look(id, still) {
     var b = body(); if (!b) return; if (id === 'top') { b.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     var el = b.querySelector('[data-bk="' + id + '"]'); if (!el) return;
-    if (id.indexOf('bn:') === 0) { var bns = document.getElementById('bns'); bns.scrollTo({ left: el.offsetLeft - (bns.clientWidth - el.offsetWidth) / 2, behavior: 'smooth' }); el = bns; }
+    if (id.indexOf('bn:') === 0) { var bns = document.getElementById('bns'); var to = Math.max(0, Math.min(bns.scrollWidth - bns.clientWidth, el.offsetLeft - (bns.clientWidth - el.offsetWidth) / 2)); if (Math.abs(bns.scrollLeft - to) > 12) bns.scrollTo({ left: to, behavior: still ? 'auto' : 'smooth' }); el = bns; }
     var z = window.__ZOOMF || 0.9, br = b.getBoundingClientRect(), r = el.getBoundingClientRect();
     if (r.top > br.top + 90 && r.bottom < br.bottom - 90) return;
-    b.scrollTo({ top: b.scrollTop + (r.top - br.top) / z - 130, behavior: 'smooth' });
+    b.scrollTo({ top: b.scrollTop + (r.top - br.top) / z - 130, behavior: still ? 'auto' : 'smooth' });
   }
   // In edit mode a tap picks the thing instead of opening it. Swiping and scrolling stay normal.
   document.addEventListener('click', function (e) {
@@ -91,12 +95,12 @@
   addEventListener('message', function (e) {
     if (e.source !== parent) return; var d = e.data; if (!d || d.ms !== 2) return;
     try {
-      if (d.mode) { mode = d.mode; document.documentElement.classList.toggle('msEdit', mode === 'edit'); mark(); }
+      if (d.mode) { mode = d.mode; window.__msHold = mode === 'edit'; document.documentElement.classList.toggle('msEdit', mode === 'edit'); mark(); }
       if (d.set) __applySet(d.set);
       if (d.scr === 'prod' && !S.prod) S.prod = 'juicer';
       if (d.scr) { if (d.scr === 'home') S.htab = undefined; if (S.scr !== d.scr || d.scr === 'home') go(d.scr, false); }
       if (d.tab && S.htab !== d.tab) { S.htab = d.tab; if (S.scr !== 'home') go('home', false); else render(true); }
-      if ('pick' in d) { picked = d.pick || ''; mark(); if (picked) setTimeout(function () { look(picked); }, d.set || d.scr ? 160 : 0); }
+      if ('pick' in d) { hold = d.pick ? Date.now() + 2500 : 0; picked = d.pick || ''; mark(); if (picked) setTimeout(function () { look(picked); }, d.set || d.scr ? 160 : 0); }
       if (d.look) setTimeout(function () { look(d.look); }, d.set || d.scr ? 160 : 0);
     } catch (x) { console.error(x); }
   });

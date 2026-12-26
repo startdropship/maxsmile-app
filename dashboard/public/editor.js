@@ -367,6 +367,7 @@ function catsPanel() {
 
 // ----- banners -----
 const COLOURS = [['#17407a', '#2b5fa6'], ['#a33a0b', '#c9581f'], ['#8f0b20', '#f6c445'], ['#0c5a56', '#1c8079'], ['#2b2350', '#5a49a0'], ['#2c5522', '#5c8a3c'], ['#7a1140', '#b02a63'], ['#26272b', '#f5a30a']];
+const lighter = (c) => { const v = c.match(/\d+/g).slice(0, 3).map((x) => Math.round(+x + (255 - x) * 0.24)); return `rgb(${v.join()})`; };
 const loadImg = (src) => new Promise((ok, no) => { const i = new Image(); if (/^https:/.test(src)) i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => no(new Error('That photo could not be opened.')); i.src = src; });
 // A finished banner picture: a flat colour with the product's own photos in two circles, room for the words on the left.
 async function makePicture(photos, [bg, ring]) {
@@ -408,9 +409,9 @@ async function makeMine(id) {
       const b = newBanner({ title: cut(a.title, 40), subtitle: cut(a.sub, 90), button_text: cut(a.cta, 18) || 'Shop now', show_on: S.choices.show_on.includes(LOOK[U.theme.t || 'default']) ? LOOK[U.theme.t || 'default'] : '' });
       const got = await Promise.all(a.handles.filter(Boolean).slice(0, 2).map((hd) => api('GET', '/api/products?handle=' + encodeURIComponent(hd)).then((r) => r.products[0]).catch(() => null)));
       const p = got.find(Boolean);
-      if (p) { b.f.link_product = p.id; b.prod = { id: p.id, title: p.title, handle: p.handle }; }
+      if (p) { b.f.link_product = p.id; b.prod = { id: p.id, title: p.title, handle: p.handle }; } else if (S.choices.link_theme.includes(U.theme.n)) b.f.link_theme = U.theme.n;
       const photos = got.filter(Boolean).map((q) => q.images[0] && q.images[0].url).filter(Boolean);
-      const r = await makePicture(photos.length ? photos : a.imgs, rgb ? [rgb, COLOURS[n % COLOURS.length][1]] : COLOURS[n % COLOURS.length]);
+      const r = await makePicture(photos.length ? photos : a.imgs, rgb ? [rgb, lighter(rgb)] : COLOURS[n % COLOURS.length]);
       setPicture(b, r.data, b.f.title || 'banner');
       made.push(b);
     }
@@ -447,12 +448,12 @@ function bannerPanel(b) {
   return [b.fresh ? 'New banner' : 'Banner',
     h('div', { class: 'bigpic' }, b.img ? h('img', { src: b.img, alt: '' }) : h('span', {}, 'No picture yet. The app shows its own colours.')),
     b.warn && h('p', { class: 'warn' }, b.warn),
-    h('div', { class: 'two' }, btn('Upload a picture', () => file.click()), btn(b.making ? 'Close' : 'Make from a product', () => { b.making = !b.making; drawPanel(); })), file,
+    h('div', { class: 'two' }, btn('Upload picture', () => file.click()), btn(b.making ? 'Close' : 'From a product', () => { b.making = !b.making; drawPanel(); })), file,
     b.making && maker(b),
     field('Headline', text(f.title, (v) => { f.title = v; touch(); }, { maxlength: 40 }), 'Leave it empty if the words are already in your picture.'),
     field('Smaller line', text(f.subtitle, (v) => { f.subtitle = v; touch(); }, { maxlength: 90 })),
     h('h4', {}, 'When a shopper taps it, open'),
-    seg([['p', 'A product'], ['c', 'A collection'], ['t', 'A page'], ['q', 'A search']], kind, (v) => { b.open = v; clear(); touch(true); }),
+    seg([['p', 'Product'], ['c', 'Collection'], ['t', 'Page'], ['q', 'Search']], kind, (v) => { b.open = v; clear(); touch(true); }),
     kind === 'p' ? finder(b.prod ? b.prod.title : '', (p) => { clear(); f.link_product = p.id; b.prod = { id: p.id, title: p.title, handle: p.handle }; touch(true); })
       : kind === 'c' ? field('Collection', select([['', 'Choose one'], ...S.collections.filter((x) => x.count !== 0).map((x) => [x.id, x.title])], f.link_collection, (v) => { clear(); f.link_collection = v; const c = S.collections.find((x) => x.id === v); b.col = c ? { title: c.title, handle: c.handle } : null; touch(); }))
         : kind === 't' ? field('Page in the app', select([['', 'Choose one'], ...S.choices.link_theme.map((x) => [x, x])], f.link_theme, (v) => { clear(); f.link_theme = v; touch(); }))
@@ -573,10 +574,10 @@ function drawSave() {
   document.body.classList.toggle('dirty', n.length > 0);
   if (U.saving) return box.replaceChildren(h('span', { class: 'busyline' }, 'Saving and checking in the app…'));
   if (!n.length) return box.replaceChildren(h('span', { class: 'live' }, icon('check', 18), 'Everything is live'));
-  box.replaceChildren(
+  box.replaceChildren(...[
     h('button', { type: 'button', class: 'count', 'aria-expanded': String(!!U.pop), onclick: () => { U.pop = !U.pop; drawSave(); } }, `${n.length} ${n.length === 1 ? 'change' : 'changes'}`),
     btn('Put live', putLive, 'main'),
-    U.pop && h('div', { class: 'pop' }, U.last && U.last.failed.length ? h('div', { class: 'warn' }, h('b', {}, 'Not saved yet'), U.last.failed.map((t) => h('p', {}, t))) : null, h('b', {}, 'Not live yet'), h('ul', {}, n.map((t) => h('li', {}, t))), btn('Undo all changes', undoAll, 'bad')));
+    U.pop && h('div', { class: 'pop' }, U.last && U.last.failed.length ? h('div', { class: 'warn' }, h('b', {}, 'Not saved yet'), U.last.failed.map((t) => h('p', {}, t))) : null, h('b', {}, 'Not live yet'), h('ul', {}, n.map((t) => h('li', {}, t))), btn('Undo all changes', undoAll, 'bad'))].filter(Boolean));
 }
 addEventListener('beforeunload', (e) => { if (document.body.classList.contains('dirty')) e.preventDefault(); });
 
