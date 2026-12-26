@@ -21,7 +21,8 @@ export function friendlyError(e: string): string {
 }
 
 const W = Dimensions.get('window').width;
-const WARM_URL = `${STORE}/products/${WARM_HANDLE}`;
+// utm_* is copied by Shiprocket onto the order, so the dashboard can count app orders exactly.
+const WARM_URL = `${STORE}/products/${WARM_HANDLE}?utm_source=maxsmile_app&utm_medium=app`;
 
 // The checkout screen is loaded in the background as soon as the app opens,
 // so tapping Buy now only adds the items and opens it. It slides in from the

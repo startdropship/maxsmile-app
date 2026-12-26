@@ -9,6 +9,9 @@ adb logcat -G 8M || true; adb logcat -c || true
 # Firebase Analytics: send events at once (debug view) and log each one, to check they leave the app
 adb shell setprop debug.firebase.analytics.app in.maxsmile.app || true
 adb shell setprop log.tag.FA VERBOSE || true; adb shell setprop log.tag.FA-SVC VERBOSE || true
+# keepfa copies the Firebase lines before each log clear, so no event is lost
+: > /tmp/fa.log
+keepfa(){ timeout 20 adb logcat -d -v brief -s FA-SVC:V FA:V >> /tmp/fa.log 2>/dev/null || true; }
 PKG=in.maxsmile.app
 HANDLE=electric-usb-rechargeable-citrus-juicer
 cap(){ timeout 40 adb exec-out screencap -p > "$1"; [ -s "$1" ] || { sleep 5; timeout 40 adb exec-out screencap -p > "$1"; }; }
@@ -24,11 +27,11 @@ echo "==OPEN"; T0=$(date +%s)
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 sleep 45; cap shots/apk_1_home.png; alive open
 
-echo "==PRODUCT (link while the app is open)"; adb logcat -c || true
+echo "==PRODUCT (link while the app is open)"; keepfa; adb logcat -c || true
 link "start=home&ph=$HANDLE"; sleep 12; cap shots/apk_2_product.png
 timeout 20 adb logcat -d | grep -E "ActivityTaskManager|ActivityManager: (Start|Kill|Process)|AndroidRuntime|ReactNativeJS|$PKG" | grep -v uiautomator | tail -20
 adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | head -2
-echo "==PRODUCT (link while the app is in the background)"; adb shell input keyevent KEYCODE_HOME; sleep 3; adb logcat -c || true
+echo "==PRODUCT (link while the app is in the background)"; adb shell input keyevent KEYCODE_HOME; sleep 3; keepfa; adb logcat -c || true
 link "start=home&ph=$HANDLE"; sleep 12; cap shots/apk_2_product_bg.png
 timeout 20 adb logcat -d | grep -E "ActivityTaskManager|ActivityManager: (Start|Kill|Process)|AndroidRuntime|ReactNativeJS|$PKG" | grep -v uiautomator | tail -12
 adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | head -2
@@ -36,7 +39,7 @@ alive product
 
 echo "==CART"; link "start=cart&add=$HANDLE"; sleep 12; cap shots/apk_3_cart.png; alive cart
 
-echo "==CHECKOUT"; adb logcat -c || true
+echo "==CHECKOUT"; keepfa; adb logcat -c || true
 tap "Proceed to checkout" || { adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/3)) 300; sleep 2; tap "Proceed to checkout"; }
 echo "==HOST MEMORY"; free -m | head -2
 for s in 10 25 45; do sleep $(( s == 10 ? 10 : (s == 25 ? 15 : 20) )); cap shots/apk_4_checkout_${s}s.png; done
@@ -49,8 +52,11 @@ echo "==ACCOUNT"; adb shell input keyevent KEYCODE_BACK; sleep 3; link "start=ho
 tap "account" || tap "Account" || tap "Profile"; sleep 6; cap shots/apk_7_account.png; alive account
 
 echo "==ANALYTICS EVENTS"
-adb logcat -d | grep -E "FA[- ].*(Logging event|Event recorded|Upload successful|Successful upload|Uploading data)" | sed -E "s/params=.{200}.*/params=...(cut)/" | tail -40
-adb logcat -d | grep -E " FA|FA-SVC" | grep -ciE "logging event" || true
+sleep 8; keepfa
+grep -oE "Logging event: origin=[a-z]+,name=[a-z_]+" /tmp/fa.log | sort | uniq -c
+echo "-- event details (first 25)"
+grep -E "Logging event: origin=app" /tmp/fa.log | sed -E "s/^.*name=//; s/(.{300}).*/\1/" | head -25
+echo "-- uploads"; grep -cE "Successful upload" /tmp/fa.log || true
 echo "==PUSH"
 adb logcat -d | grep -iE "ExpoPushToken|FirebaseMessaging|push token" | tail -5
 echo "==CRASH CHECK"

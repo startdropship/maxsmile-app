@@ -28,3 +28,9 @@ test('the shop page sends these events', () => {
   const html = require('../src/web/appHtml').default as string;
   for (const n of ['view_item', 'add_to_cart', 'remove_from_cart', 'view_cart', 'search', 'begin_checkout', 'select_promotion']) expect(html).toContain(`'${n}'`);
 });
+
+test('Firebase 27 core module name is the one the app looks for', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../node_modules/@react-native-firebase/app/lib/internal/constants.ts'), 'utf8') as string;
+  const name = /APP_NATIVE_MODULE\s*=\s*'([^']+)'/.exec(src)![1];
+  expect(require('fs').readFileSync(require.resolve('../src/lib/analytics.ts'), 'utf8')).toContain(`'${name}'`);
+});
