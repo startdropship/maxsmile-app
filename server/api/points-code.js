@@ -8,7 +8,7 @@ import { admin } from '../lib/shopify.js';
 import { pointsFrom } from '../lib/points.js';
 import { SPEND, available, discountInput, ledger, newCode, parseRecords, plan, unresolved } from '../lib/pointsSpend.js';
 
-const ORDERS = 'orders(first:100,sortKey:PROCESSED_AT,reverse:true){nodes{name processedAt cancelledAt discountCodes displayFinancialStatus displayFulfillmentStatus currentTotalPriceSet{shopMoney{amount}} fulfillments(first:5){deliveredAt}}}';
+const ORDERS = 'orders(first:100,sortKey:PROCESSED_AT,reverse:true){nodes{name processedAt cancelledAt discountCodes paymentGatewayNames displayFinancialStatus displayFulfillmentStatus currentTotalPriceSet{shopMoney{amount}} fulfillments(first:5){deliveredAt}}}';
 const READ = `query($id:ID!){customer(id:$id){id ${ORDERS} metafield(namespace:"${SPEND.ns}",key:"${SPEND.key}"){value compareDigest}}}`;
 const SET = 'mutation($m:[MetafieldsSetInput!]!){metafieldsSet(metafields:$m){metafields{id} userErrors{field message code}}}';
 const CREATE = 'mutation($d:DiscountCodeBasicInput!){discountCodeBasicCreate(basicCodeDiscount:$d){codeDiscountNode{id} userErrors{field message code}}}';

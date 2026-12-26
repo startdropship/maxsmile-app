@@ -10,7 +10,7 @@ import { spendState } from './points-code.js';
 
 const ADDR = 'defaultAddress{id} addressesV2(first:20){nodes{id firstName lastName phone address1 address2 city province provinceCode zip countryCodeV2}}';
 const query = (withAddr) => `query($id:ID!){customer(id:$id){displayName firstName lastName createdAt defaultEmailAddress{emailAddress} defaultPhoneNumber{phoneNumber} ${withAddr ? ADDR : ''}
- orders(first:100,sortKey:PROCESSED_AT,reverse:true){nodes{name processedAt cancelledAt displayFinancialStatus displayFulfillmentStatus currentTotalPriceSet{shopMoney{amount}} fulfillments(first:5){deliveredAt}${withAddr ? ' shippingAddress{firstName lastName phone address1 address2 city province provinceCode zip}' : ''}}}}}`;
+ orders(first:100,sortKey:PROCESSED_AT,reverse:true){nodes{name processedAt cancelledAt paymentGatewayNames displayFinancialStatus displayFulfillmentStatus currentTotalPriceSet{shopMoney{amount}} fulfillments(first:5){deliveredAt}${withAddr ? ' shippingAddress{firstName lastName phone address1 address2 city province provinceCode zip}' : ''}}}}}`;
 
 let addrOk = { v: true, until: 0 };
 const cleanId = (id) => String(id || '').replace(/\?.*$/, '');

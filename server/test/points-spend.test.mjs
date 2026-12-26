@@ -191,3 +191,22 @@ test('no code under ₹499 or with no points; a failed code gives the points bac
   assert.equal(s.free, 1000);
   assert.equal(st.discounts.size, 0);
 });
+
+import { pointsFrom, isCod } from '../lib/points.js';
+test('only prepaid orders earn points: COD, part-COD and COD later marked paid earn none', () => {
+  const pre = order('#P', 1000, { paymentGatewayNames: ['Razorpay Secure (UPI, Cards, Wallets, NetBanking)'] });
+  const cod = order('#C', 1000, { paymentGatewayNames: ['Cash on Delivery (COD)'], displayFinancialStatus: 'PENDING' });
+  const codPaid = order('#CP', 1000, { paymentGatewayNames: ['Cash on Delivery (COD)'], displayFinancialStatus: 'PAID' });
+  const part = order('#PC', 1000, { paymentGatewayNames: ['Razorpay Secure', 'Cash on Delivery (COD)'], displayFinancialStatus: 'PARTIALLY_PAID' });
+  assert.equal(isCod(cod), true);
+  assert.equal(isCod(pre), false);
+  assert.equal(isCod({ paymentGatewayNames: ['cod'] }), true);
+  const p = pointsFrom([pre, cod, codPaid, part], NOW);
+  assert.equal(p.balance, 250);
+  assert.deepEqual(p.history.map((h) => h.title), ['Order #P']);
+});
+
+test('a COD-only shopper has no points to spend', async () => {
+  const { run } = fakeStore([order('#C', 4000, { paymentGatewayNames: ['Cash on Delivery (COD)'] })]);
+  assert.equal((await makeCode('7', 1000, run, NOW)).error, 'noPoints');
+});

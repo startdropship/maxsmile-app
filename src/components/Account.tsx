@@ -298,10 +298,10 @@ function Points({ me, bottom, refresh }: { me: MS.Me; bottom: number; refresh: R
 
       <View style={s.card}>
         <Text style={s.sec}>HOW TO EARN</Text>
-        <Earn k="Every order" v={`1 point for every ₹${POINTS.rupeesPerPoint} you pay`} />
-        <Earn k="On a ₹999 order" v={`${fmt(Math.floor(999 / POINTS.rupeesPerPoint))} points, worth ₹${Math.floor(Math.floor(999 / POINTS.rupeesPerPoint) * POINTS.pointValue)}`} last />
+        <Earn k="Every order paid online" v={`1 point for every ₹${POINTS.rupeesPerPoint} you pay`} />
+        <Earn k="On a ₹999 order paid online" v={`${fmt(Math.floor(999 / POINTS.rupeesPerPoint))} points, worth ₹${Math.floor(Math.floor(999 / POINTS.rupeesPerPoint) * POINTS.pointValue)}`} last />
         <Text style={s.fine}>
-          Points unlock {POINTS.unlockDaysAfterDelivery} days after delivery and last {POINTS.expiryMonths} months.
+          Only orders paid online earn points. Cash on delivery orders don't. Points unlock {POINTS.unlockDaysAfterDelivery} days after delivery and last {POINTS.expiryMonths} months.
           Cancelled and returned orders earn no points.
         </Text>
       </View>
@@ -322,7 +322,7 @@ function Points({ me, bottom, refresh }: { me: MS.Me; bottom: number; refresh: R
             </View>
           ))
         ) : (
-          <Text style={s.empty}>Points from your orders show here. Your next order earns points too.</Text>
+          <Text style={s.empty}>Points from your orders show here. Pay online on your next order to earn points.</Text>
         )}
       </View>
     </ScrollView>
