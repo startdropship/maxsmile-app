@@ -63,7 +63,7 @@ img{display:block}
 .banners{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;padding:14px 16px 4px;scrollbar-width:none}
 .bn{scroll-snap-align:center;flex:none;width:338px;height:172px;border-radius:22px;position:relative;overflow:hidden;padding:18px;display:flex;flex-direction:column;justify-content:space-between}
 .bn h3{margin:0;font-size:24px;line-height:1.05;font-weight:800;max-width:170px;letter-spacing:-.01em}
-.bn p{margin:6px 0 0;font-size:12.5px;max-width:160px;opacity:.9}
+.bn p{margin:6px 0 0;font-size:12.5px;max-width:160px;opacity:.9}.bn.th h3{max-width:166px}.bn.th p{max-width:156px}
 .bn .cta{align-self:flex-start;background:#fff;color:#18141d;font-weight:700;font-size:12.5px;padding:7px 12px;border-radius:999px}
 .bn .ph{position:absolute;border-radius:16px;object-fit:cover;box-shadow:0 10px 24px rgba(0,0,0,.25);border:3px solid #fff}
 .dots{display:flex;justify-content:center;gap:5px;padding:6px 0 2px}
@@ -995,7 +995,7 @@ const TH={
  newyear:{n:"New Year",mo:"burst",pal:["#14123a","#0b0a24","#f5f3fb","#ece9fb","#f2c14e","#221f55","#f6e3b0","#2d2a6e","#0b0a24"],hero:"New year, new setup",so:"New Year picks are here",b3:["Fresh start kitchen","Juicer and peeler for the new routine",["juicer","peeler"]],deal:"New Year countdown deals",grid:"Start the year organised",gk:["stand","hooks","vacuum","mount","juicer","crack"],badge:"New year"},
  shivratri:{n:"Maha Shivratri",mo:"trishul",pal:["#2f3a8f", "#232c6e", "#f6f7fb", "#e8ebf8", "#ff9f1c", "#232c6e", "#fff1dc", "#5b2a86", "#181f52"],hero:"Maha Shivratri puja picks",so:"Maha Shivratri picks are here",b3:["Jagran night", "Diyas and lamps for the long night", ["waterdiya", "lotuslights"]],deal:"Shivratri deals",grid:"Puja and jagran picks",badge:"Shivratri"},
  womensday:{n:"Women's Day",mo:"venus",pal:["#8e24aa", "#6a1b84", "#fbf5fd", "#f3e3f8", "#ff8a65", "#6a1b84", "#ffe9e1", "#c2185b", "#4a125c"],hero:"Women's Day gift shop",so:"Women's Day picks are here",b3:["Time for herself", "Hair oil and hot comb for her routine", ["hairoil", "comb"]],deal:"Women's Day deals",grid:"Gifts she will use",badge:"For her"},
- chaitra:{n:"Chaitra Navratri, Gudi Padwa and Ugadi",mo:"kalash",pal:["#c2410c", "#9a3412", "#fffaf2", "#ffedd5", "#facc15", "#9a3412", "#fef3c7", "#15803d", "#6b2410"],hero:"New year puja picks",so:"Navratri, Gudi Padwa and Ugadi picks are here",b3:["Welcome the new year home", "Diyas and lights for the puja", ["diya", "lotuslights"]],deal:"Navratri deals",grid:"Puja and festive kitchen",badge:"Navratri"},
+ chaitra:{n:"Chaitra Navratri, Gudi Padwa and Ugadi",sn:"Navratri",mo:"kalash",pal:["#c2410c", "#9a3412", "#fffaf2", "#ffedd5", "#facc15", "#9a3412", "#fef3c7", "#15803d", "#6b2410"],hero:"New year puja picks",so:"Navratri, Gudi Padwa and Ugadi picks are here",b3:["Welcome the new year home", "Diyas and lights for the puja", ["diya", "lotuslights"]],deal:"Navratri deals",grid:"Puja and festive kitchen",badge:"Navratri"},
  baisakhi:{n:"Baisakhi",mo:"wheat",pal:["#b45309", "#8a3f07", "#fffbeb", "#fef3c7", "#f59e0b", "#8a3f07", "#fde68a", "#166534", "#5c2a05"],hero:"Baisakhi harvest sale",so:"Baisakhi picks are here",b3:["Harvest feast", "Tandoor and barbecue for the celebration", ["tandoor", "bbq"]],deal:"Baisakhi deals",grid:"Feast and summer picks",badge:"Baisakhi"},
  birthday:{n:"MaxSmile Birthday",mo:"cake",pal:["#ca0914", "#9b0710", "#fff7f5", "#ffe4e1", "#ffc531", "#9b0710", "#fff3c4", "#7b1fa2", "#6b050b"],hero:"MaxSmile Birthday sale",so:"Birthday sale picks are here",b3:["Our bestsellers", "The picks our customers love most", ["ship", "inflator"]],deal:"Birthday sale deals",grid:"Customer favourites",badge:"Birthday deal"},
  akshaya:{n:"Akshaya Tritiya",mo:"coin",pal:["#a16207", "#7c4a05", "#fffbeb", "#fef3c7", "#facc15", "#7c4a05", "#fef9c3", "#b91c1c", "#542f03"],hero:"Akshaya Tritiya offers",so:"Akshaya Tritiya picks are here",b3:["Begin something new", "Puja chowki and diya for the day", ["pchowki", "diya"]],deal:"Akshaya Tritiya deals",grid:"Auspicious picks",badge:"Shubh pick"},
@@ -1164,8 +1164,8 @@ function banners(th){
  const diwali=false;
  if(th&&TH[th]&&TH[th].pal){const t=TH[th],p=t.pal;const L=[
   {bg:`linear-gradient(125deg,${p[1]},${p[0]} 55%,${p[7]})`,c:"#fff",h:t.hero,p:t.season?t.so:"Buy 2, get 15% off",cta:t.season?"Shop the season":"Shop the sale",logo:1,mot:th,ph:[[t.gk[0],206,64,96,96,7]]},
-  {bg:p[3],c:p[1],h:t.season?"Top "+t.n.toLowerCase()+" picks":t.fw,p:t.season?"Real picks for the "+t.n.toLowerCase()+" season":"Real store picks for "+t.n,cta:"See the picks",ph:[[t.fk[1],172,22,118,118,-6],[t.fk[2],248,86,80,80,7]]},
-  {bg:p[1],c:"#fff",h:t.b3[0],p:t.b3[1],cta:"Shop now",ph:[[t.b3[2][0],176,22,118,118,5],[t.b3[2][1],250,88,78,78,-7]]}];
+  {bg:p[3],c:p[1],h:t.season?"Top "+t.n.toLowerCase()+" picks":t.fw,p:t.season?"Real picks for the "+t.n.toLowerCase()+" season":"Real store picks for "+(t.sn||t.n),cta:"See the picks",th:1,ph:[[t.fk[1],198,22,104,104,-6],[t.fk[2],262,92,70,70,7]]},
+  {bg:p[1],c:"#fff",h:t.b3[0],p:t.b3[1],cta:"Shop now",th:1,ph:[[t.b3[2][0],198,22,104,104,5],[t.b3[2][1],262,92,70,70,-7]]}];
   const o=S.bnOrd[th];return o?o.map(i=>L[i]):L}
  if(diwali) return [
   {bg:"linear-gradient(120deg,#4a0f35,#7a1a4f)",c:"#fff",h:"Diwali gifting store",p:"Gifts they will actually use, from "+r(699),cta:"Shop gifts",ph:[["mug",168,26,116,116,-6],["pizza",232,70,96,96,8]]},
@@ -1179,7 +1179,7 @@ function banners(th){
  ];
  const o0=S.bnOrd["default"];return o0?o0.map(i=>L0[i]):L0;
 }
-const bnHtml=d=>`<div class="banners" id="bns">${banners(d).map(b=>`<div class="bn" style="background:${b.bg};color:${b.c}"><div><h3>${b.h}</h3><p>${b.p}</p></div><button class="cta" data-go="cats">${b.cta}</button>${b.logo?`<span class="bnLogo"><img src="img/logo-w.png" alt="MaxSmile"></span>`:''}${b.mot?`<span class="bnMo">${motif(b.mot,92)}</span>`:''}${b.ph.map(([k,x,y,w,h,rt])=>`<img class="ph" src="${img(k)}" alt="" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;transform:rotate(${rt}deg)">`).join('')}</div>`).join('')}</div><div class="dots" id="dots">${[0,1,2].map(i=>`<i class="${i===0?'on':''}"></i>`).join('')}</div>`;
+const bnHtml=d=>`<div class="banners" id="bns">${banners(d).map(b=>`<div class="bn${b.th?' th':''}" style="background:${b.bg};color:${b.c}"><div><h3>${b.h}</h3><p>${b.p}</p></div><button class="cta" data-go="cats">${b.cta}</button>${b.logo?`<span class="bnLogo"><img src="img/logo-w.png" alt="MaxSmile"></span>`:''}${b.mot?`<span class="bnMo">${motif(b.mot,92)}</span>`:''}${b.ph.map(([k,x,y,w,h,rt])=>`<img class="ph" src="${img(k)}" alt="" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;transform:rotate(${rt}deg)">`).join('')}</div>`).join('')}</div><div class="dots" id="dots">${[0,1,2].map(i=>`<i class="${i===0?'on':''}"></i>`).join('')}</div>`;
 const GARLAND=`<svg class="garland" viewBox="0 0 390 26" preserveAspectRatio="none"><path d="M0 4 Q24 26 48 4 T96 4 T144 4 T192 4 T240 4 T288 4 T336 4 T384 4 T432 4" fill="none" stroke="#f5a30a" stroke-width="3"/>${Array.from({length:9},(_,i)=>`<circle cx="${24+i*48}" cy="15" r="4.5" fill="${i%2?'#f5a30a':'#ff6a3d'}"/>`).join('')}</svg>`;
 const DIYA=`<svg width="34" height="34" viewBox="0 0 34 34"><path d="M17 3c3 4 4 7 0 11-4-4-3-7 0-11z" fill="#f5a30a"/><path d="M17 6c1.4 2 1.6 3.6 0 5.6-1.6-2-1.4-3.6 0-5.6z" fill="#fff3c4"/><path d="M4 18h26c-1 7-6 11-13 11S5 25 4 18z" fill="#e8642c"/><path d="M8 21h18" stroke="#ffd27a" stroke-width="1.5" stroke-dasharray="2 2"/></svg>`;
 

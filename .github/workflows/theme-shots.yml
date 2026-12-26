@@ -6,6 +6,10 @@ on:
       themes:
         description: comma-separated theme keys
         required: true
+      mode:
+        description: empty for pages, banners for the banner text check
+        required: false
+        default: ''
 jobs:
   shots:
     runs-on: ubuntu-latest
@@ -21,6 +25,7 @@ jobs:
       - name: Pictures
         env:
           THEMES: ${{ inputs.themes }}
+          MODE: ${{ inputs.mode }}
           NODE_PATH: /tmp/pw/node_modules
         run: |
           cp tools/shots/themes.mjs /tmp/pw/themes.mjs

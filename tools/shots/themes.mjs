@@ -9,6 +9,52 @@ new Function(ts.replace(/const APP_HTML: string =/, 'const APP_HTML =').replace(
 fs.writeFileSync('app.html', globalThis.__H);
 
 const b = await chromium.launch();
+if (process.env.MODE === 'banners') {
+  // Checks that no banner text touches a product photo, at a narrow and a wide phone.
+  for (const width of [360, 430]) {
+    const pg = await b.newPage({ viewport: { width, height: 852 }, deviceScaleFactor: 2 });
+    await pg.goto('http://localhost:8080/app.html', { waitUntil: 'load' });
+    await pg.waitForTimeout(5000);
+    for (const k of keys) {
+      await pg.evaluate((k) => { S.theme = k; S.scr = 'home'; S.htab = null; render(true); }, k);
+      await pg.waitForTimeout(1500);
+      const res = await pg.evaluate(() => {
+        const out = [];
+        const box = (r) => ({ l: r.left, t: r.top, r: r.right, b: r.bottom });
+        const hit = (a, c, m) => a.l < c.r + m && a.r > c.l - m && a.t < c.b + m && a.b > c.t - m;
+        document.querySelectorAll('#bns .bn').forEach((bn, i) => {
+          const B = bn.getBoundingClientRect();
+          const rel = (r) => ({ l: r.l - B.left, t: r.t - B.top, r: r.r - B.left, b: r.b - B.top });
+          const texts = [];
+          bn.querySelectorAll('h3,p,.cta').forEach((el) => {
+            const rg = document.createRange(); rg.selectNodeContents(el);
+            [...rg.getClientRects()].forEach((r) => r.width > 1 && texts.push({ w: el.tagName, ...rel(box(r)) }));
+          });
+          const phs = [...bn.querySelectorAll('img.ph')].map((im) => rel(box(im.getBoundingClientRect())));
+          for (const t of texts) {
+            for (const ph of phs) if (hit(t, ph, 3)) out.push(`banner ${i + 1}: ${t.w} touches a photo`);
+            if (t.b > B.height - 8 || t.r > B.width - 8) out.push(`banner ${i + 1}: ${t.w} runs past the edge`);
+          }
+          const cta = texts.filter((t) => t.w === 'BUTTON');
+          const body = texts.filter((t) => t.w !== 'BUTTON');
+          if (cta.length && body.some((t) => t.b > cta[0].t - 4)) out.push(`banner ${i + 1}: text runs into the button`);
+        });
+        return out;
+      });
+      console.log(`check ${width} ${k}: ${res.length ? [...new Set(res)].join('; ') : 'clear'}`);
+      if (width === 360) {
+        const n = await pg.locator('#bns .bn').count();
+        for (let i = 0; i < n; i++) {
+          const buf = await pg.locator('#bns .bn').nth(i).screenshot({ type: 'jpeg', quality: 80 });
+          console.log(`==SHOT bn_${k}_${i + 1}.jpg ${buf.toString('base64')}`);
+        }
+      }
+    }
+    await pg.close();
+  }
+  await b.close();
+  process.exit(0);
+}
 const page = await b.newPage({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2 });
 page.on('pageerror', (e) => console.log('pageerror', String(e).slice(0, 200)));
 await page.goto('http://localhost:8080/app.html', { waitUntil: 'load' });
