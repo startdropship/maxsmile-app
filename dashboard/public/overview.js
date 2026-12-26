@@ -29,7 +29,7 @@ function chart(r) {
   const name = (b) => (b.d ? dayName(b.d, { weekday: 'short', day: 'numeric', month: 'short' }) : `${hourName(b.h)} to ${hourName((b.h + 1) % 24)}`);
   const short = (b, i) => {
     if (!b.d) return b.h % 6 === 0 ? hourName(b.h) : '';
-    if (r.bars.length <= 7) return dayName(b.d, { weekday: 'short' });
+    if (r.bars.length <= 7) return i === r.bars.length - 1 ? 'Today' : dayName(b.d, { weekday: 'short' });
     return (r.bars.length - 1 - i) % 7 === 0 ? dayName(b.d, { day: 'numeric', month: 'short' }) : '';
   };
   const tip = h('div', { class: 'tip', hidden: true });
@@ -87,7 +87,7 @@ function numbers() {
       h('section', { 'aria-label': 'Offers used' }, h('h2', {}, 'Offers shoppers used'), lists,
         ranked(r.codes[sc], 'No offer was used in these orders.', (x, bar) => h('li', {}, h('span', { class: 'nm' }, h('b', {}, x.name), bar), h('span', { class: 'v' }, h('b', {}, n0(x.n)), h('small', {}, x.n === 1 ? 'order' : 'orders'))))),
       h('section', { 'aria-label': 'Most bought' }, h('h2', {}, 'Most bought'), lists && h('p', { class: 'say sm' }, sc === 'app' ? 'In app orders' : 'In all orders'),
-        ranked(r.products[sc], 'Nothing was bought in these days.', (x) => h('li', {}, x.img ? h('img', { src: small(x.img, 120), alt: '', loading: 'lazy' }) : h('span', { class: 'nopic' }), h('span', { class: 'nm' }, h('b', {}, x.title)), h('span', { class: 'v' }, h('b', {}, n0(x.n)), h('small', {}, 'sold')))))),
+        ranked(r.products[sc], 'Nothing was bought in these days.', (x) => h('li', {}, x.img ? h('img', { src: small(x.img, 120), alt: '', loading: 'lazy', onerror: (e) => { e.target.replaceWith(h('span', { class: 'nopic' })); } }) : h('span', { class: 'nopic' }), h('span', { class: 'nm' }, h('b', {}, x.title)), h('span', { class: 'v' }, h('b', {}, n0(x.n)), h('small', {}, 'sold')))))),
   ];
 }
 function nowList() {
@@ -128,6 +128,7 @@ function overviewScreen() {
       h('div', { class: 'stage' }, h('div', { class: 'devbox' }, h('div', { class: 'device' }, frame)), h('p', { class: 'wait' }, 'Opening your app…')),
       h('p', { class: 'hint' }, 'Your app right now. Tap anything on it to change it.'),
       h('div', { class: 'now2' })));
+  new ResizeObserver(fit).observe(el.querySelector('.stage'));
   requestAnimationFrame(() => { fit(); drawOverview(); loadOverview(); api('GET', '/api/health').then((r) => { O.health = r; drawOverview(); }).catch(() => {}); });
   return el;
 }
