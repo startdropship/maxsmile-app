@@ -34,7 +34,7 @@ export const NOTES = {
   'UPI code': 'The UPI code at checkout',
   'Buy 2, get 15% off': '',
   'Buy 4, pay for 3': '',
-  'Google Shopping price': 'A lower price Google showed in its ads. The Simprosys app makes a one-hour code for each shopper',
+  'Google Shopping price': 'A lower price shown in Google Shopping ads. A code for one shopper, for one hour',
   'App first order': 'The first order discount inside the app',
   'Codes for one shopper': 'One-time codes sent to a single person',
 };

@@ -39,7 +39,7 @@ function calendar({ from, to, min, today, done, close }) {
       h('div', { class: 'dg' }, Array.from({ length: pad }, () => h('i', {})), Array.from({ length: n }, (_, i) => {
         const d = `${m}-${String(i + 1).padStart(2, '0')}`, off = d < lo || d > today;
         const inR = x && d >= x && d <= y;
-        return h('button', { type: 'button', 'data-d': d, disabled: off, class: (inR ? 'in' : '') + (d === x ? ' s' : '') + (d === y ? ' e' : '') + (d === today ? ' now' : ''), 'aria-pressed': String(!!inR), 'aria-label': dText(d), onclick: () => tap(d), onpointerenter: (e) => { if (half && e.pointerType === 'mouse' && hover !== d) { hover = d; paint(); } } }, i + 1);
+        return h('button', { type: 'button', 'data-d': d, disabled: off, class: (inR ? 'in' : '') + (d === x ? ' s' : '') + (d === y ? ' e' : '') + (d === today ? ' tday' : ''), 'aria-pressed': String(!!inR), 'aria-label': dText(d), onclick: () => tap(d), onpointerenter: (e) => { if (half && e.pointerType === 'mouse' && hover !== d) { hover = d; paint(); } } }, i + 1);
       })));
   }
   const fix = () => { if (right > hiM) right = hiM; const least = wide() && loM < hiM ? mAdd(loM, 1) : loM; if (right < least) right = least; };

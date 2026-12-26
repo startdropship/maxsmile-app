@@ -4,6 +4,8 @@ const O = { days: '7', from: '', to: '', cal: false, data: null, err: '', health
 const RANGES = [['1', 'Today'], ['7', '7 days'], ['28', '28 days']];
 const n0 = (n) => Number(n || 0).toLocaleString('en-IN');
 const inr = (n) => (n < 0 ? '-₹' : '₹') + n0(Math.abs(Math.round(n)));
+// ₹4K, ₹2.5L, ₹1.2Cr: short amounts for the side of a graph.
+const kilo = (n) => { const [d, u] = n >= 1e7 ? [1e7, 'Cr'] : n >= 1e5 ? [1e5, 'L'] : n >= 1000 ? [1000, 'K'] : [1, '']; return `₹${+(n / d).toFixed(2)}${u}`; };
 const many = (n, one, more) => `${n0(n)} ${n === 1 ? one : more}`;
 const clock = (t) => new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 const hourName = (x) => `${x % 12 || 12} ${x < 12 ? 'am' : 'pm'}`;
@@ -57,7 +59,7 @@ function chart(r) {
   };
   const hide = () => { tip.hidden = true; };
   return h('div', { class: 'chart' },
-    h('div', { class: 'grid', 'aria-hidden': 'true' }, [...ticks].reverse().map((t) => h('div', {}, h('span', {}, innerWidth < 900 && t >= 1000 ? `₹${t / 1000}k` : inr(t))))),
+    h('div', { class: 'grid', 'aria-hidden': 'true' }, [...ticks].reverse().map((t) => h('div', {}, h('span', {}, kilo(t))))),
     h('div', { class: 'cols28' + (r.bars.length > 7 ? ' many' : ''), onpointerleave: hide },
       r.bars.map((b) => h('button', { type: 'button', class: 'col', 'aria-label': `${barName(r, b)}: ${inr(b.app.sales + b.web.sales)}, ${many(b.app.orders + b.web.orders, 'order', 'orders')}`, onpointerenter: (e) => showTip(e, b), onfocus: (e) => showTip(e, b), onclick: (e) => showTip(e, b), onblur: hide },
         b.app.sales > 0 && h('i', { class: 'app', css: `height:${(b.app.sales / top) * 100}%` }), b.web.sales > 0 && h('i', { class: 'web' + (b.app.sales > 0 ? '' : ' tip0'), css: `height:${(b.web.sales / top) * 100}%` }))), tip),
