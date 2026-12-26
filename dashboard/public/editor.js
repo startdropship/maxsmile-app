@@ -189,7 +189,7 @@ function show(more = {}) { clearTimeout(sendT); sendT = setTimeout(() => tell({ 
 addEventListener('message', (e) => {
   if (!frame || e.source !== frame.contentWindow || e.origin !== location.origin || !e.data || e.data.ms !== 1) return;
   const d = e.data;
-  if (d.k === 'ready') { U.ready = true; U.themes = d.themes || []; $('.stage').classList.add('ok'); tell({ mode: U.mode, set: forPhone(), scr: U.scr, pick: phoneId(U.sel) }); if (at === 'edit' && U.sel.startsWith('row:')) tell({ tab: 'default' }); }
+  if (d.k === 'ready') { U.ready = true; try { frame.contentWindow.addEventListener('keydown', esc); } catch {} U.themes = d.themes || []; $('.stage').classList.add('ok'); tell({ mode: U.mode, set: forPhone(), scr: U.scr, pick: phoneId(U.sel) }); if (at === 'edit' && U.sel.startsWith('row:')) tell({ tab: 'default' }); }
   if (d.k === 'theme') { U.theme = d; if (d.auto) { U.auto = d.auto; if (U.autoN !== d.autoN) { U.autoN = d.autoN; if (at === 'home') drawOverview(); } } const st = $('.stage'); if (st && !d.scr.match(/^(prod|cart)$/)) { st.style.backgroundColor = d.c || ''; } if (U.area === 'look') drawPanel(); }
   if (d.k === 'blocks') { U.blocks = d.list; const p = phoneId(U.sel); if (p && p !== U.sent && U.scr === 'home') tell({ pick: p }); drawList(); if (!typing()) drawPanel(); }
   if (d.k === 'pick') U.sent = d.id;
@@ -225,10 +225,29 @@ function refresh() { if (!$('.editor')) return; show({ pick: phoneId(U.sel) }); 
 function fit() {
   const st = $('.stage'), dev = $('.device');
   if (!st || !dev) return;
-  const k = Math.min(1, (st.clientHeight - (at === 'home' ? 40 : innerWidth < 900 ? 124 : 96)) / 868, (st.clientWidth - 32) / 414);
+  const big = U.big && at === 'edit', phone = innerWidth < 900;
+  let k, tall = 844, edge = 24;
+  if (big && phone) { edge = 0; k = innerWidth / 390; tall = innerHeight / k; } // the app at its real size, edge to edge
+  else if (big) { // as large as the screen allows: a shorter phone, so everything on it is bigger
+    const W = st.clientWidth - 40; let H = st.clientHeight - 24;
+    k = Math.min(1.8, H / 664, W / 414);
+    const side = (st.clientWidth - 414 * k) / 2 > 190;
+    if (!side) { H -= 52; k = Math.min(1.8, H / 664, W / 414); }
+    st.classList.toggle('side', side);
+    tall = Math.min(844, H / k - 24);
+  } else k = Math.min(1, (st.clientHeight - (at === 'home' ? 40 : phone ? 124 : 96)) / 868, (st.clientWidth - 32) / 414);
+  frame.style.height = `${tall}px`; dev.style.height = `${tall + edge}px`;
   dev.style.transform = `scale(${k.toFixed(3)})`;
-  $('.devbox').style.cssText = `width:${414 * k}px;height:${868 * k}px`;
+  $('.devbox').style.cssText = `width:${(390 + edge) * k}px;height:${(tall + edge) * k}px`;
 }
+// The phone large, with the settings beside it. Nothing is reloaded, so changes that are not live yet stay.
+function large(on) {
+  U.big = on;
+  document.body.classList.toggle('big', on);
+  drawStage(); requestAnimationFrame(fit);
+}
+const esc = (e) => { if (e.key === 'Escape' && U.big && at === 'edit') { e.preventDefault(); large(false); } };
+addEventListener('keydown', esc);
 addEventListener('resize', fit);
 
 // ----- left: the parts -----
@@ -575,7 +594,8 @@ function drawStage() {
   const b = $('.views');
   if (!b) return;
   b.replaceChildren(seg([['home', 'Home'], ['prod', 'Product'], ['cart', 'Cart']], U.scr, (v) => { U.scr = v; tell({ scr: v, pick: '' }); drawStage(); }),
-    h('button', { type: 'button', class: 'try', 'aria-pressed': String(U.mode === 'try'), onclick: () => { U.mode = U.mode === 'try' ? 'edit' : 'try'; tell({ mode: U.mode }); drawStage(); } }, U.mode === 'try' ? 'Back to editing' : 'Try it like a shopper'));
+    h('button', { type: 'button', class: 'try', 'aria-pressed': String(U.mode === 'try'), onclick: () => { U.mode = U.mode === 'try' ? 'edit' : 'try'; tell({ mode: U.mode }); drawStage(); } }, U.mode === 'try' ? 'Back to editing' : 'Try it like a shopper'),
+    h('button', { type: 'button', class: 'try bigb', 'aria-pressed': String(!!U.big), title: U.big ? 'Small view (Esc)' : '', onclick: () => large(!U.big) }, icon(U.big ? 'shrink' : 'grow', 17), U.big ? 'Close large view' : 'Large view'));
 }
 function drawSave() {
   const box = $('#save');
@@ -592,7 +612,7 @@ function drawSave() {
 addEventListener('beforeunload', (e) => { if (document.body.classList.contains('dirty')) e.preventDefault(); });
 
 function editor() {
-  U.ready = false;
+  U.ready = false; U.big = false; document.body.classList.remove('big');
   frame = h('iframe', { src: 'phone/index.html', title: 'Your app, as shoppers see it' });
   const el = h('div', { class: 'editor' },
     h('section', { class: 'list', 'aria-label': 'Parts of the app' }, h('div', { class: 'areas' }), h('div', { class: 'scroll' })),

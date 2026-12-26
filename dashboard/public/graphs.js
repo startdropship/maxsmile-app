@@ -30,17 +30,20 @@ function graph({ bars, parts, was, height, lines = 4, cur = '₹', label, name, 
     const L = plain ? 0 : 46, B = plain ? 0 : 26, T = 8, H = height, iw = w - L - 10, ih = H - T - B;
     X = (i) => L + (n === 1 ? iw / 2 : (i / (n - 1)) * iw);
     const Y = (v) => T + ih - (Math.max(0, v) / topV) * ih;
-    const path = (list, of) => list.map((b, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(of(b)).toFixed(1)}`).join('');
+    // A point with nothing to say (null) breaks the line instead of dropping it to zero.
+    const path = (list, of) => list.map((b, i) => (of(b) == null ? '' : `${i && of(list[i - 1]) != null ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(of(b)).toFixed(1)}`)).join('');
+    const lone = (list, of, cls) => list.forEach((b, i) => { if (of(b) != null && (!i || of(list[i - 1]) == null) && (i === list.length - 1 || of(list[i + 1]) == null)) kids.push(svg('circle', { class: cls, cx: X(i), cy: Y(of(b)), r: 2.6 })); });
     const kids = [];
     if (!plain) for (const t of ticks) kids.push(svg('line', { class: t ? 'gl' : 'gl base', x1: L, x2: w, y1: Y(t), y2: Y(t) }), svg('text', { class: 'gy', x: 0, y: Y(t) + 4 }, kilo(t, cur)));
-    if (was) kids.push(svg('path', { class: 'gw', d: path(bars, was) }));
+    if (was) { kids.push(svg('path', { class: 'gw', d: path(bars, was) })); lone(bars, was, 'gwo'); }
     let under = () => 0;
-    parts.forEach((p, k) => {
-      const low = under, high = (b) => low(b) + Math.max(0, p.of(b)); under = high;
+    parts.forEach((p) => {
+      const low = under, high = (b) => (p.of(b) == null ? null : low(b) + Math.max(0, p.of(b))); under = high;
       if (!past.some((b) => p.of(b) > 0)) return;
       const back = past.map((b, i) => [i, b]).reverse().map(([i, b]) => `L${X(i).toFixed(1)} ${Y(low(b)).toFixed(1)}`).join('');
-      if (past.length > 1) kids.push(svg('path', { class: 'ga ' + p.cls, d: path(past, high) + back + 'Z' }), svg('path', { class: 'gln ' + p.cls, d: path(past, high) }));
-      const i = past.length - 1;
+      if (past.length > 1) kids.push(p.cls !== 'one' && svg('path', { class: 'ga ' + p.cls, d: path(past, high) + back + 'Z' }), svg('path', { class: 'gln ' + p.cls, d: path(past, high) }));
+      lone(past, high, 'gdo ' + p.cls);
+      let i = past.length - 1; while (i > 0 && high(past[i]) == null) i--;
       kids.push(svg('circle', { class: 'gd ' + p.cls, cx: X(i), cy: Y(high(past[i])), r: past.length > 1 ? 3.5 : 5 }));
     });
     if (!plain) {
