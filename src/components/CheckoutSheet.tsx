@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Animated, Dimensions, Easing, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, Dimensions, Easing, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { ShouldStartLoadRequest, WebViewNavigation } from 'react-native-webview/lib/WebViewTypes';
@@ -35,8 +35,16 @@ export default function CheckoutSheet({
   onClose,
   onDone,
   test = '',
+  prep = null,
+  prepDc = '',
+  summary = null,
 }: {
   lines: CheckoutLine[] | null;
+  /** the cart the shopper is looking at: put on the store cart out of sight, so the tap opens faster */
+  prep?: CheckoutLine[] | null;
+  prepDc?: string;
+  /** what is being ordered, shown while the checkout opens instead of an empty screen */
+  summary?: { n: string; q: number; p: number; i?: string }[] | null;
   warm: boolean;
   discount?: string;
   onClose: () => void;
@@ -103,6 +111,17 @@ export default function CheckoutSheet({
     ref.current?.injectJavaScript(checkoutScript(ls, run.current, disc.current));
   }, []);
 
+  // While the shopper looks at the cart (and the sheet is closed), the items and the code are put
+  // on the store cart in the hidden page, so the tap only has to open the checkout. Nothing is
+  // opened at the checkout company, so no checkout is started or counted there.
+  useEffect(() => {
+    if (!prep || !prep.length || lines || !pageReady || failed.current) return;
+    const t = setTimeout(() => {
+      if (!active.current && !pending.current) ref.current?.injectJavaScript(checkoutScript(prep, 0, prepDc, 'prep'));
+    }, 700);
+    return () => clearTimeout(t);
+  }, [prep, prepDc, pageReady, lines]);
+
   // If the checkout has not opened 40 seconds after the tap (a page or connection that
   // never answers), show the error card with Try again instead of a spinner that never ends.
   useEffect(() => {
@@ -168,7 +187,8 @@ export default function CheckoutSheet({
     } catch {
       return;
     }
-    if (m.t === 'cart') mark('items in cart');
+    if (m.t === 'cart') mark(m.d === 'prepped' ? 'items were already in cart' : 'items in cart');
+    else if (m.t === 'prepped' || m.t === 'preperr') console.log(`[cotime] ${m.t} ${String(m.d || '').slice(0, 80)}`);
     else if (m.t === 'sfail') {
       if (!autoRe.current && active.current) {
         autoRe.current = true;
@@ -295,13 +315,28 @@ export default function CheckoutSheet({
       />
       {lines && state !== 'opened' && state !== 'error' && (
         <View style={[s.cover, { top: insets.top + 48 }]} pointerEvents="none">
-          <View style={s.sk1} />
-          <View style={s.sk2} />
-          <View style={s.sk3} />
-          <View style={s.sk2} />
+          {summary && summary.length ? (
+            <>
+              <Text style={s.sumH}>Your order</Text>
+              {summary.slice(0, 5).map((it, i) => (
+                <View key={i} style={s.sumRow}>
+                  {it.i ? <Image source={{ uri: it.i + (it.i.includes('?') ? '&' : '?') + 'width=120' }} style={s.sumImg} /> : <View style={s.sumImg} />}
+                  <Text style={s.sumN} numberOfLines={2}>{it.n}</Text>
+                  <Text style={s.sumP}>{it.q > 1 ? `${it.q} × ` : ''}₹{Number(it.p).toLocaleString('en-IN')}</Text>
+                </View>
+              ))}
+              {summary.length > 5 && <Text style={s.coverT}>and {summary.length - 5} more</Text>}
+            </>
+          ) : (
+            <>
+              <View style={s.sk1} />
+              <View style={s.sk2} />
+              <View style={s.sk3} />
+            </>
+          )}
           <View style={s.spin}>
             <ActivityIndicator color="#18141d" />
-            <Text style={s.coverT}>Getting your order ready</Text>
+            <Text style={s.coverT}>Opening secure checkout with your offers</Text>
           </View>
         </View>
       )}
@@ -342,6 +377,11 @@ const s = StyleSheet.create({
   sk3: { height: 120, borderRadius: 12, backgroundColor: '#f6f2f4', marginBottom: 12 },
   spin: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 18, gap: 10 },
   coverT: { fontSize: 14, color: '#5c5563' },
+  sumH: { fontSize: 17, fontWeight: '800', color: '#18141d', marginBottom: 12 },
+  sumRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: '#ece6e9' },
+  sumImg: { width: 48, height: 48, borderRadius: 10, backgroundColor: '#f6f2f4' },
+  sumN: { flex: 1, fontSize: 14, fontWeight: '600', color: '#18141d' },
+  sumP: { fontSize: 14, fontWeight: '700', color: '#18141d' },
   errBox: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   errT: { fontSize: 17, fontWeight: '700', color: '#18141d', textAlign: 'center' },
   errD: { marginTop: 6, fontSize: 13.5, color: '#5c5563', textAlign: 'center' },

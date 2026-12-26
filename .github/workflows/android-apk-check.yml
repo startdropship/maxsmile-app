@@ -11,6 +11,10 @@ on:
         description: 'Optional: the Play file (.aab link or build id), kept with the APK as a download'
         required: false
         default: ''
+      script:
+        description: 'Optional: which check to run (apk.sh, or cotime.sh for checkout open times)'
+        required: false
+        default: 'apk.sh'
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -73,7 +77,7 @@ jobs:
           disk-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -noaudio -no-boot-anim -no-snapshot -no-metrics
-          script: bash tools/emu/apk.sh
+          script: bash tools/emu/${{ inputs.script || 'apk.sh' }}
       - name: Host memory and emulator notes
         if: always()
         run: |

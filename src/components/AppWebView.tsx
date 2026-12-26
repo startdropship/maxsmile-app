@@ -70,7 +70,7 @@ export function addHandleFrom(url: string): string | null {
   return m ? m[1] : null;
 }
 
-type BridgeMsg = { k?: string; t?: string; style?: string; text?: string; url?: string; handled?: boolean; lines?: CheckoutLine[]; handle?: string; dc?: unknown; path?: string; oid?: string; count?: number; added?: number; seen?: number; pages?: number; live?: number; oos?: number; noimg?: number; dup?: number; src?: string; done?: boolean; error?: string; d?: unknown; n?: string; p?: unknown; pts?: number; total?: number };
+type BridgeMsg = { k?: string; t?: string; style?: string; text?: string; url?: string; handled?: boolean; lines?: CheckoutLine[]; handle?: string; dc?: unknown; path?: string; oid?: string; count?: number; added?: number; seen?: number; pages?: number; live?: number; oos?: number; noimg?: number; dup?: number; src?: string; done?: boolean; error?: string; d?: unknown; n?: string; p?: unknown; pts?: number; total?: number; sum?: { n?: unknown; q?: unknown; p?: unknown; i?: unknown }[] };
 
 // Reads a message from the page; null unless it is an object that carries the key.
 export function readBridge(data: string, key: string = BRIDGE_KEY): BridgeMsg | null {
@@ -90,6 +90,9 @@ export default function AppWebView() {
   const [bar, setBar] = useState<StatusBarStyle>('light');
   const [ready, setReady] = useState(false);
   const [co, setCo] = useState<{ lines: CheckoutLine[]; dc?: string; pts?: boolean } | null>(null);
+  // the cart the shopper is looking at, put on the store cart ahead of the tap; and what is ordered, for the wait
+  const [prep, setPrep] = useState<{ lines: CheckoutLine[]; dc: string } | null>(null);
+  const [coSum, setCoSum] = useState<{ n: string; q: number; p: number; i?: string }[] | null>(null);
   const coOpen = useRef(false);
   const [coTest, setCoTest] = useState<'' | 'stall' | 'upi'>('');
   coOpen.current = !!co;
@@ -206,8 +209,22 @@ export default function AppWebView() {
     }
     else if (m.t === 'catalog') console.log('[catalog] ' + JSON.stringify({ count: m.count, live: m.live, oos: m.oos, noimg: m.noimg, dup: m.dup, added: m.added, seen: m.seen, pages: m.pages, src: m.src, done: m.done, error: m.error }));
     // a second tap while the checkout is already opening is ignored
+    else if (m.t === 'cartview' && Array.isArray(m.lines)) {
+      const dc = typeof m.dc === 'string' && /^[A-Z0-9-]{4,40}$/.test(m.dc) ? m.dc : firstCode.current;
+      setPrep(m.lines.length ? { lines: m.lines.slice(0, 50), dc } : null);
+    }
     else if (m.t === 'checkout' && Array.isArray(m.lines) && m.lines.length && !coOpen.current) {
       coOpen.current = true;
+      setCoSum(
+        Array.isArray(m.sum)
+          ? m.sum.slice(0, 8).map((x: { n?: unknown; q?: unknown; p?: unknown; i?: unknown }) => ({
+              n: String(x.n || '').slice(0, 80),
+              q: Number(x.q) || 1,
+              p: Number(x.p) || 0,
+              i: typeof x.i === 'string' && /^https:\/\/cdn\.shopify\.com\//.test(x.i) ? x.i : undefined,
+            }))
+          : null,
+      );
       const lines = m.lines.slice(0, 50);
       const dc = typeof m.dc === 'string' && /^[A-Z0-9-]{4,40}$/.test(m.dc) ? m.dc : firstCode.current;
       if (m.pts === 1 && typeof m.total === 'number' && m.total > 0) {
@@ -391,6 +408,9 @@ export default function AppWebView() {
         discount={co?.dc || ''}
         warm={warm}
         test={coTest}
+        prep={prep ? prep.lines : null}
+        prepDc={prep ? prep.dc : ''}
+        summary={coSum}
         onClose={() => {
           // closed without an order: the points held for this checkout are freed at once
           if (co?.pts) void releasePoints();

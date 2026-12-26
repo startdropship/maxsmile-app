@@ -54,14 +54,22 @@ export function isPaymentPage(url: string): boolean {
 
 export const WARM_HANDLE = store.checkout.warmProduct;
 
-export function checkoutScript(lines: CheckoutLine[], run = 1, discount = ''): string {
+/**
+ * mode 'open' (the tap): puts the items on the store cart and opens the checkout.
+ * mode 'prep' (the shopper is looking at the cart): only puts the items and the code on the store
+ * cart, out of sight, so the tap can open the checkout at once. No checkout is started by 'prep',
+ * so the checkout company counts nothing and sends no abandoned-checkout message for it.
+ */
+export function checkoutScript(lines: CheckoutLine[], run = 1, discount = '', mode: 'open' | 'prep' = 'open'): string {
   const dc = /^[A-Z0-9-]{4,40}$/.test(discount) ? discount : '';
   const safe = lines
     .filter((l) => Number.isSafeInteger(l.id) && l.id > 0 && Number.isInteger(l.quantity) && l.quantity > 0)
     .slice(0, 50)
     .map((l) => ({ id: l.id, quantity: Math.min(l.quantity, 10), h: typeof l.h === 'string' && /^[a-z0-9][a-z0-9-]{0,199}$/.test(l.h) ? l.h : '' }));
   const rid = Number.isSafeInteger(run) ? run : 1;
-  return `(function(){if(window.__msco===${rid})return;window.__msco=${rid};
+  const sig = JSON.stringify(JSON.stringify([safe.map((i) => [i.id, i.quantity]), dc]));
+  const prep = mode === 'prep';
+  return `(function(){${prep ? `if(window.__msPrepSig===${sig})return;window.__msPrepSig=${sig};window.__msPrep=null;` : `if(window.__msco===${rid})return;window.__msco=${rid};`}
 var post=function(t,d){try{window.ReactNativeWebView.postMessage(JSON.stringify({t:t,d:d||''}))}catch(e){}};
 if(location.hostname!==${JSON.stringify(DOMAIN)}){return}
 var items=${JSON.stringify(safe)};
@@ -86,8 +94,9 @@ function fix(it){if(!it.h)return Promise.resolve({id:it.id,quantity:it.quantity}
   var same=vs.filter(function(v){return v.id===it.id})[0];if(same){if(same.available)return {id:same.id,quantity:it.quantity};throw new Error('SOLDOUT:'+(p.title||''))}
   if(vs.length===1){if(vs[0].available)return {id:vs[0].id,quantity:it.quantity};throw new Error('SOLDOUT:'+(p.title||''))}
   return {id:it.id,quantity:it.quantity}}).catch(function(e){if(String(e&&e.message).indexOf('SOLDOUT:')===0)throw e;return {id:it.id,quantity:it.quantity}})}
+var SIG=${sig};
 /* the item checks and emptying the store cart run side by side, and the add's own answer gives the count, to save round trips */
-Promise.all([Promise.all(items.map(fix)),fetch('/cart/clear.js',{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json'}})]).then(function(rs){items=rs[0];
+function full(){return Promise.all([Promise.all(items.map(fix)),fetch('/cart/clear.js',{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json'}})]).then(function(rs){items=rs[0];
  return fetch('/cart/add.js',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({items:items})})})
 .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j&&(j.description||j.message))||('add '+r.status));var n=0;((j&&j.items)||[]).forEach(function(i){n+=i.quantity||0});return {item_count:n}})})
 /* a code from the app (first app order): put it on the store cart before the checkout reads the cart.
@@ -102,9 +111,14 @@ Promise.all([Promise.all(items.map(fix)),fetch('/cart/clear.js',{method:'POST',c
   function(e){if(n<3)return new Promise(function(r){setTimeout(r,600*n)}).then(function(){return attempt(n+1)});throw new Error('DISCOUNT')})}
  return attempt(1)})
 .then(function(c){if(!c||!c.item_count)throw new Error('The items did not reach the cart');post('cart',String(c.item_count));
- /* open straight away on this page, the same way the store's own Buy now does (add to cart, then open the checkout); no page reload */
+ ${prep ? `window.__msPrep=SIG;post('prepped',String(c.item_count))})
+.catch(function(e){window.__msPrep=null;window.__msPrepSig=null;post('preperr',String(e&&e.message||e))})}
+window.__msPrepP=full();` : `/* open straight away on this page, the same way the store's own Buy now does (add to cart, then open the checkout); no page reload */
  open()})
-.catch(function(e){post('error',String(e&&e.message||e))});
+.catch(function(e){post('error',String(e&&e.message||e))})}
+/* a cart already put there while the shopper looked at it: open at once; a prep still running is waited for first */
+var go=function(){if(window.__msPrep===SIG){post('cart','prepped');open();return}full()};
+(window.__msPrepP||Promise.resolve()).then(go,go);`}
 })();true;`;
 }
 

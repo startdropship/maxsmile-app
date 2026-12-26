@@ -1256,7 +1256,13 @@ window.addEventListener('error',function(e){__post({t:'error',m:String(e.message
   e.preventDefault();e.stopImmediatePropagation();var only=f.getAttribute('data-buy');if(only){S.cart[only]=Math.max(S.cart[only]||0,(S.scr==='prod'&&S.qb)||1);if(typeof render==='function')render()}
   var ls=lines(only);if(!ls.length){var ck=only?[only]:Object.keys((S&&S.cart)||{}).filter(function(k){return S.cart[k]>0});if(typeof toast==='function')toast(ck.length?'This item can\'t be ordered right now. Please try another.':'Your cart is empty');return}
   var A=window.__ACCT||{},pts=!only&&A.cs&&S.useP&&PBAL()>0&&(window.__ptsBase||0)>=PTS.minOrder?1:0;
-  __post({t:'checkout',lines:ls.map(function(x){return {id:x.id,quantity:x.quantity,h:x.h}}),handle:ls[0].h,dc:(window.__dcProbe||(window.__firstCodeFor&&window.__firstCodeFor())||''),pts:pts,total:pts?Math.round(window.__ptsBase):0})},true);
+  var sk=only?[only]:Object.keys(S.cart||{}).filter(function(k){return S.cart[k]>0});
+  var sum=sk.slice(0,8).map(function(k){var p=(window.P||{})[k]||{},m=(window.__VID||{})[k]||{};return {n:String(p.n||'').slice(0,80),q:only?Math.max(S.cart[k]||1,1):S.cart[k],p:p.p||0,i:m.i||''}});
+  __post({t:'checkout',lines:ls.map(function(x){return {id:x.id,quantity:x.quantity,h:x.h}}),handle:ls[0].h,dc:(window.__dcProbe||(window.__firstCodeFor&&window.__firstCodeFor())||''),pts:pts,total:pts?Math.round(window.__ptsBase):0,sum:sum})},true);
+ /* while the shopper is on the cart, tell the app what is in it, so the store cart is ready before the tap */
+ var lastCv='';setInterval(function(){if(!window.ReactNativeWebView||typeof S==='undefined')return;if(S.scr!=='cart'){lastCv='';return}
+  var ls=lines(),dc=(window.__dcProbe||(window.__firstCodeFor&&window.__firstCodeFor())||''),k=JSON.stringify([ls,dc]);if(k===lastCv)return;lastCv=k;
+  __post({t:'cartview',lines:ls.map(function(x){return {id:x.id,quantity:x.quantity,h:x.h}}),dc:dc})},800);
 
  function sharp(){try{var w=document.querySelector('.pdTop [data-w]');if(!w)return;var k=w.getAttribute('data-w');var m=(window.__VID||{})[k];if(!m||!m.i)return;var g=document.querySelector('#gal > img');if(!g||g.dataset.hd)return;g.dataset.hd=1;var u=m.i+(m.i.indexOf('?')<0?'?':'&')+'width=1200';var t=new Image();t.onload=function(){g.src=u};t.src=u}catch(e){}}
  document.addEventListener('DOMContentLoaded',function(){var a=document.getElementById('app');if(a)new MutationObserver(function(){requestAnimationFrame(sharp)}).observe(a,{childList:true,subtree:true})});
