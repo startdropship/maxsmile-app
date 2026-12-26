@@ -9,12 +9,11 @@
   })(k);
   S.cart = { juicer: 1, inflator: 1 }; S.pin = '110017'; S.pinOk = 1; S.rv = ['moonlamp', 'juicer', 'inflator', 'mug', 'crystal'];
   window.__msHold = true;
-  window.__LOCAL = !(window.__MSD && __MSD.shop);
   var body = function () { return document.querySelector('.screen .body'); };
   var txt = function (el) { return el ? el.textContent.replace(/\s+/g, ' ').trim() : ''; };
   var pics = function (els, n) {
     var out = [];
-    els.forEach(function (e) { (e.tagName === 'IMG' ? [e] : [].slice.call(e.querySelectorAll('img'))).forEach(function (i) { var s = i.currentSrc || i.src; if (s && (window.__LOCAL || !/^data:/.test(s)) && !/\/pay\/|logo/.test(s) && out.indexOf(s) < 0 && out.length < n) out.push(s); }); });
+    els.forEach(function (e) { (e.tagName === 'IMG' ? [e] : [].slice.call(e.querySelectorAll('img'))).forEach(function (i) { var s = i.currentSrc || i.src; if (s && !/^data:/.test(s) && !/\/pay\/|logo/.test(s) && out.indexOf(s) < 0 && out.length < n) out.push(s); }); });
     return out;
   };
   function scan() {
