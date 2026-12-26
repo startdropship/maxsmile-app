@@ -45,12 +45,14 @@ if (process.env.MODE === 'scene') {
     fz.appendChild(t);
     // arch tiles under the scene, three different products with real prices
     const pick = ['chowki', 'hangbulb', 'stove'].filter((k) => P[k]);
+    const im = (k) => (typeof __R === 'function' ? __R('img/' + k + '.jpg') : (P[k].img || P[k].i || ''));
+    const rs = (n) => '₹' + Number(n).toLocaleString('en-IN');
     const lab = { chowki: 'Puja', hangbulb: 'Decor', stove: 'Kitchen' };
     const ar = document.createElement('div');
     ar.style.cssText = 'display:flex;gap:10px;padding:0 14px;margin:-64px 0 6px;position:relative;z-index:5';
-    ar.innerHTML = pick.map((k) => `<div style="flex:1;background:#fff;border:3px solid #FF8A00;border-radius:999px 999px 18px 18px;padding:6px 6px 9px;text-align:center;box-shadow:0 10px 22px rgba(122,10,22,.2)"><img src="${img(k, 360)}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:999px 999px 12px 12px;display:block"><b style="display:block;margin-top:5px;font:800 16px 'Baloo 2';color:#8A0A17">${lab[k]}</b><span style="font:700 12px 'Plus Jakarta Sans';color:#1c1b1f">From ${r(P[k].p)}</span></div>`).join('');
+    ar.innerHTML = pick.map((k) => `<div style="flex:1;background:#fff;border:3px solid #FF8A00;border-radius:999px 999px 18px 18px;padding:6px 6px 9px;text-align:center;box-shadow:0 10px 22px rgba(122,10,22,.2)"><img src="${im(k)}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:999px 999px 12px 12px;display:block"><b style="display:block;margin-top:5px;font:800 16px 'Baloo 2';color:#8A0A17">${lab[k]}</b><span style="font:700 12px 'Plus Jakarta Sans';color:#1c1b1f">From ${rs(P[k].p)}</span></div>`).join('');
     fz.after(ar);
-    return kids + ' || picked ' + pick.join(',');
+    return kids + ' || picked ' + pick.join(',') + ' R:' + (typeof __R) + ' src0:' + String(im(pick[0])).slice(0, 40);
   }, A);
   console.log('scene fz:', info);
   await pg.waitForTimeout(5000);
