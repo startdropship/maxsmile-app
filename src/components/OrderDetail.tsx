@@ -60,12 +60,20 @@ export function invoiceHtml(o: Order, buyer = ''): string {
   const d = o.detail;
   const seller = (store as { gst?: Gst }).gst;
   const g = d.gst;
-  if (!seller || !g || !g.kind) return plainInvoice(o);
-  const intra = g.kind === 'intra';
+  if (!seller || !g || !g.lines.length) return plainInvoice(o);
+  // Shopify recorded no tax on some orders (older checkouts): the invoice still carries the seller's
+  // GST details and the items, but shows no tax amount rather than inventing a rate.
+  const noTax = !g.kind;
+  // Place of supply decides the split (same state as the seller: CGST + SGST, else IGST), using the
+  // tax amount Shopify charged. If the buyer's state is unknown, Shopify's own tax titles decide.
+  const same = sameState(g.buyerState, seller.state);
+  const intra = same === null ? g.kind === 'intra' : same;
   const half = (n: number) => Math.round((n / 2) * 100) / 100;
   const rows = g.lines
     .map((l, i) => {
-      const t = intra
+      const t = noTax
+        ? `<td class="n m">Not recorded</td>`
+        : intra
         ? `<td class="n">${pct(l.rate / 2)}<div class="v">${inr(half(l.tax))}</div></td><td class="n">${pct(l.rate / 2)}<div class="v">${inr(l.tax - half(l.tax))}</div></td>`
         : `<td class="n">${pct(l.rate)}<div class="v">${inr(l.tax)}</div></td>`;
       return `<tr><td class="c">${i + 1}</td><td>${esc(l.name)}${l.variant ? `<div class="v">${esc(l.variant)}</div>` : ''}</td><td class="n">${l.qty}</td><td class="n">${inr(l.taxable)}</td>${t}<td class="n b">${inr(l.total)}</td></tr>`;
@@ -73,7 +81,7 @@ export function invoiceHtml(o: Order, buyer = ''): string {
     .join('');
   const cgst = g.lines.reduce((n, l) => n + half(l.tax), 0);
   const sgst = Math.round((g.tax - cgst) * 100) / 100;
-  const pos = intra ? `${seller.state} (${seller.stateCode})` : g.buyerState ? `${g.buyerState}${STATES[g.buyerState] ? ` (${STATES[g.buyerState]})` : ''}` : '';
+  const pos = same === true ? `${seller.state} (${seller.stateCode})` : g.buyerState ? `${g.buyerState}${STATES[g.buyerState] ? ` (${STATES[g.buyerState]})` : ''}` : '';
   const billTo = g.billing.length ? g.billing : buyer ? [buyer] : [];
   const shipTo = d.address;
   const inv = o.name.replace(/^#/, '');
@@ -96,13 +104,21 @@ table.it{width:100%;border-collapse:collapse}.it th{font-size:11px;text-transfor
 <div class="top"><div><img class="logo" src="${LOGO_DATA}" alt="${esc(seller.sellerName)}">
 <div class="b">${esc(seller.sellerName)}</div>${seller.proprietor ? `<div class="m" style="font-size:11.5px">${esc(seller.proprietor)}</div>` : ''}${seller.address.map((x) => `<div class="m">${esc(x)}</div>`).join('')}
 <div>GSTIN <span class="b">${esc(seller.gstin)}</span></div><div class="m">State: ${esc(seller.state)} (${esc(seller.stateCode)})</div></div>
-<div><h1>TAX INVOICE</h1><table class="meta">${meta('Invoice no.', inv)}${meta('Invoice date', o.date)}${meta('Order', o.name)}${meta('Place of supply', pos)}${meta('Payment', d.payment)}</table></div></div>
+<div><h1>${noTax ? 'INVOICE' : 'TAX INVOICE'}</h1><table class="meta">${meta('Invoice no.', inv)}${meta('Invoice date', o.date)}${meta('Order', o.name)}${meta('Place of supply', pos)}${meta('Payment', d.payment)}</table></div></div>
 <div class="row">${block('Bill to', billTo)}${block('Ship to', shipTo)}</div>
-<table class="it"><tr><th class="c">#</th><th>Item</th><th class="n">Qty</th><th class="n">Taxable value</th>${intra ? '<th class="n">CGST</th><th class="n">SGST</th>' : '<th class="n">IGST</th>'}<th class="n">Amount</th></tr>${rows}</table>
-<table class="sum">${sum('Taxable value', g.taxable)}${intra ? sum('CGST', cgst) + sum('SGST', sgst) : sum('IGST', g.tax)}${sum('Total', g.total, true)}</table>
+<table class="it"><tr><th class="c">#</th><th>Item</th><th class="n">Qty</th><th class="n">${noTax ? 'Value' : 'Taxable value'}</th>${noTax ? '<th class="n">GST</th>' : intra ? '<th class="n">CGST</th><th class="n">SGST</th>' : '<th class="n">IGST</th>'}<th class="n">Amount</th></tr>${rows}</table>
+<table class="sum">${noTax ? '' : sum('Taxable value', g.taxable) + (intra ? sum('CGST', cgst) + sum('SGST', sgst) : sum('IGST', g.tax))}${sum('Total', g.total, true)}</table>${noTax ? '<div class="words m">GST was not recorded on this order in our store system, so no tax amount is shown. For a GST breakup, please contact our support team.</div>' : ''}
 <div class="words"><span class="m">Amount in words: </span><span class="b">${esc(rupeesInWords(g.total))}</span></div>
-<div class="foot"><div>Prices include GST. Tax is not payable on reverse charge.<br>This is a computer generated invoice and needs no signature.</div><div style="text-align:right">For ${esc(seller.sellerName)}<br>${esc(store.domain)}</div></div>
+<div class="foot"><div>${noTax ? '' : 'Prices include GST. '}Tax is not payable on reverse charge.<br>This is a computer generated invoice and needs no signature.</div><div style="text-align:right">For ${esc(seller.sellerName)}<br>${esc(store.domain)}</div></div>
 </body></html>`;
+}
+
+/** True when the buyer's state is the seller's state, false when it is another, null when unknown. */
+export function sameState(buyer: string, seller: string): boolean | null {
+  const n = (x: string) => String(x || '').toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\b(nct of|national capital territory of|new)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  const b = n(buyer), sl = n(seller);
+  if (!b || !sl) return null;
+  return b === sl || b.includes(sl) || sl.includes(b);
 }
 
 /** A plain invoice page for the order, made on the phone from what the order screen shows. */

@@ -252,9 +252,9 @@ describe('what the page gets', () => {
     expect(parseAll(null)).toEqual(DEFAULT_HOME);
     expect(parseAll({ settings: 'x', banners: [null, 1, 'y'], sections: {}, festivals: [{ fields: 'nope' }] } as never)).toEqual(DEFAULT_HOME);
   });
-  test('the Storefront queries only read the four types', () => {
+  test('the Storefront queries only read the five types', () => {
     expect(Object.values(QUERIES).join(' ')).not.toMatch(/mutation/);
-    expect(Object.values(QUERIES).map((q) => /type: "(\w+)"/.exec(q)?.[1])).toEqual(['app_settings', 'app_banner', 'app_home_section', 'app_festival']);
+    expect(Object.values(QUERIES).map((q) => /type: "(\w+)"/.exec(q)?.[1])).toEqual(['app_settings', 'app_banner', 'app_home_section', 'app_festival', 'app_control']);
   });
 });
 
@@ -389,7 +389,7 @@ describe('loading: the kept copy, Shopify, and falling back', () => {
     let r = load(false, sf);
     await r.AS.clear();
     await r.m.loadAppSettings();
-    expect(sf).toHaveBeenCalledTimes(4);
+    expect(sf).toHaveBeenCalledTimes(5);
     expect(r.m.currentAppSettings().general.theme).toEqual({ key: 'holi', until: '' });
     expect(r.m.currentAppSettings().banners.map((b) => b.title)).toEqual(['Hello']);
 
@@ -432,8 +432,8 @@ describe('loading: the kept copy, Shopify, and falling back', () => {
     await r.AS.clear();
     await r.m.loadAppSettings();
     await r.m.loadAppSettings();
-    expect(sf).toHaveBeenCalledTimes(4);
+    expect(sf).toHaveBeenCalledTimes(5);
     await r.m.loadAppSettings(true);
-    expect(sf).toHaveBeenCalledTimes(8);
+    expect(sf).toHaveBeenCalledTimes(10);
   });
 });

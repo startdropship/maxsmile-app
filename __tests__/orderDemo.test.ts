@@ -55,3 +55,37 @@ test('amount in words uses lakh and paise', () => {
   expect(rupeesInWords(125000.5)).toBe('Rupees One Lakh Twenty Five Thousand and Fifty Paise Only');
   expect(rupeesInWords(774)).toBe('Rupees Seven Hundred Seventy Four Only');
 });
+
+import { sameState } from '../src/components/OrderDetail';
+
+test('place of supply: a Delhi buyer gets CGST and SGST even if Shopify titled the tax IGST', () => {
+  expect(sameState('Delhi', 'Delhi')).toBe(true);
+  expect(sameState('New Delhi', 'Delhi')).toBe(true);
+  expect(sameState('NCT of Delhi', 'Delhi')).toBe(true);
+  expect(sameState('Karnataka', 'Delhi')).toBe(false);
+  expect(sameState('', 'Delhi')).toBeNull();
+  const a = demoOrders()!.orders[0];
+  const delhi = { ...a, detail: { ...a.detail, gst: { ...a.detail.gst!, buyerState: 'Delhi', kind: 'inter' as const } } };
+  const h = invoiceHtml(delhi);
+  expect(h).toContain('CGST');
+  expect(h).toContain('Delhi (07)');
+});
+
+test('an order with no tax in Shopify still gets the seller GST invoice, with no made-up tax', () => {
+  const a = demoOrders()!.orders[0];
+  const g = gstInfo({
+    taxesIncluded: true,
+    taxLines: [],
+    shipping: { amount: '0', currencyCode: 'INR' },
+    address: { province: 'Bihar' },
+    lineItems: { nodes: [{ name: 'Lamp', quantity: 1, unitPrice: { amount: '699', currencyCode: 'INR' }, taxLines: [] }] },
+  })!;
+  expect(g.kind).toBe('');
+  const h = invoiceHtml({ ...a, detail: { ...a.detail, gst: g } });
+  expect(h).toContain('07GPXPS1269M1ZP');
+  expect(h).toContain('>INVOICE<');
+  expect(h).not.toContain('TAX INVOICE');
+  expect(h).toContain('Not recorded');
+  expect(h).not.toMatch(/IGST|CGST/);
+  expect(h).toContain('Rupees Six Hundred Ninety Nine Only');
+});

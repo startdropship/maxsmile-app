@@ -146,7 +146,9 @@ export default function AppWebView() {
   latestSet.current = pageSet;
   // The app-only first-order code. Shopify checks it is the buyer's first order; it is never shown.
   const firstCode = useRef('');
-  firstCode.current = home.general.firstOrderLine ? FIRST_CODE : '';
+  // The dashboard's first-order offer (App control) wins over the built-in one when it is set.
+  const cf = home.control?.first;
+  firstCode.current = cf ? (cf.on ? cf.code : '') : home.general.firstOrderLine ? FIRST_CODE : '';
   const applySet = useCallback((json: string) => ref.current?.injectJavaScript(`window.__applySet&&window.__applySet(${json});true;`), []);
   const injected = useMemo(
     () => `window.__INSETS=${JSON.stringify({ top: insets.top, bottom: insets.bottom })};window.__PREVIEW=${PREVIEW ? 'true' : 'false'};window.__BK=${JSON.stringify(BRIDGE_KEY)};window.__SFT=${JSON.stringify(STOREFRONT_TOKEN)};window.__SFV=${JSON.stringify(STOREFRONT_API_VERSION)};window.__APPSET=${startSet};true;`,

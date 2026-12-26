@@ -23,6 +23,7 @@ import store from '../../stores/active';
 import { PREVIEW_MODE } from './config';
 import { storefront } from './shopify';
 import { FESTIVALS, activeFestival, autoTheme, type Festival } from '../theme/themes';
+import { controlToPage, parseControl, type Control, type PageControl } from './appControl';
 
 /* ------------------------------------------------------------------ names shown in Shopify admin */
 
@@ -116,14 +117,14 @@ export type MField = {
   reference?: { __typename?: string; handle?: string; image?: { url?: string } | null } | null;
 };
 export type MNode = { handle?: string; fields: MField[] };
-export type RawSettings = { settings?: MNode[]; banners?: MNode[]; sections?: MNode[]; festivals?: MNode[] };
+export type RawSettings = { settings?: MNode[]; banners?: MNode[]; sections?: MNode[]; festivals?: MNode[]; control?: MNode[] };
 
 export type BannerLink = { type: 'product' | 'collection' | 'theme' | 'search'; value: string };
 export type Banner = { id: string; title: string; subtitle: string; button: string; image: string; link: BannerLink | null; showOn: string; from: string; to: string; sort: number };
 export type HomeSection = { key: string; show: boolean; sort: number };
 export type FestivalEntry = { key: string; label: string; date: string; start: string; end: string; icon: string; show: boolean };
 export type General = { theme: { key: string; until: string } | null; firstOrderLine: boolean; ownBannersOnly: boolean };
-export type HomeSettings = { general: General; banners: Banner[]; sections: HomeSection[]; festivals: FestivalEntry[] };
+export type HomeSettings = { general: General; banners: Banner[]; sections: HomeSection[]; festivals: FestivalEntry[]; control?: Control | null };
 
 /** The ₹ off a first app order shows when the store has its app-only code, unless the team turns it off. */
 const FIRST_DEFAULT = /^[A-Z0-9-]{4,40}$/.test(String((store.offers as { firstAppOrderCode?: string }).firstAppOrderCode || ''));
@@ -299,7 +300,8 @@ export function parseFestivals(list: unknown): FestivalEntry[] {
 
 export function parseAll(raw: RawSettings | null | undefined): HomeSettings {
   const r: RawSettings = raw && typeof raw === 'object' ? raw : {};
-  return { general: parseGeneral(r.settings), banners: parseBanners(r.banners), sections: parseSections(r.sections), festivals: parseFestivals(r.festivals) };
+  const control = parseControl(r.control);
+  return { general: parseGeneral(r.settings), banners: parseBanners(r.banners), sections: parseSections(r.sections), festivals: parseFestivals(r.festivals), ...(control ? { control } : {}) };
 }
 
 /* ------------------------------------------------------------------ the calendar */
@@ -349,6 +351,7 @@ export type PageSettings = {
   bn: { t: string; s: string; c: string; img: string; lk: { y: 'p' | 'c' | 't' | 'q'; v: string } | null; on: string; f: string; e: string }[];
   hl: { k: string; sh: boolean; o: number }[];
   fest: { k: string; d: string; l: string; s: string; e: string; sh: boolean }[];
+  ctl?: PageControl | null;
 };
 
 const LINK_CODE = { product: 'p', collection: 'c', theme: 't', search: 'q' } as const;
@@ -362,6 +365,7 @@ export function toPage(s: HomeSettings): PageSettings {
     bn: s.banners.map((b) => ({ t: b.title, s: b.subtitle, c: b.button, img: b.image, lk: b.link ? { y: LINK_CODE[b.link.type], v: b.link.value } : null, on: b.showOn, f: b.from, e: b.to })),
     hl: s.sections.map((x) => ({ k: x.key, sh: x.show, o: x.sort })),
     fest: s.festivals.map((x) => ({ k: x.key, d: x.date, l: x.label, s: x.start, e: x.end, sh: x.show })),
+    ...(s.control ? { ctl: controlToPage(s.control) } : {}),
   };
 }
 
@@ -384,6 +388,7 @@ export const QUERIES: Record<keyof RawSettings, string> = {
   banners: query('app_banner', 40, true),
   sections: query('app_home_section', 60),
   festivals: query('app_festival', 120),
+  control: query('app_control', 1),
 };
 
 let raw: RawSettings = {};
