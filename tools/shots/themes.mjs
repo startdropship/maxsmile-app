@@ -9,6 +9,55 @@ new Function(ts.replace(/const APP_HTML: string =/, 'const APP_HTML =').replace(
 fs.writeFileSync('app.html', globalThis.__H);
 
 const b = await chromium.launch();
+if (process.env.MODE === 'scene') {
+  // A design still made on the real app page: the app's own header, fonts, icons and bottom bar,
+  // with a festive scene put in for the picture only. Nothing here is app code.
+  const art = (f) => 'data:image/png;base64,' + fs.readFileSync(process.env.GITHUB_WORKSPACE + '/design/mock/art/' + f).toString('base64');
+  const A = { s0: art('strand0.png'), s1: art('strand1.png'), s2: art('strand2.png'), s3: art('strand3.png'), diyas: art('diyas_fade.png') };
+  const pg = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  await pg.goto('http://localhost:8080/app.html', { waitUntil: 'load' });
+  await pg.waitForTimeout(7000);
+  const shotHome = async (name) => {
+    for (const y of [900, 1800, 0]) { await pg.evaluate((y) => { const el = document.querySelector('.screen .body'); if (el) el.scrollTop = y; }, y); await pg.waitForTimeout(2500); }
+    console.log(`==SHOT ${name}.jpg ${(await pg.screenshot({ type: 'jpeg', quality: 88 })).toString('base64')}`);
+  };
+  await pg.evaluate(() => { S.theme = 'default'; S.scr = 'home'; S.htab = null; render(true); });
+  await pg.waitForTimeout(4000);
+  await shotHome('scene_everyday');
+  await pg.evaluate(() => { S.theme = 'chaitra'; S.scr = 'home'; S.htab = null; render(true); });
+  await pg.waitForTimeout(4000);
+  const info = await pg.evaluate((A) => {
+    const fz = document.querySelector('.fz'); if (!fz) return 'no fz';
+    const kids = [...fz.children].map((c) => c.className || c.tagName).join(' | ');
+    const keep = (el) => el.matches('.hHead,.htabs,.htabWrap') || el.querySelector('.search,.htabs,.ht');
+    [...fz.children].forEach((c) => { if (!keep(c)) c.style.display = 'none'; });
+    fz.style.cssText += ';background:#D4112B!important;position:relative;overflow:hidden;border-radius:0 0 30px 30px;padding-bottom:0';
+    [...fz.children].forEach((c) => { c.style.position = 'relative'; c.style.zIndex = 2; });
+    const hh = fz.querySelector('.hHead'); if (hh) hh.style.background = 'transparent';
+    const sc = document.createElement('div');
+    sc.style.cssText = 'position:absolute;inset:0;z-index:1;pointer-events:none';
+    const st = (src, x, y, w, r) => `<img src="${src}" style="position:absolute;left:${x}px;top:${y}px;width:${w}px;transform:rotate(${r}deg);filter:drop-shadow(4px 6px 6px rgba(70,0,10,.45))">`;
+    sc.innerHTML = st(A.s0, -22, -14, 62, 2) + st(A.s1, 22, -40, 50, -1) + st(A.s2, 318, -30, 50, 1) + st(A.s3, 350, -8, 62, -2);
+    fz.prepend(sc);
+    const t = document.createElement('div');
+    t.style.cssText = 'position:relative;z-index:2;text-align:center;padding:30px 0 0';
+    t.innerHTML = `<div style="font:800 64px/0.95 'Baloo 2';color:#FFD23F;-webkit-text-stroke:3px #7A0A16;paint-order:stroke fill;text-shadow:0 5px 0 #7A0A16">Navratri</div><div style="display:inline-block;margin-top:10px;background:#FFD23F;color:#111;font:800 14px 'Plus Jakarta Sans';padding:7px 16px;border-radius:999px">Navratri sale · up to 69% off</div><div style="height:150px;margin-top:-26px;background:url(${A.diyas}) center bottom/390px auto no-repeat"></div>`;
+    fz.appendChild(t);
+    // arch tiles under the scene, three different products with real prices
+    const pick = ['chowki', 'hangbulb', 'stove'].filter((k) => P[k]);
+    const lab = { chowki: 'Puja', hangbulb: 'Decor', stove: 'Kitchen' };
+    const ar = document.createElement('div');
+    ar.style.cssText = 'display:flex;gap:10px;padding:0 14px;margin:-64px 0 6px;position:relative;z-index:5';
+    ar.innerHTML = pick.map((k) => `<div style="flex:1;background:#fff;border:3px solid #FF8A00;border-radius:999px 999px 18px 18px;padding:6px 6px 9px;text-align:center;box-shadow:0 10px 22px rgba(122,10,22,.2)"><img src="${img(k, 360)}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:999px 999px 12px 12px;display:block"><b style="display:block;margin-top:5px;font:800 16px 'Baloo 2';color:#8A0A17">${lab[k]}</b><span style="font:700 12px 'Plus Jakarta Sans';color:#1c1b1f">From ${r(P[k].p)}</span></div>`).join('');
+    fz.after(ar);
+    return kids + ' || picked ' + pick.join(',');
+  }, A);
+  console.log('scene fz:', info);
+  await pg.waitForTimeout(5000);
+  await shotHome('scene_navratri');
+  await b.close();
+  process.exit(0);
+}
 if (process.env.MODE === 'mock') {
   // A still design picture (design/mock/*.html) beside today's everyday home screen, both at 390x844.
   const pg = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
