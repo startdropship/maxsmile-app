@@ -206,18 +206,25 @@ function pick(sel, fromTap) {
   U.sel = sel;
   U.area = 'home';
   document.body.classList.toggle('open', !!sel);
+  if (sel) showPhone();
   drawList(); drawPanel(true);
   if (!fromTap) { if (U.scr !== 'home') { U.scr = 'home'; tell({ scr: 'home' }); drawStage(); } tell({ pick: phoneId(sel) }); }
   if (!fromTap && sel.startsWith('row:') && !blk(sel)) { tell({ tab: 'default' }); U.sent = ''; }
   if (fromTap) { const el = $('.list .on'); if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
   if (innerWidth < 900 && sel) setTimeout(() => tell({ look: phoneId(sel) }), 120);
 }
+// On a small screen the list and the phone take turns; picking something always brings the phone back.
+function showPhone(list = false) {
+  document.body.classList.toggle('showlist', list);
+  document.querySelectorAll('.mtabs button').forEach((b, i) => b.setAttribute('aria-checked', String(list === (i === 1))));
+  if (!list) requestAnimationFrame(fit);
+}
 function touch(panel) { show({ pick: phoneId(U.sel) }); drawList(); drawSave(); if (panel) drawPanel(); }
 function refresh() { if (!$('.editor')) return; show({ pick: phoneId(U.sel) }); drawList(); drawPanel(true); drawSave(); }
 function fit() {
   const st = $('.stage'), dev = $('.device');
   if (!st || !dev) return;
-  const k = Math.min(1, (st.clientHeight - (innerWidth < 900 ? 72 : 96)) / 868, (st.clientWidth - 32) / 414);
+  const k = Math.min(1, (st.clientHeight - (innerWidth < 900 ? 124 : 96)) / 868, (st.clientWidth - 32) / 414);
   dev.style.transform = `scale(${k.toFixed(3)})`;
   $('.devbox').style.cssText = `width:${414 * k}px;height:${868 * k}px`;
 }
@@ -395,7 +402,7 @@ function addBanner() {
   const b = newBanner({ title: 'Your headline here', button_text: 'Shop now' });
   D.banners.unshift(b);
   U.sel = 'b:' + b.id; U.area = 'home'; b.fresh = true;
-  document.body.classList.add('open');
+  document.body.classList.add('open'); showPhone();
   if (U.scr !== 'home') { U.scr = 'home'; tell({ scr: 'home' }); drawStage(); }
   touch(true);
 }
@@ -502,7 +509,7 @@ function maker(b) {
 }
 
 // ----- offers -----
-const pickO = (k) => { U.sel = 'o:' + k; document.body.classList.add('open'); drawList(); drawPanel(true); offerScr(); };
+const pickO = (k) => { showPhone(); U.sel = 'o:' + k; document.body.classList.add('open'); drawList(); drawPanel(true); offerScr(); };
 function offerScr() {
   const scr = { 'o:pay': 'prod', 'o:delivery': 'cart', 'o:coupons': 'cart' }[U.sel] || 'home';
   if (scr !== U.scr) { U.scr = scr; tell({ scr }); drawStage(); }
@@ -535,7 +542,7 @@ function offerPanel(k) {
 }
 
 // ----- look: festival and season -----
-const pickL = (k) => { U.sel = 'l:' + k; document.body.classList.add('open'); drawList(); drawPanel(true); };
+const pickL = (k) => { showPhone(); U.sel = 'l:' + k; document.body.classList.add('open'); drawList(); drawPanel(true); };
 function lookList() {
   const ov = D.settings.theme_override;
   return h('div', {}, h('ul', { class: 'plain' }, h('li', { class: 'it' + (U.sel === 'l:now' ? ' on' : '') }, h('button', { type: 'button', class: 'go', onclick: () => pickL('now') }, h('span', { class: 'dot', css: `background:${U.theme.c || '#ca0914'}` }), h('span', { class: 'nm' }, h('b', {}, `${U.theme.n || 'Everyday'} look`), h('small', {}, ov === AUTO ? 'Automatic, by the calendar' : D.settings.override_until ? `Chosen by you, until ${day(D.settings.override_until)}` : 'Chosen by you'))))),
@@ -591,7 +598,7 @@ function editor() {
     h('section', { class: 'stage', 'aria-label': 'Phone' }, h('div', { class: 'views' }), h('div', { class: 'devbox' }, h('div', { class: 'device' }, frame)), h('p', { class: 'wait' }, 'Opening your app…')),
     h('section', { class: 'panel', 'aria-label': 'Settings' }, h('div', { class: 'head' }), h('div', { class: 'scroll' })),
     h('div', { class: 'mtabs' }, seg([['phone', 'Phone'], ['list', 'All parts']], U.tab, () => {})));
-  el.querySelectorAll('.mtabs button').forEach((b, i) => b.addEventListener('click', () => { document.body.classList.toggle('showlist', i === 1); document.body.classList.remove('open'); el.querySelectorAll('.mtabs button').forEach((x, j) => x.setAttribute('aria-checked', String(i === j))); if (!i) requestAnimationFrame(fit); }));
+  el.querySelectorAll('.mtabs button').forEach((b, i) => b.addEventListener('click', () => { document.body.classList.remove('open'); showPhone(i === 1); }));
   requestAnimationFrame(() => { fit(); drawList(); drawPanel(true); drawStage(); drawSave(); });
   return el;
 }

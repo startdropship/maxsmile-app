@@ -90,7 +90,7 @@
     if (S.scr !== 'home' || !e.target.closest('.screen')) return;
     if (e.target.closest('[data-htab]')) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    if (t) { picked = t.getAttribute('data-bk'); mark(); say({ k: 'pick', id: picked }); }
+    if (t) { picked = t.getAttribute('data-bk'); mark(); if (picked.indexOf('bn:') === 0) look(picked); say({ k: 'pick', id: picked }); }
   }, true);
   addEventListener('message', function (e) {
     if (e.source !== parent) return; var d = e.data; if (!d || d.ms !== 2) return;

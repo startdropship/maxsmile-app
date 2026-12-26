@@ -16,6 +16,17 @@ working with no dashboard and no AI connected. The dashboard is only the screen 
 - App errors: phones send counts only (`/api/app-error`, a short kind, no customer details), once
   the dashboard address is set in `stores/maxsmile/store.json` → `dashboard.url`.
 
+## The live phone (Edit app)
+
+The middle of the Edit app screen is the app's own shop page in a frame, so it shows what shoppers
+see. `node phone-src/build.mjs` makes `public/phone/` from `../src/web/appHtml.ts`; it is not in git.
+**Run it before every deploy, and after every change to the app page.** The phone reads products from
+the store with the app's public token and can write nothing; changes reach shoppers only through Put
+live (`public/editor.js`), which saves and reads back each part.
+
+`node test/standin/build.mjs <folder>` makes a copy with a pretend store, to look at every screen
+without a sign-in (`?do=` plays a scenario; see `test/standin/mock.js`).
+
 ## Settings (environment variables on the host, never in the code)
 
 | Name | Needed | What |

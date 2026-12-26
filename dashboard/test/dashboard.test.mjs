@@ -54,6 +54,7 @@ const mock = http.createServer((req, res) => {
       const s = store.discounts[v.c];
       return out({ data: { codeDiscountNodeByCode: s ? { codeDiscount: { __typename: 'DiscountCodeBasic', title: v.c, status: s } } : null } });
     }
+    if (q.includes('productByIdentifier')) return out({ data: { productByIdentifier: v.h === 'moon-lamp' ? { id: 'gid://shopify/Product/9', title: 'Moon lamp', handle: 'moon-lamp', status: 'ACTIVE', media: { nodes: [{ preview: { image: { url: 'https://cdn.shopify.com/a.jpg', width: 900 } } }, {}] } } : null } });
     if (q.includes('collectionByIdentifier')) return out({ data: { collectionByIdentifier: store.collections.includes(v.h) ? { id: 'gid://shopify/Collection/1', title: v.h } : null } });
     if (q.includes('collections(')) return out({ data: { collections: { nodes: store.collections.map((h, i) => ({ id: `gid://shopify/Collection/${i + 1}`, handle: h, title: h, productsCount: { count: 3 } })) } } });
     if (q.includes('shop { name }')) return out({ data: { shop: { name: 'Test' } } });
@@ -244,4 +245,38 @@ test('five wrong passwords from one address lock it out', async () => {
   for (let i = 0; i < 4; i++) await call('POST', '/api/login', { password: 'wrong' });
   assert.equal((await call('POST', '/api/login', { password: 'correct horse battery' })).status, 429);
   jar.c = save;
+});
+
+test('the order of the home page is saved in one go and checked against the app', async () => {
+  const sections = [{ section: 'Lightning deals', show: true, sort_order: 30 }, { section: 'Recently viewed', show: false, sort_order: 40 }];
+  const r = await call('PUT', '/api/layout', { sections });
+  assert.equal(r.status, 200, r.t);
+  assert.equal(r.j.live, true);
+  assert.equal(store.objects.get('app_home_section/recently-viewed').fields.show, 'false');
+  assert.equal(store.objects.get('app_home_section/lightning-deals').fields.sort_order, '30');
+  assert.equal((await call('PUT', '/api/layout', { sections: [sections[0], sections[0]] })).status, 400);
+  assert.equal((await call('PUT', '/api/layout', { sections: [{ section: 'Nope', show: true }] })).status, 400);
+  assert.equal((await call('PUT', '/api/layout', {})).status, 400);
+});
+
+test('a product is found by its handle, with its photos', async () => {
+  const r = await call('GET', '/api/products?handle=moon-lamp');
+  assert.deepEqual(r.j.products[0].images, [{ url: 'https://cdn.shopify.com/a.jpg', w: 900 }]);
+  assert.deepEqual((await call('GET', '/api/products?handle=gone')).j.products, []);
+});
+
+test('the live phone needs a sign-in, may only read the store, and cannot be framed elsewhere', async () => {
+  const get = (p, cookie) => fetch(base + p, { headers: cookie ? { cookie } : {} });
+  assert.equal((await get('/phone-config.js')).status, 401);
+  assert.equal((await get('/phone/index.html')).status, 401);
+  const c = await get('/phone-config.js', jar.c);
+  assert.equal(c.status, 200);
+  const js = await c.text();
+  assert.match(js, /^window\.__MSD=\{"shop":/);
+  assert.doesNotMatch(js, /shpat_|secret|horse/);
+  const csp = c.headers.get('content-security-policy');
+  assert.match(csp, /frame-ancestors 'self'/);
+  assert.match(csp, /connect-src https:\/\/[a-z.]+myshopify\.com;/);
+  assert.doesNotMatch(csp, /script-src[^;]*unsafe/);
+  assert.match((await get('/')).headers.get('content-security-policy'), /frame-ancestors 'none'/);
 });

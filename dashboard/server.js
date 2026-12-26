@@ -23,7 +23,7 @@ const SEC = {
 };
 // The live phone (public/phone/) is the app's own page. It may read products from the store and
 // nothing else: it cannot call this dashboard's own API.
-const phoneSec = () => ({ ...SEC, 'content-security-policy': `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://cdn.shopify.com https://i.ytimg.com data:; font-src 'self' data:; media-src https://cdn.shopify.com; frame-src https://www.youtube-nocookie.com; connect-src https://${cfg.shop}; frame-ancestors 'self'; base-uri 'none'; form-action 'none'` });
+const phoneSec = () => ({ ...SEC, 'content-security-policy': `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://cdn.shopify.com https://maxsmile.in https://i.ytimg.com data:; font-src 'self' data:; media-src https://cdn.shopify.com; frame-src https://www.youtube-nocookie.com; connect-src https://${cfg.shop}; frame-ancestors 'self'; base-uri 'none'; form-action 'none'` });
 const send = (res, status, body, headers = {}) => {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', ...SEC, ...headers });
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
