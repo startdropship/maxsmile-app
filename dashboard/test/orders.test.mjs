@@ -21,8 +21,9 @@ test('sales follow Shopify: totals on the day, less what was cancelled that day'
     order('2026-12-25T07:00:00Z', 2000, { ship: m(75), tax: m(293.64) }),
   ].map(O.shrink);
   const r = last(all, 7), d = Object.fromEntries(r.bars.map((b) => [b.d, b.web]));
-  assert.deepEqual(d['2026-12-25'], { orders: 1, sales: Math.round(2000 - 1407.54) });
-  assert.deepEqual(d['2026-12-24'], { orders: 1, sales: 505 });
+  assert.deepEqual([d['2026-12-25'].orders, d['2026-12-25'].sales], [1, Math.round(2000 - 1407.54)]);
+  assert.deepEqual([r.now.all.placed, r.now.all.back], [3408, 1408], 'the breakdown: placed, less cancelled and returned');
+  assert.deepEqual([d['2026-12-24'].orders, d['2026-12-24'].sales], [1, 505]);
   assert.equal(r.now.all.orders, 3);
   assert.equal(r.now.all.sales, 2000);
   assert.equal(r.now.all.average, Math.round((505 + 902.54 + 2000 - 75 - 293.64) / 3));
@@ -34,19 +35,19 @@ test('a day starts at midnight in India, and today is held against yesterday up 
   assert.equal(r.before.all.sales, 40);
   assert.equal(r.bars.length, 24);
   assert.equal(r.bars[0].web.sales, 200);
-  assert.deepEqual([r.bars[18].was.sales, r.bars[19].was.sales], [40, 60], 'yesterday stays whole on the graph');
+  assert.deepEqual([r.bars[18].was.web.sales, r.bars[19].was.web.sales], [40, 60], 'yesterday stays whole on the graph');
   assert.deepEqual([r.bars[18].later, r.bars[19].later], [undefined, true], 'hours still to come are marked, not zero');
 });
 test('app orders are told apart, codes are grouped, no personal details are kept', () => {
-  const a = order('2026-12-26T05:00:00Z', 500, { customAttributes: [{ key: 'utm_source', value: 'maxsmile_app' }, { key: 'ipv4_address', value: '1.2.3.4' }], lineItems: { nodes: [{ title: 'Moon lamp', quantity: 2, product: { id: 'gid://shopify/Product/9' } }] } });
+  const a = order('2026-12-26T05:00:00Z', 500, { customAttributes: [{ key: 'utm_source', value: 'maxsmile_app' }, { key: 'ipv4_address', value: '1.2.3.4' }], lineItems: { nodes: [{ title: 'Moon lamp', quantity: 2, sum: m(450), product: { id: 'gid://shopify/Product/9' } }] } });
   const b = order('2026-12-26T05:10:00Z', 300, { discountCodes: ['APP50-36W4MUKP7P5B'] });
   const c = order('2026-12-26T05:20:00Z', 300, { discountCodes: ['GSF-SPD-QEJRWAJTP9'], customAttributes: [{ key: 'utm_source', value: 'facebook' }] });
   const all = [a, b, c].map(O.shrink);
-  assert.doesNotMatch(JSON.stringify(all), /1\.2\.3\.4|facebook|QEJR/);
+  assert.doesNotMatch(JSON.stringify(all), /1\.2\.3\.4|QEJR/);
   const r = last(all, 7);
   assert.deepEqual([r.now.app.orders, r.now.web.orders], [2, 1]);
   assert.deepEqual(r.codes.all.map((x) => x.name).sort(), ['App first order', 'Google Shopping price']);
-  assert.deepEqual(r.products.app, [{ id: 9, title: 'Moon lamp', n: 2, off: 0 }]);
+  assert.deepEqual(r.products.app, [{ id: 9, title: 'Moon lamp', n: 2, sum: 450 }]);
   assert.equal(O.codeName('BUY2GET15%OFF'), 'Buy 2, get 15% off');
   assert.equal(O.codeName('WELCOME10'), 'Other codes');
 });
@@ -63,7 +64,7 @@ test('both spellings of the first order offer are one line, and the discount for
   assert.deepEqual(last([{ t: Date.parse(at), s: 5, g: 5, a: 0, c: ['FIRSTORDER', 'FIRST ORDER'], p: [] }], 1).codes.all.map((x) => x.name), ['First order offer']);
 });
 test('totals kept for older days give the same answer as the orders themselves', () => {
-  const list = Array.from({ length: 400 }, (_, i) => { const at = new Date(Date.parse('2025-03-01T00:10:00Z') + i * 5.37 * 3600e3).toISOString(), app = i % 9 === 0; return order(at, 300 + i, { ship: m(50), discountCodes: i % 3 ? ['PrepaidDiscount'] : ['UPI'], off: m(i % 3 ? 75 : 110), paymentGatewayNames: ['PayU'], ...(app ? { customAttributes: [{ key: 'utm_source', value: 'maxsmile_app' }] } : {}), ...(i % 11 === 0 ? { cur: m(0), cancelledAt: new Date(Date.parse(at) + 40 * 3600e3).toISOString() } : {}), lineItems: { nodes: [{ title: 'P' + (i % 7), quantity: 1 + (i % 2), product: { id: 'gid://shopify/Product/' + (i % 7) } }] } }); }).map(O.shrink);
+  const list = Array.from({ length: 400 }, (_, i) => { const at = new Date(Date.parse('2025-03-01T00:10:00Z') + i * 5.37 * 3600e3).toISOString(), app = i % 9 === 0; return order(at, 300 + i, { ship: m(50), discountCodes: i % 3 ? ['PrepaidDiscount'] : ['UPI'], off: m(i % 3 ? 75 : 110), paymentGatewayNames: i % 2 ? ['PayU'] : i % 5 ? ['Cash on Delivery (COD)'] : ['Cash on Delivery (COD)', 'PayU'], got: m(i % 2 ? 300 + i : 0), due: m(i % 2 ? 0 : 300 + i), ...(app ? { customAttributes: [{ key: 'utm_source', value: 'maxsmile_app' }] } : {}), ...(i % 11 === 0 ? { cur: m(0), cancelledAt: new Date(Date.parse(at) + 40 * 3600e3).toISOString() } : {}), lineItems: { nodes: [{ title: 'P' + (i % 7), quantity: 1 + (i % 2), sum: m(120 + (i % 7)), product: { id: 'gid://shopify/Product/' + (i % 7) } }] } }); }).map(O.shrink);
   const hist = { days: {}, backs: {}, titles: {} };
   O.put(hist, list);
   for (const [a, b] of [['2025-03-14', '2025-03-14'], ['2025-03-10', '2025-04-09'], ['2025-03-03', '2025-05-29'], ['2025-01-01', '2025-12-31']]) assert.deepEqual(O.range([], a, b, NOW, hist), O.range(list, a, b, NOW), a);
@@ -116,4 +117,24 @@ test('the first run reads everything in the background, later runs only what cha
     o = O.overview(NOW + 201 * 864e5, { from: '2026-12-01', to: '2026-12-31' });
     assert.match(o.error, /boom/); assert.equal(o.asked.range.now.all.orders, 2);
   } finally { globalThis.fetch = real; }
+});
+
+test('paid online and cash on delivery come from how Shopify says the order was paid', () => {
+  const at = '2026-12-26T05:00:00Z', cod = ['Cash on Delivery (COD)'];
+  const all = [
+    order(at, 700, { paymentGatewayNames: ['PayU'], got: m(700), due: m(0) }), order(at, 500, { paymentGatewayNames: cod, got: m(0), due: m(500) }),
+    order(at, 1524, { paymentGatewayNames: [...cod, 'PayU'], got: m(99), due: m(1425) }), // a small part paid first stays a cash order
+    order(at, 400, { paymentGatewayNames: cod, got: m(400), due: m(0) }), order(at, 300, { paymentGatewayNames: cod, got: m(0), due: m(0), cur: m(0), cancelledAt: at }),
+  ].map(O.shrink);
+  assert.deepEqual(last(all, 1).pay.all, { online: { orders: 1, sales: 700, got: 700, due: 0 }, cod: { orders: 4, sales: 2724, got: 499, due: 1925, part: 1 } });
+  const hist = { days: {}, backs: {}, titles: {} }; O.put(hist, all); for (const d of Object.values(hist.days)) delete d.y;
+  assert.equal(O.range([], '2026-12-26', '2026-12-26', NOW, hist).pay, null, 'older totals that do not say how orders were paid are never guessed');
+});
+test('only the source and campaign of the visit are kept from an order', () => {
+  const url = (q) => order('2026-12-26T05:00:00Z', 1, { customAttributes: [{ key: 'landing_page_url', value: 'https://maxsmile.in/products/x?' + q }, { key: 'ipv4_address', value: '1.2.3.4' }] });
+  assert.equal(O.cameFrom(url('gclid=SECRET1&gad_campaignid=12345678')), '||#12345678|g');
+  assert.equal(O.cameFrom(url('utm_source=SR_facebook&utm_medium=paid&utm_campaign=New+Year%7CSale&fbclid=SECRET2')), 'sr_facebook|paid|New Year Sale|f');
+  assert.equal(O.cameFrom(url('utm_source=me@mail.com')), '|||');
+  assert.equal(O.cameFrom(order('2026-12-26T05:00:00Z', 1)), '|||x');
+  assert.doesNotMatch(JSON.stringify([url('gclid=SECRET1'), url('fbclid=SECRET2')].map(O.shrink)), /SECRET|1\.2\.3|landing/);
 });

@@ -20,12 +20,13 @@ const iso = (t) => new Date(t).toISOString().slice(0, 19) + 'Z';
 const amt = (x) => Number((x && x.shopMoney && x.shopMoney.amount) || 0);
 const r2 = (n) => Math.round(n * 100) / 100;
 
+const LINE = 'sum: discountedTotalSet(withCodeDiscounts:true) { shopMoney { amount } }';
 const F = `id createdAt updatedAt cancelledAt test discountCodes paymentGatewayNames customAttributes { key value }
   tot: totalPriceSet { shopMoney { amount } } cur: currentTotalPriceSet { shopMoney { amount } }
   ship: totalShippingPriceSet { shopMoney { amount } } tax: totalTaxSet { shopMoney { amount } } off: totalDiscountsSet { shopMoney { amount } }
-  refunds { createdAt }`;
-const Q = `query($q:String!,$after:String){ orders(first:50, after:$after, query:$q, sortKey:UPDATED_AT){ pageInfo{ hasNextPage endCursor } nodes { ${F} lineItems(first:6) { nodes { title quantity product { id } } } } } }`;
-const BULK = (q) => `{ orders(query:${JSON.stringify(q)}) { edges { node { ${F} lineItems { edges { node { title quantity product { id } } } } } } } }`;
+  got: totalReceivedSet { shopMoney { amount } } due: totalOutstandingSet { shopMoney { amount } } refunds { createdAt }`;
+const Q = `query($q:String!,$after:String){ orders(first:50, after:$after, query:$q, sortKey:UPDATED_AT){ pageInfo{ hasNextPage endCursor } nodes { ${F} lineItems(first:8) { nodes { title quantity ${LINE} product { id } } } } } }`;
+const BULK = (q) => `{ orders(query:${JSON.stringify(q)}) { edges { node { ${F} lineItems { edges { node { title quantity ${LINE} product { id } } } } } } } }`;
 
 // ----- offers in plain words -----
 export const NOTES = {
@@ -71,16 +72,35 @@ export function fromApp(o) {
   const src = (o.customAttributes || []).find((a) => a.key === 'utm_source');
   return (!!src && src.value === 'maxsmile_app') || (o.discountCodes || []).some((c) => /^APP50/i.test(c));
 }
+// How an order was paid, from Shopify's own payment names: 1 paid online, 2 a part online and the rest in
+// cash on delivery, 0 cash on delivery. A cash order stays a cash order after the cash has come in.
+export function payOf(o) {
+  const g = o.paymentGatewayNames || [], cash = g.some((x) => /cash|cod|manual/i.test(x)), online = g.some((x) => !/cash|cod|manual/i.test(x));
+  return online ? (cash ? 2 : 1) : 0;
+}
+// What brought the visit that ended in this order: 'source|medium|campaign|click', from the link the shopper
+// came in on. Only that. The link itself, click numbers and addresses on it are never kept.
+export function cameFrom(o) {
+  if (fromApp(o)) return 'app|||';
+  const at = Object.fromEntries((o.customAttributes || []).map((a) => [a.key, a.value || '']));
+  let q; try { q = new URL(at.landing_page_url || '', 'https://x').searchParams; } catch { q = new URLSearchParams(); }
+  const say = (k, n) => { const v = String(at[k] || q.get(k) || '').replace(/[|\s]+/g, ' ').trim(); return /@|\d{10}/.test(v) && k !== 'utm_campaign' ? '' : v.slice(0, n); };
+  const click = ['gclid', 'gbraid', 'wbraid', 'gad_source', 'gad_campaignid'].some((k) => q.has(k)) ? 'g' : q.has('fbclid') ? 'f' : q.has('msclkid') ? 'b' : at.landing_page_url ? '' : 'x';
+  const camp = say('utm_campaign', 90) || (/^\d{4,20}$/.test(q.get('gad_campaignid') || '') ? '#' + q.get('gad_campaignid') : '');
+  return [say('utm_source', 40).toLowerCase(), say('utm_medium', 30).toLowerCase(), camp.includes('@') ? '' : camp, click].join('|');
+}
 export function shrink(o) {
   const tot = amt(o.tot), back = r2(tot - amt(o.cur)), off = amt(o.off);
   const at = o.cancelledAt || (o.refunds && o.refunds.length ? o.refunds[o.refunds.length - 1].createdAt : null) || o.updatedAt;
+  const pay = payOf(o);
   const names = [...new Set((o.discountCodes || []).map(codeName))];
   return {
     t: Date.parse(o.createdAt), s: tot, g: r2(tot - amt(o.ship) - amt(o.tax)), a: fromApp(o) ? 1 : 0,
-    ...((o.paymentGatewayNames || []).some((g) => !/cash|cod|manual/i.test(g)) ? { o: 1 } : {}),
+    ...(pay ? { o: pay } : {}), r: amt(o.got), ...(amt(o.due) > 0 ? { d: amt(o.due) } : {}),
     ...(back > 0 ? { b: back, bt: Date.parse(at) } : {}),
+    u: cameFrom(o),
     c: names.map((n) => [n, r2(off / names.length)]),
-    p: ((o.lineItems && o.lineItems.nodes) || []).filter((l) => l.product).slice(0, 6).map((l) => [Number(l.product.id.split('/').pop()), l.quantity, l.title.slice(0, 90)]),
+    p: ((o.lineItems && o.lineItems.nodes) || []).filter((l) => l.product).slice(0, 8).map((l) => [Number(l.product.id.split('/').pop()), l.quantity, l.title.slice(0, 90), amt(l.sum)]),
   };
 }
 
@@ -146,7 +166,7 @@ let job = null, oldJob = null, again = 0;
 export const state = { error: '', old: '' };
 export function refresh(now = Date.now(), minAge = 4 * 60e3) {
   if (job) return job;
-  const db = loadOrders(), ok = db.v === 2 && db.done;
+  const db = loadOrders(), ok = db.v === 3 && db.done;
   if (ok && now - db.synced < minAge) { older(); return Promise.resolve(); }
   job = (async () => {
     const floor = dayStart(now) - (KEEP - 1) * DAY;
@@ -154,7 +174,7 @@ export function refresh(now = Date.now(), minAge = 4 * 60e3) {
       const hist = loadHistory();
       if (!hist.go || hist.go.floor !== floor) hist.go = { floor, at: now, op: '' }; // a restart picks up the same read
       const list = await read(floor, hist.go.at + 60e3, { get: () => hist.go.op, set: (v) => { hist.go.op = v; saveHistory(hist); } });
-      saveOrders({ v: 2, orders: Object.fromEntries(list), synced: hist.go.at, done: true, from: floor });
+      saveOrders({ v: 3, orders: Object.fromEntries(list), synced: hist.go.at, done: true, from: floor });
       delete hist.go;
       if (!hist.to) { hist.to = floor; hist.from = floor; saveHistory(hist); }
     } else { // what was placed, cancelled or returned since the last time
@@ -192,9 +212,11 @@ export function put(hist, list) {
     const d = dayOf(o.t), h = Math.floor((o.t - startOf(d)) / HOUR), x = hist.days[d] = hist.days[d] || { h: {}, c: {}, p: {} };
     const k = h + (o.a ? 'a' : ''), c = x.h[k] = x.h[k] || [0, 0, 0];
     c[0]++; c[1] = r2(c[1] + o.s); c[2] = r2(c[2] + o.g);
+    if (o.u != null) { const e = (x.u = x.u || {})[o.u] = x.u[o.u] || [0, 0]; e[0]++; e[1] = r2(e[1] + o.s); }
+    for (const side of o.a ? ['y', 'ya'] : ['y']) { const y = (x[side] = x[side] || {})[o.o || 0] = x[side][o.o || 0] || [0, 0, 0, 0]; y[0]++; y[1] = r2(y[1] + o.s); y[2] = r2(y[2] + (o.r || 0)); y[3] = r2(y[3] + (o.d || 0)); }
     if (o.b) { const bk = Math.floor(o.bt / HOUR) + (o.a ? 'a' : ''); hist.backs[bk] = r2((hist.backs[bk] || 0) + o.b); }
     for (const side of o.a ? ['c', 'ca'] : ['c']) for (const [n, off] of offers(o)) { const e = (x[side] = x[side] || {})[n] = x[side][n] || [0, 0]; e[0]++; e[1] = r2(e[1] + off); }
-    for (const side of o.a ? ['p', 'pa'] : ['p']) for (const [id, q, title] of o.p) { (x[side] = x[side] || {})[id] = (x[side][id] || 0) + q; hist.titles[id] = title; }
+    for (const side of o.a ? ['p', 'pa'] : ['p']) for (const [id, q, title, sum] of o.p) { const e = (x[side] = x[side] || {})[id] = x[side][id] || [0, 0]; e[0] += q; e[1] = r2(e[1] + (sum || 0)); hist.titles[id] = title; }
   }
 }
 // Everything before the 120 days, two weeks at a time, newest first, in the background. Stops at the store's first order.
@@ -208,6 +230,14 @@ export function older() {
       hist.first = n ? dayStart(Date.parse(n.createdAt)) : hist.to;
       saveHistory(hist);
     }
+    if (!hist.pay) { hist.pay = { at: hist.to, end: hist.from }; saveHistory(hist); }
+    while (hist.pay.at > hist.pay.end) { // totals kept before this did not say how orders were paid, or how much each product brought in
+      const from = Math.max(hist.pay.end, hist.pay.at - STEP * DAY), one = { days: {}, backs: {}, titles: {} };
+      put(one, (await read(from, hist.pay.at)).map((x) => x[1]));
+      for (const d in one.days) if (hist.days[d]) for (const k of ['y', 'ya', 'p', 'pa', 'u']) if (one.days[d][k]) hist.days[d][k] = one.days[d][k];
+      Object.assign(hist.titles, one.titles);
+      hist.pay.at = from; saveHistory(hist);
+    }
     while (hist.from > hist.first) {
       const from = Math.max(hist.first, hist.from - STEP * DAY);
       const list = await read(from, hist.from, { get: () => hist.op || '', set: (v) => { hist.op = v; saveHistory(hist); } });
@@ -220,10 +250,10 @@ export function older() {
   return oldJob;
 }
 
-const zero = () => ({ orders: 0, sales: 0, goods: 0 });
-const tidy = (x) => ({ orders: x.orders, sales: Math.round(x.sales), average: x.orders ? Math.round(x.goods / x.orders) : 0 });
-const slim = (x) => ({ orders: x.orders, sales: Math.round(x.sales) });
-const sum = (x) => ({ orders: x.app.orders + x.web.orders, sales: x.app.sales + x.web.sales, goods: x.app.goods + x.web.goods });
+const zero = () => ({ orders: 0, sales: 0, goods: 0, back: 0 });
+const tidy = (x) => ({ orders: x.orders, sales: Math.round(x.sales), placed: Math.round(x.sales + x.back), back: Math.round(x.back), average: x.orders ? Math.round(x.goods / x.orders) : 0 });
+const slim = (x) => ({ orders: x.orders, sales: Math.round(x.sales), avg: x.orders ? Math.round(x.goods / x.orders) : 0 });
+const sum = (x) => ({ orders: x.app.orders + x.web.orders, sales: x.app.sales + x.web.sales, goods: x.app.goods + x.web.goods, back: x.app.back + x.web.back });
 const top = (m, n) => [...m.values()].sort((a, b) => b.n - a.n || b.off - a.off || String(a.id || a.name).localeCompare(String(b.id || b.name))).slice(0, n);
 const EMPTY = { days: {}, backs: {}, titles: {} };
 
@@ -235,49 +265,61 @@ export function range(all, first, last, now, hist = EMPTY) {
   const cur = mk(), prev = mk();
   const by = days === 1 ? 'hour' : days <= 62 ? 'day' : days <= 190 ? 'week' : 'month';
   const bars = [], slot = new Map();
-  if (by === 'hour') for (let h = 0; h < 24; h++) bars.push({ h, ...mk(), was: zero() });
+  if (by === 'hour') for (let h = 0; h < 24; h++) bars.push({ h, ...mk(), was: mk() });
   else for (let i = 0; i < days; i++) {
     const d = dayOf(from + i * DAY), lastBar = bars[bars.length - 1];
-    if (by === 'day' || !lastBar || (by === 'week' ? i % 7 === 0 : d.slice(0, 7) !== lastBar.d.slice(0, 7))) bars.push({ d, e: d, ...mk(), was: zero() });
+    if (by === 'day' || !lastBar || (by === 'week' ? i % 7 === 0 : d.slice(0, 7) !== lastBar.d.slice(0, 7))) bars.push({ d, e: d, ...mk(), was: mk() });
     bars[bars.length - 1].e = d; slot.set(d, bars[bars.length - 1]);
   }
   const cell = (t) => (by === 'hour' ? bars[Math.floor((t - from) / HOUR)] : slot.get(dayOf(t)));
-  const plus = (t, w, n, s, g) => {
-    if (t >= from && t < to) for (const x of [cur, cell(t)]) { x[w].orders += n; x[w].sales += s; x[w].goods += g; }
+  const plus = (t, w, n, s, g, b = 0) => {
+    if (t >= from && t < to) for (const x of [cur, cell(t)]) { x[w].orders += n; x[w].sales += s; x[w].goods += g; x[w].back += b; }
     else if (t >= from - back && t < from) { // the days before: whole on the graph, up to the same time in the totals
-      const c = cell(t + back).was; c.orders += n; c.sales += s; c.goods += g;
-      if (t < to - back) { prev[w].orders += n; prev[w].sales += s; prev[w].goods += g; }
+      const c = cell(t + back).was[w]; c.orders += n; c.sales += s; c.goods += g;
+      if (t < to - back) { prev[w].orders += n; prev[w].sales += s; prev[w].goods += g; prev[w].back += b; }
     }
   };
-  const codes = { app: new Map(), all: new Map() }, prods = { app: new Map(), all: new Map() };
+  const codes = { app: new Map(), web: new Map(), all: new Map() }, prods = { app: new Map(), web: new Map(), all: new Map() };
+  let sums = true; // false while some days in the range do not say yet what each product brought in
   const code = (s, n, c, off) => { const e = codes[s].get(n) || { name: n, note: NOTES[n] || '', n: 0, off: 0 }; e.n += c; e.off += off; codes[s].set(n, e); };
-  const prod = (s, id, q, title) => { const e = prods[s].get(id) || { id, title, n: 0, off: 0 }; e.n += q; prods[s].set(id, e); };
-  const offers = offersOf(all);
+  const prod = (s, id, q, title, sum) => { if (sum == null) sums = false; const e = prods[s].get(id) || { id, title, n: 0, off: 0 }; e.n += q; e.off += sum || 0; prods[s].set(id, e); };
+  const offers = offersOf(all), pay = { app: [], web: [], all: [] }; let payKnown = true;
+  for (const s in pay) for (let k = 0; k < 3; k++) pay[s].push([0, 0, 0, 0]);
+  const paid = (s, k, y, m = 1) => { for (let i = 0; i < 4; i++) pay[s][k][i] += m * (y[i] || 0); };
   for (const o of all) {
     const w = o.a ? 'app' : 'web';
     plus(o.t, w, 1, o.s, o.g);
-    if (o.b) plus(o.bt, w, 0, -o.b, 0);
+    if (o.b) plus(o.bt, w, 0, -o.b, 0, o.b);
     if (o.t < from || o.t >= to) continue;
-    for (const s of o.a ? ['app', 'all'] : ['all']) { for (const [n, off] of offers(o)) code(s, n, 1, off); for (const [id, q, title] of o.p) prod(s, id, q, title); }
+    for (const s of [w, 'all']) paid(s, o.o || 0, [1, o.s, o.r, o.d]);
+    for (const s of [w, 'all']) { for (const [n, off] of offers(o)) code(s, n, 1, off); for (const [id, q, title, sum] of o.p) prod(s, id, q, title, sum); }
   }
   for (let t = from - back; t < to; t += DAY) {
     const x = hist.days[dayOf(t)];
     if (!x) continue;
     for (const [k, [n, s, g]] of Object.entries(x.h)) plus(t + parseInt(k, 10) * HOUR, k.endsWith('a') ? 'app' : 'web', n, s, g);
     if (t < from) continue;
-    for (const [s, c, p] of [['all', x.c, x.p], ['app', x.ca, x.pa]]) {
-      for (const [n, [q, off]] of Object.entries(c || {})) code(s, n, q, off);
-      for (const [id, q] of Object.entries(p || {})) prod(s, Number(id), q, hist.titles[id]);
+    if (!x.y) payKnown = false;
+    for (const [s, y, m] of [['all', x.y, 1], ['web', x.y, 1], ['app', x.ya, 1], ['web', x.ya, -1]]) for (const k in y || {}) paid(s, k, y[k], m);
+    for (const [s, c, p, m] of [['all', x.c, x.p, 1], ['web', x.c, x.p, 1], ['app', x.ca, x.pa, 1], ['web', x.ca, x.pa, -1]]) {
+      for (const [n, [q, off]] of Object.entries(c || {})) code(s, n, m * q, m * off);
+      for (const [id, v] of Object.entries(p || {})) { const [q, sum] = Array.isArray(v) ? v : [v]; prod(s, Number(id), m * q, hist.titles[id], sum == null ? null : m * sum); }
     }
   }
-  for (const [k, b] of Object.entries(hist.backs)) plus(parseInt(k, 10) * HOUR, k.endsWith('a') ? 'app' : 'web', 0, -b, 0);
-  const offs = (m) => top(m, 6).map((x) => ({ ...x, off: Math.round(x.off) }));
+  for (const [k, b] of Object.entries(hist.backs)) plus(parseInt(k, 10) * HOUR, k.endsWith('a') ? 'app' : 'web', 0, -b, 0, b);
+  const offs = (m, k) => top(new Map([...m].filter(([, x]) => x.n > 0)), k).map((x) => ({ ...x, off: Math.round(x.off) }));
+  const goods = (m) => offs(m, 50).map(({ off, ...x }) => ({ ...x, sum: sums ? off : null }));
+  // Orders as they were placed. `got` is what Shopify shows as received, `due` what is still to come;
+  // `part` is how many of the cash orders paid something online first.
+  const some = (...l) => { const t = (i) => Math.round(l.reduce((n, x) => n + x[i], 0)); return { orders: t(0), sales: t(1), got: t(2), due: t(3) }; };
+  const paidAs = (p) => ({ online: some(p[1]), cod: { ...some(p[0], p[2]), part: Math.round(p[2][0]) } });
   return {
     from: first, to: last, days, by,
+    pay: payKnown ? { app: paidAs(pay.app), web: paidAs(pay.web), all: paidAs(pay.all) } : null,
     now: { app: tidy(cur.app), web: tidy(cur.web), all: tidy(sum(cur)) }, before: { app: tidy(prev.app), web: tidy(prev.web), all: tidy(sum(prev)) },
     // `later` marks hours and days that have not come yet, so a graph can leave them empty instead of drawing zero.
-    bars: bars.map(({ h, d, e, app, web, was }) => ({ ...(d ? { d, ...(e !== d ? { e } : {}) } : { h }), app: slim(app), web: slim(web), avg: tidy(sum({ app, web })).average, was: { ...slim(was), avg: tidy(was).average }, ...((d ? startOf(d) : from + h * HOUR) > now ? { later: true } : {}) })),
-    codes: { app: offs(codes.app), all: offs(codes.all) }, products: { app: top(prods.app, 5), all: top(prods.all, 5) },
+    bars: bars.map(({ h, d, e, app, web, was }) => ({ ...(d ? { d, ...(e !== d ? { e } : {}) } : { h }), app: slim(app), web: slim(web), avg: tidy(sum({ app, web })).average, was: { app: slim(was.app), web: slim(was.web), avg: tidy(sum(was)).average }, ...((d ? startOf(d) : from + h * HOUR) > now ? { later: true } : {}) })),
+    codes: { app: offs(codes.app, 12), web: offs(codes.web, 12), all: offs(codes.all, 12) }, products: { app: goods(prods.app), web: goods(prods.web), all: goods(prods.all) },
   };
 }
 
@@ -289,7 +331,7 @@ export function overview(now = Date.now(), ask = null) {
   const make = (first, last) => {
     const from = startOf(first), len = startOf(last) - from + DAY;
     if (from < covered) return null;
-    const r = range(all, first, last, now, db.v === 2 ? hist : EMPTY);
+    const r = range(all, first, last, now, db.v >= 2 ? hist : EMPTY);
     if (from - len < Math.max(covered, hist.first || 0)) r.before = null; // nothing whole to compare with
     return r;
   };

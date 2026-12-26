@@ -1,5 +1,5 @@
 'use strict';
-// The Overview's drawings: a line graph of these days against the days before, and a round chart.
+// The Overview's drawings: a bar graph of these days, and a round chart.
 const svg = (tag, attrs = {}, ...kids) => {
   const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
   for (const [k, v] of Object.entries(attrs)) if (v != null && v !== false) e.setAttribute(k, v);
@@ -16,7 +16,7 @@ function scale(max, lines) {
   return out;
 }
 
-// bars: the range's points. parts: [{ cls, of }] stacked from the bottom, each an area with a line on top.
+// bars: the range's points. parts: [{ cls, of }] stacked from the bottom, as one bar.
 // was: the same day or hour in the days before. tip(b) gives the lines of the little card.
 function graph({ bars, parts, was, height, lines = 4, cur = '₹', label, name, tip, title, plain }) {
   const box = h('div', { class: 'graph' + (plain ? ' plain' : ''), tabindex: '0', role: 'img', 'aria-label': title + '. Use the arrow keys to read each point.' });
@@ -27,45 +27,32 @@ function graph({ bars, parts, was, height, lines = 4, cur = '₹', label, name, 
   const ticks = scale(Math.max(1, ...past.map(total), ...(was ? bars.map(was) : [])), lines), topV = ticks[ticks.length - 1];
   function draw() {
     const w = box.clientWidth; if (!w || w === wide) return; wide = w;
-    const L = plain ? 0 : 46, B = plain ? 0 : 26, T = 8, H = height, iw = w - L - 10, ih = H - T - B;
-    X = (i) => L + (n === 1 ? iw / 2 : (i / (n - 1)) * iw);
-    const Y = (v) => T + ih - (Math.max(0, v) / topV) * ih;
-    // A point with nothing to say (null) breaks the line instead of dropping it to zero.
-    const path = (list, of) => list.map((b, i) => (of(b) == null ? '' : `${i && of(list[i - 1]) != null ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(of(b)).toFixed(1)}`)).join('');
-    const lone = (list, of, cls) => list.forEach((b, i) => { if (of(b) != null && (!i || of(list[i - 1]) == null) && (i === list.length - 1 || of(list[i + 1]) == null)) kids.push(svg('circle', { class: cls, cx: X(i), cy: Y(of(b)), r: 2.6 })); });
-    const kids = [];
-    if (!plain) for (const t of ticks) kids.push(svg('line', { class: t ? 'gl' : 'gl base', x1: L, x2: w, y1: Y(t), y2: Y(t) }), svg('text', { class: 'gy', x: 0, y: Y(t) + 4 }, kilo(t, cur)));
-    if (was) { kids.push(svg('path', { class: 'gw', d: path(bars, was) })); lone(bars, was, 'gwo'); }
-    let under = () => 0; const over = []; // the lowest line is drawn last, so an empty layer above never covers it
-    parts.forEach((p) => {
-      const low = under, high = (b) => (p.of(b) == null ? null : low(b) + Math.max(0, p.of(b))); under = high;
-      if (!past.some((b) => p.of(b) > 0)) return;
-      const back = past.map((b, i) => [i, b]).reverse().map(([i, b]) => `L${X(i).toFixed(1)} ${Y(low(b)).toFixed(1)}`).join('');
-      if (past.length > 1 && p.cls !== 'one') kids.push(svg('path', { class: 'ga ' + p.cls, d: path(past, high) + back + 'Z' }));
-      let i = past.length - 1; while (i > 0 && high(past[i]) == null) i--;
-      const mine = [past.length > 1 && svg('path', { class: 'gln ' + p.cls, d: path(past, high) }), svg('circle', { class: 'gd ' + p.cls, cx: X(i), cy: Y(high(past[i])), r: past.length > 1 ? 3.5 : 5 })];
-      const keep = kids.length; lone(past, high, 'gdo ' + p.cls); mine.push(...kids.splice(keep));
-      over.unshift(...mine);
-    });
-    kids.push(...over);
+    const L = plain ? 0 : 50, B = plain ? 0 : 26, T = 8, H = height, iw = w - L - 10, ih = H - T - B;
+    const slot = iw / n, bw = Math.max(1.5, Math.min(slot * 0.86, 44));
+    X = (i) => L + slot * (i + 0.5);
+    const Y = (v) => T + ih - (Math.max(0, v) / topV) * ih, kids = [];
+    if (!plain) ticks.forEach((t, i) => { kids.push(svg('line', { class: t ? 'gl' : 'gl base', x1: L, x2: w, y1: Y(t), y2: Y(t) })); if (t) kids.push(svg('text', { class: 'gy', x: 0, y: Y(t) + 4 }, kilo(t, cur))); });
+    if (!plain) for (let i = 0; i <= n; i += Math.ceil(n / 62)) kids.push(svg('line', { class: 'gl base', x1: L + slot * i, x2: L + slot * i, y1: Y(0), y2: Y(0) + 4 }));
+    bars.forEach((b, i) => { if (b.later) return; let v = 0; const g = svg('g', { class: 'gb', 'data-i': i }); for (const p of parts) { const x = Math.max(0, p.of(b) || 0); if (!x) continue; g.append(svg('rect', { class: 'gr ' + p.cls, x: (X(i) - bw / 2).toFixed(1), width: bw.toFixed(1), y: Y(v + x).toFixed(1), height: Math.max(1, Y(v) - Y(v + x)).toFixed(1) })); v += x; } kids.push(g); });
+    if (was) kids.push(svg('path', { class: 'gw', d: bars.map((b, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(was(b) || 0).toFixed(1)}`).join('') }));
     if (!plain) {
-      const names = bars.map((b, i) => label(b, i, n)), fit = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 74))));
+      const names = bars.map((b, i) => label(b, i, n)), fit = Math.max(1, Math.ceil(n / Math.max(2, Math.min(7, Math.floor(iw / 82)))));
       const step = bars[0] && bars[0].h != null ? (w < 480 ? 6 : 3) : fit;
-      bars.forEach((b, i) => { if (i % step || (i > n - 1 - step * 0.6 && i !== n - 1)) return; kids.push(svg('text', { class: 'gx', x: X(i), y: H - 6, 'text-anchor': i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle' }, names[i])); });
+      bars.forEach((b, i) => { if (i % step || (i > n - 1 - step * 0.6 && i !== n - 1)) return; kids.push(svg('text', { class: 'gx', x: X(i), y: H - 5, 'text-anchor': i === 0 && slot < 44 ? 'start' : i === n - 1 && slot < 44 ? 'end' : 'middle' }, names[i])); });
     }
-    kids.push(svg('line', { class: 'gc', y1: T, y2: H - B, x1: -9, x2: -9 }));
     const pic = svg('svg', { width: w, height: H, 'aria-hidden': 'true' }, kids), old = box.querySelector('svg');
     if (old) old.replaceWith(pic); else box.prepend(pic);
   }
+  const light = (i) => { box.classList.toggle('hot', i >= 0); for (const e of box.querySelectorAll('.gb')) e.classList.toggle('on', +e.dataset.i === i); };
   function show(i) {
     on = Math.max(0, Math.min(n - 1, i)); const b = bars[on], x = X(on);
-    const c = box.querySelector('.gc'); c.setAttribute('x1', x); c.setAttribute('x2', x); c.classList.add('on');
+    light(on);
     card.replaceChildren(...tip(b)); card.hidden = false;
     const half = card.offsetWidth / 2;
     card.style.left = Math.min(Math.max(x, half), wide - half) + 'px';
     say.textContent = card.innerText;
   }
-  const hide = () => { on = -1; card.hidden = true; const c = box.querySelector('.gc'); if (c) c.classList.remove('on'); };
+  const hide = () => { on = -1; card.hidden = true; light(-1); };
   const near = (e) => { const x = e.clientX - box.getBoundingClientRect().left; let best = 0; for (let i = 1; i < n; i++) if (Math.abs(X(i) - x) < Math.abs(X(best) - x)) best = i; return best; };
   box.addEventListener('pointermove', (e) => show(near(e)));
   box.addEventListener('pointerdown', (e) => show(near(e)));
@@ -79,8 +66,8 @@ function graph({ bars, parts, was, height, lines = 4, cur = '₹', label, name, 
 
 // A ring. items: [{ cls, value }]; the middle says the total. Exact numbers always stand beside it.
 function ring(items, middle, under, title) {
-  const R = 54, C = 2 * Math.PI * R, sum = items.reduce((s, x) => s + x.value, 0), many = items.filter((x) => x.value > 0).length;
-  const gap = many > 1 ? 2.5 : 0; let at0 = 0;
+  const R = 55, C = 2 * Math.PI * R, sum = items.reduce((s, x) => s + x.value, 0), many = items.filter((x) => x.value > 0).length;
+  const gap = many > 1 ? 2.2 : 0; let at0 = 0;
   const s = svg('svg', { viewBox: '0 0 140 140', class: 'ring', role: 'img', 'aria-label': title }, svg('circle', { class: 'rb', cx: 70, cy: 70, r: R }),
     sum > 0 ? items.filter((x) => x.value > 0).map((x) => { const len = (x.value / sum) * C, e = svg('circle', { class: 'rs ' + x.cls, cx: 70, cy: 70, r: R, 'stroke-dasharray': `${Math.max(1, len - gap)} ${C}`, 'stroke-dashoffset': -at0 - gap / 2, transform: 'rotate(-90 70 70)' }); at0 += len; return e; }) : null,
     svg('text', { class: 'rt', x: 70, y: 69, 'text-anchor': 'middle' }, middle), svg('text', { class: 'ru', x: 70, y: 86, 'text-anchor': 'middle' }, under));

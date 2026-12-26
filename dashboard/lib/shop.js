@@ -134,7 +134,7 @@ export async function productByHandle(handle) {
 // Pictures for the best sellers on the Overview, remembered so each one is asked for once.
 const photos = new Map();
 export async function productPhotos(ids) {
-  const miss = [...new Set(ids)].filter((i) => !photos.has(i)).slice(0, 60);
+  const miss = [...new Set(ids)].filter((i) => !photos.has(i)).slice(0, 200);
   if (miss.length) {
     const d = await admin('query($i:[ID!]!){ nodes(ids:$i){ ... on Product { id handle featuredMedia { preview { image { url } } } } } }', { i: miss.map((i) => `gid://shopify/Product/${i}`) });
     miss.forEach((id, n) => { const p = d.nodes[n]; photos.set(id, p ? { handle: p.handle, img: (p.featuredMedia && p.featuredMedia.preview && p.featuredMedia.preview.image && p.featuredMedia.preview.image.url) || '' } : { handle: '', img: '' }); });

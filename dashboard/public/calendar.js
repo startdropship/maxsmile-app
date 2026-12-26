@@ -7,20 +7,26 @@ const mEnd = (m) => dAdd(mAdd(m, 1) + '-01', -1);
 const dText = (d, year = true) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-IN', { timeZone: 'UTC', day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) });
 const rangeText = (a, b) => (a === b ? dText(a) : `${dText(a, a.slice(0, 4) !== b.slice(0, 4))} to ${dText(b)}`);
 
+// The ranges people ask for by name.
+const calQuick = (today, min) => { const lo = min || '2020-01-01', m = today.slice(0, 7); return [
+    ['Today', today, today],
+    ['Yesterday', dAdd(today, -1), dAdd(today, -1)],
+    ['Last 7 days', dAdd(today, -6), today],
+    ['Last 28 days', dAdd(today, -27), today],
+    ['This month', m + '-01', today],
+    ['Last month', mAdd(m, -1) + '-01', mEnd(mAdd(m, -1))],
+    ['Last 90 days', dAdd(today, -89), today],
+    ['This year', today.slice(0, 4) + '-01-01', today],
+    ['Last year', (today.slice(0, 4) - 1) + '-01-01', (today.slice(0, 4) - 1) + '-12-31'],
+    ['Since the start', lo, today],
+  ].filter((q) => q[2] >= lo).map(([t, a, b]) => [t, a < lo ? lo : a, b]); };
+
 function calendar({ from, to, min, today, done, close }) {
   let a = from || '', b = to || '', half = false, hover = '', right = (b || today).slice(0, 7);
   const lo = min || '2020-01-01', loM = lo.slice(0, 7), hiM = today.slice(0, 7);
   const clamp = (x, y) => [x < lo ? lo : x, y > today ? today : y];
   const box = h('div', { class: 'cal', role: 'dialog', 'aria-label': 'Pick dates' });
-  const quick = [
-    ['Yesterday', dAdd(today, -1), dAdd(today, -1)],
-    ['This month', hiM + '-01', today],
-    ['Last month', mAdd(hiM, -1) + '-01', mEnd(mAdd(hiM, -1))],
-    ['Last 90 days', dAdd(today, -89), today],
-    ['This year', today.slice(0, 4) + '-01-01', today],
-    ['Last year', (today.slice(0, 4) - 1) + '-01-01', (today.slice(0, 4) - 1) + '-12-31'],
-    ['Since the start', lo, today],
-  ].filter((q) => q[2] >= lo);
+  const quick = calQuick(today, lo).map(([t, x, y]) => [t, x, y]);
   const tap = (d) => {
     if (!half) { a = b = d; half = true; } else { [a, b] = [a, d].sort(); half = false; }
     hover = ''; draw(d);

@@ -122,7 +122,7 @@ const routes = {
     await Promise.race([orders.refresh(), sleep(7000)]);
     const q = new URL(req.url, 'http://x').searchParams;
     const o = orders.overview(Date.now(), q.has('from') ? { from: q.get('from'), to: q.get('to') || q.get('from') } : null);
-    const lists = [...Object.values(o.ranges), o.asked && o.asked.range].filter(Boolean).flatMap((r) => [...r.products.app, ...r.products.all]);
+    const lists = [...Object.values(o.ranges), o.asked && o.asked.range].filter(Boolean).flatMap((r) => Object.values(r.products).flat());
     const ph = await shop.productPhotos(lists.map((x) => x.id)).catch(() => ({}));
     for (const x of lists) Object.assign(x, ph[x.id] || {});
     return { ...o, busy: orders.busy(), errors: data.appErrors() };
