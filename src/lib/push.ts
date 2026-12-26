@@ -40,7 +40,7 @@ export function startPush(): void {
   if (!n) return;
   try {
     n.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }) });
-    if (Platform.OS === 'android') void n.setNotificationChannelAsync('orders', { name: 'Order updates', importance: n.AndroidImportance.HIGH }).catch(() => {});
+    if (Platform.OS === 'android') void Promise.resolve().then(() => n.setNotificationChannelAsync('orders', { name: 'Order updates', importance: n.AndroidImportance.HIGH })).catch(() => undefined);
   } catch {}
 }
 

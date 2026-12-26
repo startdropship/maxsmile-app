@@ -32,10 +32,16 @@ function mod(): FA | null {
     const m = require('@react-native-firebase/analytics');
     const get = (m && (m.getAnalytics || (m.default && m.default.getAnalytics))) as undefined | (() => unknown);
     const inst = (get ? get() : m.default()) as Record<string, (...a: unknown[]) => Promise<void>>;
-    const call = (fn: string, ...a: unknown[]) => {
-      // The modular API (logEvent(analytics, name, params)) where it exists, else the older one.
-      const f = m[fn] as undefined | ((...b: unknown[]) => Promise<void>);
-      return f ? f(inst, ...a) : inst[fn](...a);
+    // Always a promise and never a throw: some Firebase calls return nothing, and an analytics
+    // problem must never close the app.
+    const call = (fn: string, ...a: unknown[]): Promise<void> => {
+      try {
+        const f = m[fn] as undefined | ((...b: unknown[]) => unknown);
+        const r = f ? f(inst, ...a) : inst[fn](...a);
+        return Promise.resolve(r as void).catch(() => undefined);
+      } catch {
+        return Promise.resolve();
+      }
     };
     fa = {
       logEvent: (n, p) => call('logEvent', n, p),
@@ -98,15 +104,23 @@ export function cleanEvent(name: string, p: unknown): Params | null {
 }
 
 export function track(name: string, params?: unknown): void {
-  const p = cleanEvent(name, params);
-  const m = mod();
-  if (!p || !m) return;
-  m.logEvent(name, p).catch(() => {});
+  try {
+    const p = cleanEvent(name, params);
+    const m = mod();
+    if (!p || !m) return;
+    void Promise.resolve().then(() => m.logEvent(name, p)).catch(() => undefined);
+  } catch {
+    // analytics must never close the app
+  }
 }
 
 export function trackAppOpen(): void {
-  const m = mod();
-  if (m) m.logAppOpen().catch(() => {});
+  try {
+    const m = mod();
+    if (m) void Promise.resolve().then(() => m.logAppOpen()).catch(() => undefined);
+  } catch {
+    // never closes the app
+  }
 }
 
 // The last checkout started, so the purchase can carry the same items, total and offer.
