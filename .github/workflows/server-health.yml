@@ -1,0 +1,21 @@
+# Asks the sign-in server's own setup check (which settings are filled in, never their values),
+# optionally with check=store or check=orders. Read only.
+name: Sign-in server health
+on:
+  workflow_dispatch:
+    inputs:
+      check:
+        description: "'', store or orders"
+        default: orders
+permissions:
+  contents: read
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          CHECK: ${{ inputs.check }}
+        run: |
+          case "$CHECK" in ''|store|orders) ;; *) echo "check must be empty, store or orders"; exit 1;; esac
+          curl -s --max-time 60 "https://maxsmile-app-server.vercel.app/api/health${CHECK:+?check=$CHECK}"; echo
