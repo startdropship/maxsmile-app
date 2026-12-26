@@ -35,6 +35,7 @@
         return;
       }
       if (key === 'hero') {
+        var all = true; try { all = curTheme() === 'default'; } catch (e) {} // only the All tab has the two rows the team picks
         var bns = b.querySelector('#bns');
         if (bns) {
           [].slice.call(bns.children).forEach(function (c, i) {
@@ -44,7 +45,7 @@
             list.push({ id: 'bn:' + i, key: 'hero', bn: true, own: own, bid: own ? ((window.__bnL || [])[+c.getAttribute('data-sbn')] || {}).id || '' : '', title: txt(h) || txt(p) || 'Picture banner', sub: h ? txt(p) : '', cta: txt(cta), imgs: pics([c], 3), handles: pk.map(function (q) { return (window.__VID && __VID[q] && __VID[q].h) || P[q].h || ''; }), bg: getComputedStyle(c).backgroundImage, link: c.getAttribute('data-p') || c.getAttribute('data-go') || c.getAttribute('data-cat') || '' });
           });
         }
-        els.filter(function (x) { return x.id !== 'bns' && !x.classList.contains('dots') && x.querySelector('h4'); }).forEach(function (x, i) { add('row:' + i, 'hero', [x], txt(x.querySelector('h4')), { ri: i }); });
+        els.filter(function (x) { return x.id !== 'bns' && !x.classList.contains('dots') && x.querySelector('h4'); }).forEach(function (x, i) { add((all ? 'row:' : 'x:') + i, 'hero', [x], txt(x.querySelector('h4'))); });
         return;
       }
       var hs = els.map(function (x) { return txt(x.querySelector('h4')) || ''; }).filter(Boolean);

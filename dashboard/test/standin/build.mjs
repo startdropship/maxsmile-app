@@ -17,4 +17,7 @@ fs.writeFileSync(path.join(out, 'index.html'), fs.readFileSync(path.join(here, '
 // m.html?a=<steps>&b=<steps>&c=<steps> shows the page at phone width, three times.
 fs.writeFileSync(path.join(out, 'm.html'), `<!doctype html><meta name="robots" content="noindex"><title>Phone sizes</title><body style="margin:0;display:flex;gap:18px;background:#777;padding:10px"><script src="m.js"></script></body>`);
 fs.writeFileSync(path.join(out, 'm.js'), `const q=new URLSearchParams(location.search);for(const k of 'abc'){if(!q.has(k))continue;const f=document.createElement('iframe');f.src='index.html?do='+encodeURIComponent(q.get(k));f.style.cssText='width:390px;height:844px;border:0;flex:none';document.body.append(f)}`);
+// g.html?a=<steps>&b=..&c=..&d=.. shows four computer screens at once, half size.
+fs.writeFileSync(path.join(out, 'g.html'), `<!doctype html><meta name="robots" content="noindex"><title>Computer sizes</title><body style="margin:0;background:#777"><script src="g.js"></script></body>`);
+fs.writeFileSync(path.join(out, 'g.js'), `const q=new URLSearchParams(location.search);let n=0;for(const k of 'abcd'){if(!q.has(k))continue;const f=document.createElement('iframe'),v=q.get(k);f.src='index.html'+(v[0]==='#'?v:'?do='+encodeURIComponent(v));f.style.cssText='position:absolute;width:1280px;height:800px;border:0;transform-origin:0 0;transform:scale(.555);left:'+(n%2)*720+'px;top:'+(n>>1)*450+'px';n++;document.body.append(f)}`);
 console.log(out);

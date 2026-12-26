@@ -307,6 +307,7 @@ function panel() {
   if (id === 'cats') return catsPanel();
   if (id === 'season') return ['Season picks', strip3(blk('season')), say('This block changes by itself with the festival or season. The app now has the ', h('b', {}, U.theme.n || 'Everyday'), ' look.'), btn('Change the look of the app', () => go('look'))];
   if (id.startsWith('row:')) return rowPanel(+id.slice(4));
+  if (id.startsWith('x:')) { const b = blk(id); return [b ? b.title : 'Row', strip3(b), say(`This row belongs to the ${U.theme.n} look. The app picks its products by itself, so there is nothing to choose here.`), btn('Change the Bestsellers row', () => pick('row:0'))]; }
   if (id.startsWith('bn:')) return autoPanel(blk(id));
   if (id.startsWith('s:')) return partPanel(id.slice(2));
   return ['What do you want to change?',
