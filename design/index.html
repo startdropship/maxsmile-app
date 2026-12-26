@@ -63,7 +63,7 @@ img{display:block}
 .banners{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;padding:14px 16px 4px;scrollbar-width:none}
 .bn{scroll-snap-align:center;flex:none;width:338px;height:172px;border-radius:22px;position:relative;overflow:hidden;padding:18px;display:flex;flex-direction:column;justify-content:space-between}
 .bn h3{margin:0;font-size:24px;line-height:1.05;font-weight:800;max-width:170px;letter-spacing:-.01em}
-.bn p{margin:6px 0 0;font-size:12.5px;max-width:160px;opacity:.9}.bn.th h3{max-width:166px}.bn.th p{max-width:156px}
+.bn p{margin:6px 0 0;font-size:12.5px;max-width:160px;opacity:.9}.bn.th h3{max-width:166px}.bn.th p{max-width:156px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .bn .cta{align-self:flex-start;background:#fff;color:#18141d;font-weight:700;font-size:12.5px;padding:7px 12px;border-radius:999px}
 .bn .ph{position:absolute;border-radius:16px;object-fit:cover;box-shadow:0 10px 24px rgba(0,0,0,.25);border:3px solid #fff}
 .dots{display:flex;justify-content:center;gap:5px;padding:6px 0 2px}
@@ -995,10 +995,10 @@ const TH={
  newyear:{n:"New Year",mo:"burst",pal:["#14123a","#0b0a24","#f5f3fb","#ece9fb","#f2c14e","#221f55","#f6e3b0","#2d2a6e","#0b0a24"],hero:"New year, new setup",so:"New Year picks are here",b3:["Fresh start kitchen","Juicer and peeler for the new routine",["juicer","peeler"]],deal:"New Year countdown deals",grid:"Start the year organised",gk:["stand","hooks","vacuum","mount","juicer","crack"],badge:"New year"},
  shivratri:{n:"Maha Shivratri",mo:"trishul",pal:["#2f3a8f", "#232c6e", "#f6f7fb", "#e8ebf8", "#ff9f1c", "#232c6e", "#fff1dc", "#5b2a86", "#181f52"],hero:"Maha Shivratri puja picks",so:"Maha Shivratri picks are here",b3:["Jagran night", "Diyas and lamps for the long night", ["waterdiya", "lotuslights"]],deal:"Shivratri deals",grid:"Puja and jagran picks",badge:"Shivratri"},
  womensday:{n:"Women's Day",mo:"venus",pal:["#8e24aa", "#6a1b84", "#fbf5fd", "#f3e3f8", "#ff8a65", "#6a1b84", "#ffe9e1", "#c2185b", "#4a125c"],hero:"Women's Day gift shop",so:"Women's Day picks are here",b3:["Time for herself", "Hair oil and hot comb for her routine", ["hairoil", "comb"]],deal:"Women's Day deals",grid:"Gifts she will use",badge:"For her"},
- chaitra:{n:"Chaitra Navratri, Gudi Padwa and Ugadi",sn:"Navratri",mo:"kalash",pal:["#c2410c", "#9a3412", "#fffaf2", "#ffedd5", "#facc15", "#9a3412", "#fef3c7", "#15803d", "#6b2410"],hero:"New year puja picks",so:"Navratri, Gudi Padwa and Ugadi picks are here",b3:["Welcome the new year home", "Diyas and lights for the puja", ["diya", "lotuslights"]],deal:"Navratri deals",grid:"Puja and festive kitchen",badge:"Navratri"},
+ chaitra:{n:"Chaitra Navratri, Gudi Padwa and Ugadi",sn:"Navratri",mo:"kalash",pal:["#c2410c", "#9a3412", "#fffaf2", "#ffedd5", "#facc15", "#9a3412", "#fef3c7", "#15803d", "#6b2410"],hero:"New year puja picks",so:"Navratri, Gudi Padwa and Ugadi picks are here",b3:["Fresh start picks", "Diyas and lights for the puja", ["diya", "lotuslights"]],deal:"Navratri deals",grid:"Puja and festive kitchen",badge:"Navratri"},
  baisakhi:{n:"Baisakhi",mo:"wheat",pal:["#b45309", "#8a3f07", "#fffbeb", "#fef3c7", "#f59e0b", "#8a3f07", "#fde68a", "#166534", "#5c2a05"],hero:"Baisakhi harvest sale",so:"Baisakhi picks are here",b3:["Harvest feast", "Tandoor and barbecue for the celebration", ["tandoor", "bbq"]],deal:"Baisakhi deals",grid:"Feast and summer picks",badge:"Baisakhi"},
  birthday:{n:"MaxSmile Birthday",mo:"cake",pal:["#ca0914", "#9b0710", "#fff7f5", "#ffe4e1", "#ffc531", "#9b0710", "#fff3c4", "#7b1fa2", "#6b050b"],hero:"MaxSmile Birthday sale",so:"Birthday sale picks are here",b3:["Our bestsellers", "The picks our customers love most", ["ship", "inflator"]],deal:"Birthday sale deals",grid:"Customer favourites",badge:"Birthday deal"},
- akshaya:{n:"Akshaya Tritiya",mo:"coin",pal:["#a16207", "#7c4a05", "#fffbeb", "#fef3c7", "#facc15", "#7c4a05", "#fef9c3", "#b91c1c", "#542f03"],hero:"Akshaya Tritiya offers",so:"Akshaya Tritiya picks are here",b3:["Begin something new", "Puja chowki and diya for the day", ["pchowki", "diya"]],deal:"Akshaya Tritiya deals",grid:"Auspicious picks",badge:"Shubh pick"},
+ akshaya:{n:"Akshaya Tritiya",mo:"coin",pal:["#a16207", "#7c4a05", "#fffbeb", "#fef3c7", "#facc15", "#7c4a05", "#fef9c3", "#b91c1c", "#542f03"],hero:"Akshaya Tritiya offers",so:"Akshaya Tritiya picks are here",b3:["A fresh start", "Puja chowki and diya for the day", ["pchowki", "diya"]],deal:"Akshaya Tritiya deals",grid:"Auspicious picks",badge:"Shubh pick"},
  mothersday:{n:"Mother's Day",mo:"bloom",pal:["#be185d", "#9d174d", "#fff5f9", "#fce7f3", "#f9a8d4", "#9d174d", "#ffe4ef", "#7c3aed", "#6b0f35"],hero:"Mother's Day gift shop",so:"Mother's Day picks are here",b3:["Make her day easier", "Juicer and cooking pot for her kitchen", ["juicer", "cookpot"]],deal:"Mother's Day deals",grid:"Gifts for Maa",badge:"For Maa"},
  fathersday:{n:"Father's Day",mo:"tie",pal:["#1e3a8a", "#172e6e", "#f5f8fc", "#e0e9f8", "#38bdf8", "#172e6e", "#e0f2fe", "#0f766e", "#0f1f4d"],hero:"Father's Day gift shop",so:"Father's Day picks are here",b3:["For his car", "Tyre inflator and phone mount", ["inflator", "mount"]],deal:"Father's Day deals",grid:"Gifts for Papa",badge:"For Papa"},
  janmashtami:{n:"Janmashtami",mo:"flute",pal:["#0e5e8c", "#0a4a70", "#f3f9fc", "#dff0f8", "#facc15", "#0a4a70", "#fef9c3", "#15803d", "#073652"],hero:"Janmashtami puja picks",so:"Janmashtami picks are here",b3:["Jhanki decor", "Lights and diyas for the midnight puja", ["lotuslights", "waterdiya"]],deal:"Janmashtami deals",grid:"Puja and decor picks",badge:"Janmashtami"},
@@ -1024,7 +1024,7 @@ const FK={
  rakhi:[["teeth","hairoil","comb","crystal","moonlamp","catlamp"],"Gifts for your sibling",1],
  ganesh:[["aroma","hangbulb","ballight","crystal","peeler","egg"],"Decor and prasad prep for the utsav",1],
  onam:[["hangbulb","juicer","peeler","knife","pizza","floorcl"],"For the Onam sadya and home",1],
- navratri:[["hangbulb","aroma","crystal","ballight","comb","hairoil"],"Puja decor and garba night glow",1],
+ navratri:[["hangbulb","aroma","crystal","ballight","comb","hairoil"],"Garba night glow",1],
  diwali:[["hangbulb","crystal","ballight","aroma","mop","floorcl","vacuum","turbine"],"Light up and clean up for Diwali",1],
  christmas:[["moonlamp","catlamp","crystal","ballight","ufo","thermal"],"Cosy lights and gifts",1],
  newyear:[["juicer","stand","hooks","blanket","mop","crystal"],"A fresh start at home",1],
@@ -1033,16 +1033,16 @@ const FK={
  summer:[["neckfan","cooler","mistfan","iceroller","umbrella","juicer","goggles"],"Beat the heat",1],
  monsoon:[["rumbrella","poncho","shoecover","capsule","lamp","curtain"],"Monsoon ready",1],
  shivratri:[["diya", "pchowki", "aroma", "waterdiya", "chowki", "lotuslights"],"Puja and jagran night picks",1],
- womensday:[["perfume", "heartpend", "hairoil", "comb", "iceroller", "lipspf"],"Gifts for the women in your life",1],
- chaitra:[["pchowki", "diya", "chowki", "aroma", "waterdiya", "cookpot"],"Puja and festive kitchen picks",1],
+ womensday:[["perfume", "heartpend", "hairoil", "comb", "iceroller", "lipspf"],"Gifts for her",1],
+ chaitra:[["pchowki", "diya", "chowki", "aroma", "waterdiya", "cookpot"],"Festive kitchen picks",1],
  baisakhi:[["tandoor", "bbq", "cookpot", "stove", "thermos", "juicer"],"For the harvest feast",1],
- birthday:[["ship", "inflator", "juicer", "crystal", "mug", "neckfan"],"Our customers' favourites",1],
- akshaya:[["heartpend", "couplepend", "pchowki", "diya", "perfume", "crystal"],"Auspicious buys for the day",1],
+ birthday:[["ship", "inflator", "juicer", "crystal", "mug", "neckfan"],"Customer favourites",1],
+ akshaya:[["heartpend", "couplepend", "pchowki", "diya", "perfume", "crystal"],"Auspicious buys",1],
  mothersday:[["perfume", "hairoil", "hotbag", "juicer", "cookpot", "kneewarm"],"Gifts for Maa",1],
  fathersday:[["inflator", "vacuum", "mount", "dashholder", "comb", "neckfan"],"Gifts for Papa",1],
  janmashtami:[["pchowki", "diya", "chowki", "waterdiya", "lotuslights", "aroma"],"Puja and jhanki decor",1],
  karwachauth:[["heartpend", "couplepend", "perfume", "diya", "pchowki", "hairoil"],"Gifts and puja picks",1],
- blackfriday:[["juicer", "inflator", "ship", "neckfan", "vacuum", "crystal"],"The biggest deals of the year",1],
+ blackfriday:[["juicer", "inflator", "ship", "neckfan", "vacuum", "crystal"],"Deals of the year",1],
  yearend:[["ship", "juicer", "inflator", "crystal", "mug", "roomheater"],"Bestsellers of the year",1]
 };
 for(const k in FK){TH[k].fk=FK[k][0];TH[k].fw=FK[k][1];TH[k].fm=FK[k][2];TH[k].gk=FK[k][0]}
