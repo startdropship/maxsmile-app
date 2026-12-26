@@ -4,8 +4,6 @@ const O = { days: '7', from: '', to: '', cal: false, data: null, err: '', health
 const RANGES = [['1', 'Today'], ['7', '7 days'], ['28', '28 days']];
 const n0 = (n) => Number(n || 0).toLocaleString('en-IN');
 const inr = (n) => (n < 0 ? '-₹' : '₹') + n0(Math.abs(Math.round(n)));
-// ₹4K, ₹2.5L, ₹1.2Cr: short amounts for the side of a graph.
-const kilo = (n) => { const [d, u] = n >= 1e7 ? [1e7, 'Cr'] : n >= 1e5 ? [1e5, 'L'] : n >= 1000 ? [1000, 'K'] : [1, '']; return `₹${+(n / d).toFixed(2)}${u}`; };
 const many = (n, one, more) => `${n0(n)} ${n === 1 ? one : more}`;
 const clock = (t) => new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 const hourName = (x) => `${x % 12 || 12} ${x < 12 ? 'am' : 'pm'}`;
@@ -25,45 +23,43 @@ function change(now, was) {
   if (!p) return h('span', { class: 'chg' }, `Same as ${what}`);
   return h('span', { class: 'chg ' + (p > 0 ? 'up' : 'dn') }, icon(p > 0 ? 'up' : 'down', 16), h('b', {}, `${Math.abs(p)}%`), ` ${p > 0 ? 'more' : 'less'} than ${what}`);
 }
-// A round top for the scale, with whole steps.
-function scale(max) {
-  if (max <= 0) return [0, 1000];
-  const raw = max / 3, m = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map((x) => x * m).find((x) => x >= raw);
-  const out = []; for (let v = 0; v < max + step * 0.999; v += step) out.push(v);
-  return out;
-}
 function barName(r, b) {
   if (!b.d) return `${hourName(b.h)} to ${hourName((b.h + 1) % 24)}`;
   const y = r.from.slice(0, 4) !== O.data.today.slice(0, 4) ? { year: 'numeric' } : {};
   if (r.by === 'month' && b.d.endsWith('-01') && (b.e || b.d) === mEnd(b.d.slice(0, 7))) return dayName(b.d, { month: 'long', year: 'numeric' });
   return b.e ? `${dayName(b.d, { day: 'numeric', month: 'short' })} to ${dayName(b.e, { day: 'numeric', month: 'short', ...y })}` : dayName(b.d, { weekday: 'short', day: 'numeric', month: 'short', ...y });
 }
-function chart(r) {
-  const val = (b) => Math.max(0, b.app.sales) + Math.max(0, b.web.sales);
-  const ticks = scale(Math.max(...r.bars.map(val))), top = ticks[ticks.length - 1];
-  const n = r.bars.length;
-  const short = (b, i) => {
-    if (!b.d) return b.h % 6 === 0 ? hourName(b.h) : '';
-    if (r.by === 'month') { const every = Math.ceil(n / (innerWidth < 900 ? 6 : 14)); return (n - 1 - i) % every ? '' : dayName(b.d, { month: 'short', ...(n > 11 ? { year: '2-digit' } : {}) }); }
-    if (n <= 7) return b.d === O.data.today ? 'Today' : dayName(b.d, r.days <= 7 ? { weekday: 'short' } : { day: 'numeric', month: 'short' });
-    return (n - 1 - i) % (n <= 28 ? 7 : Math.ceil(n / 5)) === 0 ? dayName(b.d, { day: 'numeric', month: 'short' }) : '';
+function pointName(r) {
+  return (b) => {
+    if (!b.d) return hourName(b.h);
+    if (b.d === O.data.today) return 'Today';
+    if (r.by === 'month') return dayName(b.d, { month: 'short', ...(r.bars.length > 11 ? { year: '2-digit' } : {}) });
+    return dayName(b.d, r.days <= 7 ? { weekday: 'short' } : { day: 'numeric', month: 'short' });
   };
-  const tip = h('div', { class: 'tip', hidden: true });
-  const showTip = (e, b) => {
-    tip.replaceChildren(h('small', {}, barName(r, b)), h('b', {}, inr(b.app.sales + b.web.sales)),
-      h('span', {}, h('i', { class: 'k app' }), h('b', {}, inr(b.app.sales)), ' App'), h('span', {}, h('i', { class: 'k web' }), h('b', {}, inr(b.web.sales)), ' Website'),
-      h('small', {}, many(b.app.orders + b.web.orders, 'order', 'orders')));
-    tip.hidden = false;
-    const c = e.currentTarget, box = c.parentNode;
-    tip.style.left = Math.min(Math.max(c.offsetLeft + c.offsetWidth / 2, 78), box.clientWidth - 78) + 'px';
-  };
-  const hide = () => { tip.hidden = true; };
-  return h('div', { class: 'chart' },
-    h('div', { class: 'grid', 'aria-hidden': 'true' }, [...ticks].reverse().map((t) => h('div', {}, h('span', {}, kilo(t))))),
-    h('div', { class: 'cols28' + (r.bars.length > 7 ? ' many' : ''), onpointerleave: hide },
-      r.bars.map((b) => h('button', { type: 'button', class: 'col', 'aria-label': `${barName(r, b)}: ${inr(b.app.sales + b.web.sales)}, ${many(b.app.orders + b.web.orders, 'order', 'orders')}`, onpointerenter: (e) => showTip(e, b), onfocus: (e) => showTip(e, b), onclick: (e) => showTip(e, b), onblur: hide },
-        b.app.sales > 0 && h('i', { class: 'app', css: `height:${(b.app.sales / top) * 100}%` }), b.web.sales > 0 && h('i', { class: 'web' + (b.app.sales > 0 ? '' : ' tip0'), css: `height:${(b.web.sales / top) * 100}%` }))), tip),
-    h('div', { class: 'days' + (r.bars.length > 7 ? ' many' : ''), 'aria-hidden': 'true' }, r.bars.map((b, i) => h('span', {}, short(b, i)))));
+}
+const before = (r) => (r.days === 1 ? (r.to === O.data.today ? 'Yesterday' : 'The day before') : `The ${n0(r.days)} days before`);
+function salesGraph(r) {
+  const row = (cls, name, v) => h('span', {}, h('i', { class: 'k ' + cls }), h('em', {}, name), h('b', {}, v));
+  return graph({
+    bars: r.bars, height: innerWidth < 900 ? 220 : 280, title: 'Sales over these days', label: pointName(r),
+    parts: [{ cls: 'web', of: (b) => b.web.sales }, { cls: 'app', of: (b) => b.app.sales }], was: r.before && ((b) => b.was.sales),
+    tip: (b) => [h('small', {}, barName(r, b)), ...(b.later ? [] : [h('b', { class: 'tt' }, inr(b.app.sales + b.web.sales)), h('small', {}, many(b.app.orders + b.web.orders, 'order', 'orders')), row('app', 'App', inr(b.app.sales)), row('web', 'Website', inr(b.web.sales))]), r.before && row('old', before(r), inr(b.was.sales))].filter(Boolean),
+  });
+}
+function smallGraph(r, title, of, was, cur, fmt) {
+  return graph({ bars: r.bars, height: 128, lines: 3, cur, title, label: pointName(r), parts: [{ cls: 'one', of }], was: r.before && was,
+    tip: (b) => [h('small', {}, barName(r, b)), !b.later && h('b', { class: 'tt' }, fmt(of(b))), r.before && h('span', {}, h('i', { class: 'k old' }), h('em', {}, before(r)), h('b', {}, fmt(was(b))))].filter(Boolean) });
+}
+// Each offer keeps its own colour, whatever its place in the list.
+const OFFER = { 'Paid online': 'o1', 'First order offer': 'o2', 'Google Shopping price': 'o3', 'UPI code': 'o4', 'Buy 2, get 15% off': 'o5', 'App first order': 'o6' };
+function offersCard(r, sc, lists) {
+  const l = r.codes[sc], sum = l.reduce((x, y) => x + y.off, 0), cls = (x) => OFFER[x.name] || 'o0';
+  const rest = l.length ? null : h('p', { class: 'say' }, 'No offer was used in these orders.');
+  const paid = [...l].sort((a, b) => b.off - a.off);
+  return h('section', { class: 'card', 'aria-label': 'Offers used' }, h('h2', {}, 'Offers shoppers used'), lists, rest,
+    l.length > 0 && h('div', { class: 'pie' }, sum > 0 && ring(paid.map((x) => ({ cls: cls(x), value: x.off })), kilo(sum), 'discount given', `Discount given by offer: ${paid.map((x) => `${x.name} ${inr(x.off)}`).join(', ')}`),
+      h('ul', { class: 'key' }, paid.map((x) => h('li', {}, h('i', { class: 'k ' + cls(x) }), h('span', { class: 'nm' }, h('b', {}, x.name), x.note && h('small', {}, x.note)), h('span', { class: 'v' }, h('b', {}, x.off > 0 ? inr(x.off) : n0(x.n)), h('small', {}, x.off > 0 ? `${many(x.n, 'order', 'orders')}, ${share(x.off, sum)}` : x.n === 1 ? 'order' : 'orders')))))),
+    l.some((x) => x.name === 'Paid online') && h('p', { class: 'say sm' }, 'An order can use two offers at once, so it can count on two lines.'));
 }
 function table(r) {
   const cell = (x) => h('td', {}, x);
@@ -72,11 +68,8 @@ function table(r) {
       cell(inr(b.app.sales)), cell(inr(b.web.sales)), cell(inr(b.app.sales + b.web.sales)), cell(n0(b.app.orders + b.web.orders)))))));
 }
 function ranked(list, empty, line) {
-  if (!list.length) return h('p', { class: 'say' }, empty);
-  const max = list[0].n;
-  return h('ol', { class: 'rank' }, list.map((x) => line(x, h('i', { class: 'bar' }, h('i', { css: `width:${Math.max(3, (x.n / max) * 100)}%` })))));
+  return list.length ? h('ol', { class: 'rank' }, list.map(line)) : h('p', { class: 'say' }, empty);
 }
-
 function numbers() {
   const d = O.data;
   if (O.err && !d) return [h('p', { class: 'warn' }, O.err), btn('Try again', loadOverview)];
@@ -92,24 +85,27 @@ function numbers() {
   const all = r.now.all, was = r.before && r.before.all, sc = O.scope || (d.appEver ? 'app' : 'all');
   const lists = d.appEver && seg([['app', 'App orders'], ['all', 'All orders']], sc, (v) => { O.scope = v; drawOverview(); });
   const tile = (label, value, note, off) => h('div', { class: 'tile' + (off ? ' off' : '') }, h('span', {}, label), h('b', {}, value), h('small', {}, note));
+  const vs = (a, b) => was && change(a, b), app = r.now.app, web = r.now.web, sales = Math.max(0, app.sales) + Math.max(0, web.sales);
   return [
-    h('section', { class: 'sales', 'aria-label': 'Sales' },
-      h('div', { class: 'hero' }, h('div', {}, h('h2', {}, 'Sales, app and website'), h('p', { class: 'big' }, inr(all.sales)), was && change(all.sales, was.sales)),
-        h('dl', {}, h('div', {}, h('dt', {}, 'Orders'), h('dd', {}, n0(all.orders))), h('div', {}, h('dt', {}, 'Average order'), h('dd', {}, inr(all.average))))),
-      h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'k app' }), 'App ', h('b', {}, inr(r.now.app.sales))), h('span', {}, h('i', { class: 'k web' }), 'Website ', h('b', {}, inr(r.now.web.sales))),
-        h('button', { type: 'button', class: 'txt', 'aria-pressed': String(O.table), onclick: () => { O.table = !O.table; drawOverview(); } }, O.table ? 'Chart' : 'Table')),
-      O.table ? table(r) : chart(r)),
-    h('section', { 'aria-label': 'The app' }, h('h2', {}, 'The app'),
+    h('section', { class: 'card sales', 'aria-label': 'Sales' },
+      h('div', { class: 'hero' }, h('div', {}, h('h2', {}, 'Total sales'), h('p', { class: 'big' }, inr(all.sales)), vs(all.sales, was && was.sales)),
+        h('button', { type: 'button', class: 'txt', 'aria-pressed': String(O.table), onclick: () => { O.table = !O.table; drawOverview(); } }, O.table ? 'Graph' : 'Table')),
+      O.table ? table(r) : salesGraph(r),
+      !O.table && h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'k web' }), 'Website'), h('span', {}, h('i', { class: 'k app' }), 'App'), was && h('span', {}, h('i', { class: 'k old' }), before(r)))),
+    h('section', { class: 'card', 'aria-label': 'Orders' }, h('h2', {}, 'Orders'), h('p', { class: 'mid' }, n0(all.orders)), vs(all.orders, was && was.orders), smallGraph(r, 'Orders over these days', (b) => b.app.orders + b.web.orders, (b) => b.was.orders, '', (v) => many(v, 'order', 'orders'))),
+    h('section', { class: 'card', 'aria-label': 'Average order' }, h('h2', {}, 'Average order'), h('p', { class: 'mid' }, inr(all.average)), vs(all.average, was && was.average), smallGraph(r, 'Average order over these days', (b) => b.avg, (b) => b.was.avg, '₹', inr)),
+    h('section', { class: 'card', 'aria-label': 'Where sales came from' }, h('h2', {}, 'Where sales came from'),
+      h('div', { class: 'pie' }, ring([{ cls: 'web', value: Math.max(0, web.sales) }, { cls: 'app', value: Math.max(0, app.sales) }], kilo(Math.max(0, all.sales)), 'total sales', `Website ${inr(web.sales)}, app ${inr(app.sales)}`),
+        h('ul', { class: 'key' }, [['web', 'Website', web], ['app', 'App', app]].map(([c, t, x]) => h('li', {}, h('i', { class: 'k ' + c }), h('span', { class: 'nm' }, h('b', {}, t), h('small', {}, x.orders ? many(x.orders, 'order', 'orders') : c === 'app' && !d.appEver ? 'No app order yet' : 'No orders')), h('span', { class: 'v' }, h('b', {}, inr(x.sales)), h('small', {}, share(Math.max(0, x.sales), sales)))))))),
+    offersCard(r, sc, lists),
+    h('section', { class: 'card', 'aria-label': 'Most bought' }, h('h2', {}, 'Most bought'), lists && h('p', { class: 'say sm' }, sc === 'app' ? 'In app orders' : 'In all orders'),
+      ranked(r.products[sc], 'Nothing was bought in these days.', (x) => h('li', {}, x.img ? h('img', { src: small(x.img, 120), alt: '', loading: 'lazy', onerror: (e) => { e.target.replaceWith(h('span', { class: 'nopic' })); } }) : h('span', { class: 'nopic' }), h('span', { class: 'nm' }, h('b', {}, x.title)), h('span', { class: 'v' }, h('b', {}, n0(x.n)), h('small', {}, 'sold'))))),
+    h('section', { class: 'card', 'aria-label': 'The app' }, h('h2', {}, 'The app'),
       h('div', { class: 'tiles' },
-        tile('Orders from the app', n0(r.now.app.orders), d.appEver ? `${all.orders ? Math.round((r.now.app.orders / all.orders) * 100) : 0}% of all orders` : 'None yet'),
-        tile('Sales from the app', inr(r.now.app.sales), d.appEver && r.now.app.orders ? `${inr(r.now.app.average)} an order` : 'None yet'),
+        tile('Orders from the app', n0(app.orders), d.appEver ? `${all.orders ? Math.round((app.orders / all.orders) * 100) : 0}% of all orders` : 'None yet'),
+        tile('Sales from the app', inr(app.sales), d.appEver && app.orders ? `${inr(app.average)} an order` : 'None yet'),
         tile('Installs', 'Not yet', 'Counts from the day the app is on Google Play', true),
         tile('People opening it', 'Not yet', 'Counts from the Google Play version', true))),
-    h('div', { class: 'duo' },
-      h('section', { 'aria-label': 'Offers used' }, h('h2', {}, 'Offers shoppers used'), lists,
-        ranked(r.codes[sc], 'No offer was used in these orders.', (x, bar) => h('li', {}, h('span', { class: 'nm' }, h('b', {}, x.name), x.note && h('small', {}, x.note), bar), h('span', { class: 'v' }, h('b', {}, n0(x.n)), h('small', {}, x.n === 1 ? 'order' : 'orders'), x.off > 0 && h('small', { class: 'given' }, `${inr(x.off)} given`)))), r.codes[sc].some((x) => x.name === 'Paid online') && h('p', { class: 'say sm' }, 'An order can use two offers at once, so it can count on two lines.')),
-      h('section', { 'aria-label': 'Most bought' }, h('h2', {}, 'Most bought'), lists && h('p', { class: 'say sm' }, sc === 'app' ? 'In app orders' : 'In all orders'),
-        ranked(r.products[sc], 'Nothing was bought in these days.', (x) => h('li', {}, x.img ? h('img', { src: small(x.img, 120), alt: '', loading: 'lazy', onerror: (e) => { e.target.replaceWith(h('span', { class: 'nopic' })); } }) : h('span', { class: 'nopic' }), h('span', { class: 'nm' }, h('b', {}, x.title)), h('span', { class: 'v' }, h('b', {}, n0(x.n)), h('small', {}, 'sold')))))),
   ];
 }
 function nowList() {
