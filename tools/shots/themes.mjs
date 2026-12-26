@@ -9,6 +9,22 @@ new Function(ts.replace(/const APP_HTML: string =/, 'const APP_HTML =').replace(
 fs.writeFileSync('app.html', globalThis.__H);
 
 const b = await chromium.launch();
+if (process.env.MODE === 'mock') {
+  // A still design picture (design/mock/*.html) beside today's everyday home screen, both at 390x844.
+  const pg = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  for (const k of keys) {
+    await pg.goto('file://' + process.env.GITHUB_WORKSPACE + '/design/mock/' + k + '.html', { waitUntil: 'load' });
+    await pg.waitForTimeout(1500);
+    console.log(`==SHOT mock_${k}.jpg ${(await pg.screenshot({ type: 'jpeg', quality: 85 })).toString('base64')}`);
+  }
+  await pg.goto('http://localhost:8080/app.html', { waitUntil: 'load' });
+  await pg.waitForTimeout(6000);
+  await pg.evaluate(() => { S.theme = 'default'; S.scr = 'home'; S.htab = null; render(true); });
+  await pg.waitForTimeout(2500);
+  console.log(`==SHOT mock_everyday.jpg ${(await pg.screenshot({ type: 'jpeg', quality: 85 })).toString('base64')}`);
+  await b.close();
+  process.exit(0);
+}
 if (process.env.MODE === 'banners') {
   // Checks that no banner text touches a product photo, at a narrow and a wide phone.
   for (const width of [360, 430]) {

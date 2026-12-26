@@ -1,0 +1,67 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=390">
+<title>Navratri first screen (still picture, not app code)</title>
+<style>
+@font-face{font-family:'Baloo 2';font-weight:800;src:url(../../tools/fonts/baloo2-latin-800.woff2) format('woff2')}
+*{box-sizing:border-box;margin:0}
+body{width:390px;height:844px;overflow:hidden;font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:#FFF4E0;color:#1c1b1f;position:relative}
+/* the whole top is one scene: art slots are filled with licensed pictures, hidden while empty */
+.scene{position:relative;height:452px;background:#C8102E;overflow:hidden;border-radius:0 0 34px 34px}
+.scene .art{position:absolute;pointer-events:none}
+.scene img.art[src=""]{display:none}
+.a-back{inset:0;width:100%;height:100%;object-fit:cover}
+.a-garland{left:-6px;right:-6px;top:0;width:402px}
+.a-kalashL{left:-8px;bottom:56px;width:92px}
+.a-kalashR{right:-8px;bottom:56px;width:92px;transform:scaleX(-1)}
+.a-diyas{left:0;right:0;bottom:0;width:390px}
+.bar{position:relative;z-index:3;display:flex;justify-content:space-between;padding:12px 18px 0;color:#fff;font:600 13px system-ui}
+.top{position:relative;z-index:3;padding:10px 16px 0}
+.row{display:flex;align-items:center;justify-content:space-between;color:#fff}
+.logo{font:800 20px 'Baloo 2';letter-spacing:.5px}
+.search{margin-top:10px;background:#fff;border-radius:14px;height:44px;display:flex;align-items:center;gap:8px;padding:0 14px;color:#6b6470;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.15)}
+.tabs{display:flex;gap:18px;margin-top:12px;color:#fff;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden}
+.tabs b{font:800 15px 'Baloo 2';border-bottom:3px solid #FFD23F;padding-bottom:2px}
+.stage{position:absolute;left:0;right:0;top:172px;bottom:0}
+.stage .diyas{position:absolute;left:0;bottom:0;width:390px}
+.stage .garl{position:absolute;left:0;top:0;width:390px}
+.ic{display:flex;gap:16px}
+.title{position:absolute;left:0;right:0;top:44px;text-align:center;margin:0}
+
+.title h1{font:800 62px/0.95 'Baloo 2';color:#FFD23F;-webkit-text-stroke:3px #7A0A16;paint-order:stroke fill;text-shadow:0 5px 0 #7A0A16}
+.title p{display:inline-block;margin-top:10px;background:#FFD23F;color:#111;font:800 15px 'Plus Jakarta Sans';padding:6px 14px;border-radius:999px}
+/* arch tiles */
+.arches{display:flex;gap:10px;padding:0 14px;margin-top:-58px;position:relative;z-index:4}
+.arch{flex:1;background:#fff;border-radius:999px 999px 18px 18px;padding:8px 8px 10px;text-align:center;box-shadow:0 8px 20px rgba(122,10,22,.18);border:3px solid #FF8A00}
+.arch img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:999px 999px 12px 12px;display:block}
+.arch b{display:block;margin-top:6px;font:800 15px 'Baloo 2';color:#8A0A17}
+.sec{padding:16px 14px 0}
+.sec h4{font:800 18px 'Baloo 2';color:#8A0A17;margin-bottom:8px}
+.cards{display:flex;gap:10px}
+.card{flex:1;background:#fff;border-radius:14px;padding:6px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.card img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block}
+.card i{display:block;font-style:normal;font-size:11.5px;font-weight:600;margin-top:5px;height:30px;overflow:hidden;line-height:1.3}
+.card b{font-size:14px}.card s{font-size:11px;color:#8b8490;margin-left:4px}
+.tabbar{position:absolute;left:10px;right:10px;bottom:12px;height:58px;background:#fff;border-radius:20px;box-shadow:0 4px 18px rgba(0,0,0,.12);display:flex;justify-content:space-around;align-items:center;font-size:11px;color:#5f5866}
+.tabbar span:first-child{color:#C8102E;font-weight:800}
+</style></head><body>
+<div class="scene">
+  <div class="stage"><img class="diyas" src="art/diyas_fade.png" alt=""><img class="garl" src="art/scene_overlay.png" alt="">
+   <div class="title"><h1>Navratri</h1><p>Sale · up to 69% off</p></div></div>
+  <div class="bar"><span>9:41</span><span>5G ▮▮</span></div>
+  <div class="top">
+    <div class="row"><span class="logo">maxSMILE</span><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 20s-7-4.4-9-9.2C1.6 7.4 3.8 4 7.2 4c2 0 3.6 1.2 4.8 3 1.2-1.8 2.8-3 4.8-3 3.4 0 5.6 3.4 4.2 6.8C19 15.6 12 20 12 20z"/></svg></span></div>
+    <div class="search">Search puja chowki, diya, lights</div>
+    <div class="tabs"><span>All</span><b>Navratri</b><span>Winter</span><span>Lohri</span><span>Mega deals</span></div>
+  </div>
+</div>
+<div class="arches">
+  <div class="arch"><img src="../img/pchowki.jpg" alt=""><b>Puja</b></div>
+  <div class="arch"><img src="../img/lotuslights.jpg" alt=""><b>Decor</b></div>
+  <div class="arch"><img src="../img/pan4.jpg" alt=""><b>Kitchen</b></div>
+</div>
+<div class="sec"><h4>Navratri picks</h4><div class="cards">
+  <div class="card"><img src="../img/pchowki.jpg" alt=""><i>Golden Square Pooja Chowki</i><b>₹680</b><s>₹1,428</s></div>
+  <div class="card"><img src="../img/diya.jpg" alt=""><i>Brass Swastik Diya</i><b>₹799</b><s>₹1,598</s></div>
+  <div class="card"><img src="../img/lotuslights.jpg" alt=""><i>Lotus Fairy String Lights</i><b>₹799</b><s>₹1,999</s></div>
+</div></div>
+<div class="tabbar"><span>Home</span><span>Categories</span><span>Videos</span><span>Orders</span><span>Cart</span></div>
+</body></html>

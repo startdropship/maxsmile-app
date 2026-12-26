@@ -138,13 +138,13 @@ s = s.replace('<b>Priya Sharma</b> · +91 98•••• 4210<br>', '<b>Your sav
 must('christmas:{n:"Christmas",mo:"tree",pal:["#0f5132","#0a3a24","#f7f3ec","#fde9e7","#1f8a4c","#134a30","#fde9c8","#a3121c","#0a2e1d"]',
      'christmas:{n:"Christmas",mo:"tree",pal:["#c8102e","#8f0b20","#fff8f3","#fde8e4","#f6c445","#8f0b20","#fff2d6","#b50f28","#6e0818"]')
 must('\n\nconst ADMNAV=', "\nconst fzFx=k=>{const sn=['tree','snow','burst'].includes(TH[k].mo);return '<div class=\"fzFx '+(sn?'snow':'spark')+'\" aria-hidden=\"true\">'+Array.from({length:18},(_,i)=>'<i style=\"left:'+((i*29+7)%100)+'%;animation-delay:-'+(i*0.83).toFixed(1)+'s;animation-duration:'+(7+i%6)+'s;--sz:'+(3+i%4)+'px\"></i>').join('')+'</div>'};\n\nconst ADMNAV=")
-must('return status(d)+`<div class="body">\n <div class="hHead">', 'return status(d)+`<div class="body">${d?\'<div class="fz\'+(TH[d]&&TH[d].v2?\' v2\':\'\')+\'">\'+fzFx(d):\'\'}\n <div class="hHead">')
+must('return status(d)+`<div class="body">\n <div class="hHead">', 'return status(d)+`<div class="body">${d?\'<div class="fz\'+(TH[d]&&TH[d].v2?\' v2" style="--ff:\'+TH[d].v2.ff+\'\':\'\')+\'">\'+fzFx(d):\'\'}\n <div class="hHead">')
 must('  ${HL().map(id=>HS[id]?HS[id](d):"").join("")}',
      '  ${(()=>{const L=HL(),top=[];if(d){for(const x of L){if(x===\'cats\'||x===\'hero\')top.push(x);else break}}return (d?top.map(id=>HS[id](d)).join(\'\')+(window.fzScene?fzScene(d):\'\')+\'</div>\'+(typeof tabSecs===\'function\'?tabSecs(tabKey(d)):\'\'):\'\')+L.filter(x=>!top.includes(x)).map(id=>HS[id]?HS[id](d):"").join("")})()}')
 
 # Blinkit-style festive block: ornate themed card with a big title and a tile grid
 must("""return `<div class="sec themeCats"><div class="secH"><h4>${motif(d,22)}${t.season?'Shop the '+t.n.toLowerCase()+' season':'Shop for '+t.n}</h4></div>""",
-     """return `<div class="sec themeCats${t.v2?' v2':''}"><div class="tzHead"><i class="tzHang l">${motif(d,30)}</i><i class="tzHang r">${motif(d,30)}</i><span class="tzK">${t.season?'Made for the season':'It is the season for'}</span><b class="tzT">${t.n}</b><span class="tzS">${t.so||''}</span></div>""")
+     """return `<div class="sec themeCats${t.v2?' v2" style="--ff:'+t.v2.ff:''}"><div class="tzHead"><i class="tzHang l">${motif(d,30)}</i><i class="tzHang r">${motif(d,30)}</i><span class="tzK">${t.season?'Made for the season':'It is the season for'}</span><b class="tzT">${t.n}</b><span class="tzS">${t.so||''}</span></div>""")
 
 must("const APPOFF=0,APPFIRST=50,FREESHIP=300,SHIPFEE=50;", "let APPOFF=0,APPFIRST=50,FREESHIP=300,SHIPFEE=50;window.__firstOn=()=>{const c=window.__SET;if(!c)return false;return c.ctl&&c.ctl.fo!==null?c.ctl.fo:!!c.first};document.documentElement.classList.add('noFirst');")
 # App control (dashboard, 26 Dec): payment offers, offer cards and coupons can be replaced too
@@ -437,9 +437,10 @@ const crCats=()=>`<div class="crCats">${CATS.map((c,i)=>{const im=P[c.img]?img(c
 /* hero banners as designed creatives */
 const CRBN=[['#ca0914','#8a0614'],['#1f6b4f','#0f3f2e'],['#6b2a8c','#41175a']];
 const crHero=d=>{const th=d||(S.htab&&S.htab!=='default'?S.htab:'');const L=banners(th&&TH[th]&&TH[th].pal?th:false);const p=th&&TH[th]&&TH[th].pal?TH[th].pal:null;
- const BG=p?[[p[0],p[1]],[p[7],p[8]],[p[1],p[8]]]:CRBN;
+ const BG=p?[[p[0],p[1]],[p[7],p[8]],[p[1],p[8]]]:CRBN;const V=th&&TH[th]&&TH[th].v2;
  return `<div class="banners" id="bns">${L.map((b,i)=>{const ks=b.ph.map(x=>x[0]).filter(k=>P[k]);const mx=crMax(ks);const mn=ks.length?Math.min(...ks.map(k=>P[k].p)):0;const [a,c]=BG[i%BG.length];
   const deco=th==='winter'?crSnow(340,172):th==='christmas'?crOrn(340,'#f2c14e','#ffffff'):th?crPat(th,340,172,.2):`<span class="bxRing" aria-hidden="true"></span>`;
+  if(V&&V.bn&&V.bn[i])return `<div class="bn bnX v2 ${V.lay||''}" style="--bg:${V.bn[i][0]};--ink:${V.bn[i][1]};--ff:${V.ff}">${V.lay==='ring'?'':deco}<div class="bxT">${crUp(mx)}<h3>${b.h}</h3><p>${b.p}</p><button class="cta" data-go="cats">${b.cta}${ic('chev')}</button></div><div class="bxS">${crStk(ks.slice(0,2),480)}${mn&&!/₹/.test(b.p)?`<span class="bxP">From <b>${r(mn)}</b></span>`:''}</div>${b.logo?`<span class="bnLogo"><img src="${__R('img/logo-w.png')}" alt="${STORE.name||''}"></span>`:''}</div>`;
   return `<div class="bn bnX" style="--bg:linear-gradient(125deg,${a} 0%,${c} 100%)">${deco}<div class="bxT">${crUp(mx)}<h3>${b.h}</h3><p>${b.p}</p><button class="cta" data-go="cats">${b.cta}${ic('chev')}</button></div><div class="bxS">${crStk(ks.slice(0,2),480)}${mn&&!/₹/.test(b.p)?`<span class="bxP">From <b>${r(mn)}</b></span>`:''}</div>${b.logo?`<span class="bnLogo"><img src="${__R('img/logo-w.png')}" alt="${STORE.name||''}"></span>`:''}</div>`}).join('')}</div><div class="dots" id="dots">${L.map((x,i)=>`<i class="${i===0?'on':''}"></i>`).join('')}</div>`};
 const CRGOLD=`<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="crGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4c2"/><stop offset=".55" stop-color="#f2c14e"/><stop offset="1" stop-color="#d99a1e"/></linearGradient></defs></svg>`;
 HS.newin=()=>{const nw=(window.__SFNEW||[]).filter(k=>P[k]&&!P[k].oos);const ks=nw.length>=4?nw.slice(0,12):Object.keys(P).filter(k=>P[k].t==='New'&&!P[k].oos).slice(0,10);return ks.length?`<div class="sec"><div class="secH"><h4>New arrivals</h4><button data-go="cats">See all</button></div><div class="row">${ks.map(k=>card(k,{tag:1})).join('')}</div></div>`:''};
@@ -513,6 +514,8 @@ for sub in ['latin', 'latin-ext']:
     fonts += ("@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:200 800;font-display:block;"
               f"src:url(data:font/woff2;base64,{b64}) format('woff2');unicode-range:{rng}}}")
 # Baloo 2 ExtraBold, Latin only (OFL, about 18 KB), for the bright festival themes' titles
+fonts += ("@font-face{font-family:'Fredoka';font-style:normal;font-weight:700 800;font-display:swap;"
+          f"src:url(data:font/woff2;base64,{base64.b64encode(open(f'{FONTS}/fredoka-latin-700.woff2', 'rb').read()).decode()}) format('woff2')}}")
 fonts += ("@font-face{font-family:'Baloo 2';font-style:normal;font-weight:800;font-display:swap;"
           f"src:url(data:font/woff2;base64,{base64.b64encode(open(f'{FONTS}/baloo2-latin-800.woff2', 'rb').read()).decode()}) format('woff2')}}")
 s = re.sub(r'<link rel="preconnect" href="https://fonts.googleapis.com">\s*', '', s)
@@ -921,9 +924,17 @@ html.and .tabs{margin:0!important;border-radius:18px 18px 0 0!important;padding:
 .themeCats.v2{background:var(--brand)!important;color:#fff!important;box-shadow:0 10px 24px rgba(0,0,0,.14)}
 .themeCats.v2 .tzK{color:#fff;opacity:.95;letter-spacing:.12em}
 .themeCats.v2 .tzT{font:800 36px/1.05 'Baloo 2','Plus Jakarta Sans',sans-serif!important;background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important;color:#fff!important;animation:none!important;text-shadow:0 3px 0 rgba(0,0,0,.12)}
-.bn.v2 h3,.fz.v2 .festStrip b{font-family:'Baloo 2','Plus Jakarta Sans',sans-serif;font-weight:800;letter-spacing:0}
-.bn.v2 h3{font-size:25px;line-height:1}
-.bn.v2 p{opacity:1}
+.fz.v2 .fzFx{display:none}
+.fz.v2 .ht.on,.fz.v2 .ht[aria-selected="true"]{font-family:var(--ff),'Plus Jakarta Sans',sans-serif;font-weight:800;font-size:14px;letter-spacing:0;opacity:1}
+.themeCats.v2 .tzT{font-family:var(--ff),'Plus Jakarta Sans',sans-serif!important}
+.bnX.v2{color:var(--ink)!important}
+.bnX.v2 h3{font-family:var(--ff),'Plus Jakarta Sans',sans-serif;font-weight:800;font-size:26px;line-height:1;letter-spacing:0;text-shadow:none}
+.bnX.v2 p{font-weight:700;font-size:12px;opacity:1}
+/* Women's Day style: photos in round frames, not tilted cards */
+.bnX.ring .bxS .stk{border-radius:50%;transform:none;border:4px solid #fff;box-shadow:0 8px 18px rgba(0,0,0,.18)}
+.bnX.ring .bxS .s0{width:78%;right:2%;top:2px}
+.bnX.ring .bxS .s1{width:46%;left:-4%;right:auto;bottom:4px;top:auto}
+.bnX.ring::before{content:"";position:absolute;right:-30px;top:-30px;width:170px;height:170px;border-radius:50%;background:rgba(255,255,255,.16)}
 
 /* ===== Blinkit-level home pass, 14 Dec ===== */
 /* lively festive header: richer gradient, glow, scene at the bottom */
