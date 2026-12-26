@@ -9,7 +9,8 @@ adb logcat -G 8M || true; adb logcat -c || true
 # Firebase Analytics: send events at once (debug view) and log each one, to check they leave the app
 adb shell setprop debug.firebase.analytics.app in.maxsmile.app || true
 adb shell setprop log.tag.FA VERBOSE || true; adb shell setprop log.tag.FA-SVC VERBOSE || true
-(adb logcat -v brief FA-SVC:V FA:V ReactNativeJS:I '*:S' > /tmp/fa.log 2>/dev/null &)
+adb logcat -v brief FA-SVC:V FA:V ReactNativeJS:I '*:S' > /tmp/fa.log 2>/dev/null &
+FALOG=$!
 PKG=in.maxsmile.app
 HANDLE=electric-usb-rechargeable-citrus-juicer
 cap(){ timeout 40 adb exec-out screencap -p > "$1"; [ -s "$1" ] || { sleep 5; timeout 40 adb exec-out screencap -p > "$1"; }; }
@@ -50,6 +51,7 @@ echo "==ACCOUNT"; adb shell input keyevent KEYCODE_BACK; sleep 3; link "start=ho
 tap "account" || tap "Account" || tap "Profile"; sleep 6; cap shots/apk_7_account.png; alive account
 
 echo "==ANALYTICS EVENTS"
+sleep 5; kill $FALOG 2>/dev/null || true
 grep -oE "Logging event: origin=[a-z]+,name=[a-z_]+" /tmp/fa.log | sort | uniq -c
 echo "-- event details (first 25)"
 grep -E "Logging event: origin=app" /tmp/fa.log | sed -E "s/^.*name=//; s/(.{300}).*/\1/" | head -25
