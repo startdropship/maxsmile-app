@@ -34,6 +34,8 @@ test('a day starts at midnight in India, and today is held against yesterday up 
   assert.equal(r.before.all.sales, 40);
   assert.equal(r.bars.length, 24);
   assert.equal(r.bars[0].web.sales, 200);
+  assert.deepEqual([r.bars[18].was.sales, r.bars[19].was.sales], [40, 60], 'yesterday stays whole on the graph');
+  assert.deepEqual([r.bars[18].later, r.bars[19].later], [undefined, true], 'hours still to come are marked, not zero');
 });
 test('app orders are told apart, codes are grouped, no personal details are kept', () => {
   const a = order('2026-12-26T05:00:00Z', 500, { customAttributes: [{ key: 'utm_source', value: 'maxsmile_app' }, { key: 'ipv4_address', value: '1.2.3.4' }], lineItems: { nodes: [{ title: 'Moon lamp', quantity: 2, product: { id: 'gid://shopify/Product/9' } }] } });

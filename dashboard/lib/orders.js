@@ -100,12 +100,14 @@ async function bulk(from, to, keepOp) {
   if (!id) {
     const d = await patient(() => admin('mutation($q:String!){ bulkOperationRunQuery(query:$q){ bulkOperation { id } userErrors { message } } }', { q: BULK(`created_at:>='${iso(from)}' AND created_at:<'${iso(to)}'`) }));
     const r = d.bulkOperationRunQuery;
+    if (!r.bulkOperation) console.error('bulk', JSON.stringify(r).slice(0, 300));
     if (!r.bulkOperation) throw new Error('Shopify could not start reading older orders: ' + r.userErrors.map((e) => e.message).join('; '));
     id = r.bulkOperation.id;
     if (keepOp) keepOp.set(id);
   }
   for (let i = 0; ; i++) {
     const n = (await patient(() => admin('query($id:ID!){ node(id:$id){ ... on BulkOperation { status errorCode objectCount url } } }', { id }))).node;
+    if (i % 20 === 0) console.log('reading orders', iso(from), n && n.status, n && n.objectCount);
     if (n && n.status === 'COMPLETED') { if (keepOp) keepOp.set(''); return n.url ? lines(n.url) : []; }
     if (!n || /FAILED|CANCEL|EXPIRED/.test(n.status) || i > 1200) { if (keepOp) keepOp.set(''); throw new Error(`Shopify stopped reading older orders (${(n && (n.errorCode || n.status)) || 'gone'}).`); }
     await wait(pace.poll);
@@ -133,9 +135,11 @@ export function refresh(now = Date.now(), minAge = 4 * 60e3) {
   job = (async () => {
     const floor = dayStart(now) - (KEEP - 1) * DAY;
     if (!ok) { // first run, or the older kind of file
-      const list = await bulk(floor, now + 60e3);
-      saveOrders({ v: 2, orders: Object.fromEntries(list), synced: now, done: true, from: floor });
       const hist = loadHistory();
+      if (!hist.go || hist.go.floor !== floor) hist.go = { floor, at: now, op: '' }; // a restart picks up the same read
+      const list = await bulk(floor, hist.go.at + 60e3, { get: () => hist.go.op, set: (v) => { hist.go.op = v; saveHistory(hist); } });
+      saveOrders({ v: 2, orders: Object.fromEntries(list), synced: hist.go.at, done: true, from: floor });
+      delete hist.go;
       if (!hist.to) { hist.to = floor; hist.from = floor; saveHistory(hist); }
     } else { // what was placed, cancelled or returned since the last time
       let after = null;
@@ -151,7 +155,7 @@ export function refresh(now = Date.now(), minAge = 4 * 60e3) {
       saveOrders(db);
     }
     state.error = '';
-  })().catch((e) => { state.error = e.message; }).finally(() => { job = null; if (!state.error) older(); });
+  })().catch((e) => { state.error = e.message; console.error(new Date().toISOString(), 'orders', e.message); }).finally(() => { job = null; if (!state.error) older(); });
   return job;
 }
 export const busy = () => !!job;
@@ -196,7 +200,7 @@ export function older() {
       saveHistory(hist);
     }
     hist.done = true; saveHistory(hist); state.old = '';
-  })().catch((e) => { state.old = e.message; again = Date.now() + 60e3; }).finally(() => { oldJob = null; });
+  })().catch((e) => { state.old = e.message; console.error(new Date().toISOString(), 'older orders', e.message); again = Date.now() + 60e3; }).finally(() => { oldJob = null; });
   return oldJob;
 }
 
@@ -215,16 +219,19 @@ export function range(all, first, last, now, hist = EMPTY) {
   const cur = mk(), prev = mk();
   const by = days === 1 ? 'hour' : days <= 62 ? 'day' : days <= 190 ? 'week' : 'month';
   const bars = [], slot = new Map();
-  if (by === 'hour') for (let h = 0; h < 24; h++) bars.push({ h, ...mk() });
+  if (by === 'hour') for (let h = 0; h < 24; h++) bars.push({ h, ...mk(), was: zero() });
   else for (let i = 0; i < days; i++) {
     const d = dayOf(from + i * DAY), lastBar = bars[bars.length - 1];
-    if (by === 'day' || !lastBar || (by === 'week' ? i % 7 === 0 : d.slice(0, 7) !== lastBar.d.slice(0, 7))) bars.push({ d, e: d, ...mk() });
+    if (by === 'day' || !lastBar || (by === 'week' ? i % 7 === 0 : d.slice(0, 7) !== lastBar.d.slice(0, 7))) bars.push({ d, e: d, ...mk(), was: zero() });
     bars[bars.length - 1].e = d; slot.set(d, bars[bars.length - 1]);
   }
   const cell = (t) => (by === 'hour' ? bars[Math.floor((t - from) / HOUR)] : slot.get(dayOf(t)));
   const plus = (t, w, n, s, g) => {
     if (t >= from && t < to) for (const x of [cur, cell(t)]) { x[w].orders += n; x[w].sales += s; x[w].goods += g; }
-    else if (t >= from - back && t < to - back) { prev[w].orders += n; prev[w].sales += s; prev[w].goods += g; }
+    else if (t >= from - back && t < from) { // the days before: whole on the graph, up to the same time in the totals
+      const c = cell(t + back).was; c.orders += n; c.sales += s; c.goods += g;
+      if (t < to - back) { prev[w].orders += n; prev[w].sales += s; prev[w].goods += g; }
+    }
   };
   const codes = { app: new Map(), all: new Map() }, prods = { app: new Map(), all: new Map() };
   const code = (s, n, c, off) => { const e = codes[s].get(n) || { name: n, note: NOTES[n] || '', n: 0, off: 0 }; e.n += c; e.off += off; codes[s].set(n, e); };
@@ -252,7 +259,8 @@ export function range(all, first, last, now, hist = EMPTY) {
   return {
     from: first, to: last, days, by,
     now: { app: tidy(cur.app), web: tidy(cur.web), all: tidy(sum(cur)) }, before: { app: tidy(prev.app), web: tidy(prev.web), all: tidy(sum(prev)) },
-    bars: bars.map(({ h, d, e, app, web }) => (d ? { d, ...(e !== d ? { e } : {}), app: slim(app), web: slim(web) } : { h, app: slim(app), web: slim(web) })),
+    // `later` marks hours and days that have not come yet, so a graph can leave them empty instead of drawing zero.
+    bars: bars.map(({ h, d, e, app, web, was }) => ({ ...(d ? { d, ...(e !== d ? { e } : {}) } : { h }), app: slim(app), web: slim(web), avg: tidy(sum({ app, web })).average, was: { ...slim(was), avg: tidy(was).average }, ...((d ? startOf(d) : from + h * HOUR) > now ? { later: true } : {}) })),
     codes: { app: offs(codes.app), all: offs(codes.all) }, products: { app: top(prods.app, 5), all: top(prods.all, 5) },
   };
 }
