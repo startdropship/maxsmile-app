@@ -1,0 +1,60 @@
+# Installs a release test APK built by "Android release build" on an Android emulator, opens the
+# app as a shopper would, takes screenshots and prints any crash. Read only: places no order.
+name: Android release APK check
+on:
+  workflow_dispatch:
+    inputs:
+      apk:
+        description: 'The .apk link from the release build (https://expo.dev/artifacts/eas/...apk)'
+        required: true
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Get the APK
+        env:
+          APK: ${{ inputs.apk }}
+        run: |
+          case "$APK" in https://expo.dev/artifacts/eas/*.apk) ;; *) echo "Not an Expo build APK link"; exit 1;; esac
+          curl -sfL "$APK" -o /tmp/app.apk && ls -la /tmp/app.apk
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk /opt/ghc /usr/local/share/boost || true
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_3a
+          ram-size: 3072M
+          cores: 2
+          disk-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -noaudio -no-boot-anim -no-snapshot -no-metrics
+          script: bash tools/emu/apk.sh
+      - name: Print small copies
+        if: always()
+        run: |
+          python3 -m pip install -q pillow >/dev/null 2>&1 || true
+          python3 - <<'PY'
+          import glob,base64,io
+          from PIL import Image
+          for f in sorted(glob.glob('shots/*.png')):
+              try:
+                  im=Image.open(f).convert('RGB');im.thumbnail((540,1200));b=io.BytesIO();im.save(b,'JPEG',quality=60)
+                  print('==SHOT',f.split('/')[-1].replace('.png','.jpg'),base64.b64encode(b.getvalue()).decode())
+              except Exception as e: print('bad',f,e)
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: apk-shots
+          path: shots/
