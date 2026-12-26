@@ -1,0 +1,56 @@
+# Builds the Play Store file (AAB) and a matching test APK on Expo's build service (free plan).
+# The signing key is made and kept by Expo (expo.dev > project > Credentials), never in this repo.
+# Needs the EXPO_TOKEN repository secret. Publishes nothing to Google Play.
+name: Android release build
+on:
+  workflow_dispatch:
+    inputs:
+      which:
+        description: "aab, apk or both"
+        default: both
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx tsc --noEmit
+      - run: npx jest
+      - uses: expo/expo-github-action@c7b66a9c327a43a8fa7c0158e7f30d6040d2481e # v8
+        with:
+          eas-version: 28.4.0
+      - run: sudo apt-get install -y expect >/dev/null
+      # The first build has to answer EAS's one question ("Generate a new Android Keystore?").
+      # expect answers yes; after that the key exists on Expo and nothing is asked again.
+      - name: Build on Expo
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          WHICH: ${{ inputs.which }}
+        run: |
+          cat > /tmp/b.exp <<'X'
+          set timeout 7200
+          set profile [lindex $argv 0]
+          spawn eas build --platform android --profile $profile --wait
+          expect {
+            -re {Generate a new Android Keystore\?} { send "y\r"; exp_continue }
+            -re {Would you like to automatically create an EAS project} { send "n\r"; exp_continue }
+            -re {\(Y/n\)} { send "y\r"; exp_continue }
+            eof
+          }
+          catch wait r
+          exit [lindex $r 3]
+          X
+          if [ "$WHICH" != "apk" ]; then expect /tmp/b.exp production | tee /tmp/aab.log; fi
+          if [ "$WHICH" != "aab" ]; then expect /tmp/b.exp release-apk | tee /tmp/apk.log; fi
+      - name: Where the files are
+        if: always()
+        run: |
+          grep -hoE "https://expo.dev/artifacts/eas/[A-Za-z0-9._-]+\.(aab|apk)" /tmp/aab.log /tmp/apk.log 2>/dev/null | sort -u | sed 's/^/==FILE /' || true
+          grep -hoE "https://expo.dev/accounts/[^ ]+/builds/[0-9a-f-]+" /tmp/aab.log /tmp/apk.log 2>/dev/null | sort -u | sed 's/^/==BUILD /' || true

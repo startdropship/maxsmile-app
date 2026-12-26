@@ -1,7 +1,26 @@
 {
-  "cli": { "version": ">= 16.0.0", "appVersionSource": "remote" },
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
   "build": {
-    "preview": { "distribution": "internal", "channel": "preview" },
-    "production": { "channel": "production" }
+    "preview": {
+      "distribution": "internal",
+      "channel": "preview"
+    },
+    "production": {
+      "channel": "production",
+      "autoIncrement": true,
+      "android": {
+        "buildType": "app-bundle"
+      }
+    },
+    "release-apk": {
+      "channel": "production",
+      "android": {
+        "buildType": "apk"
+      },
+      "distribution": "internal"
+    }
   }
 }
