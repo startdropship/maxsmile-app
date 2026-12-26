@@ -225,7 +225,7 @@ export function put(hist, list) {
 export function older() {
   if (oldJob) return oldJob;
   const hist = loadHistory();
-  if (!hist.to || hist.done || Date.now() < again) return Promise.resolve();
+  if (!hist.to || (hist.done && hist.pay && hist.pay.at <= hist.pay.end) || Date.now() < again) return Promise.resolve();
   oldJob = (async () => {
     if (!hist.first) {
       const n = (await patient(() => admin('{ orders(first:1, sortKey:CREATED_AT){ nodes { createdAt } } }'))).orders.nodes[0];

@@ -3,7 +3,7 @@
 //
 // One rule when a link says two things: its own tag (utm_source) wins over the ad click on it, because the tag was
 // written by the shop. The chat helper on the website (engage_ai) is not where a visit came from, so there the click wins.
-const NAMES = { google: 'Google Ads', meta: 'Facebook and Instagram', whatsapp: 'WhatsApp', email: 'Email', app: 'The app', chat: 'Chat helper on the website', chatgpt: 'ChatGPT', bing: 'Microsoft Ads', direct: 'No tag on the link', none: 'Not recorded' };
+const NAMES = { google: 'Google Ads', meta: 'Facebook, Instagram', whatsapp: 'WhatsApp', email: 'Email', app: 'The app', chat: 'Chat helper on the website', chatgpt: 'ChatGPT', bing: 'Microsoft Ads', direct: 'No tag on the link', none: 'Not recorded' };
 export function placeOf(u) {
   const [s, m, , k] = u.split('|');
   if (s === 'app') return 'app';

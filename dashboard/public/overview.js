@@ -82,7 +82,7 @@ function channelPart(r) {
 function discountPart(r) {
   const l = [...r.codes[O.ch]].sort((a, b) => b.off - a.off), sum = l.reduce((x, y) => x + y.off, 0), of = (x) => OFFER[x.name] || ['o0', x.name];
   return h('section', { class: 'sec s-off', 'aria-label': 'Discounts given' }, head('Discounts given'),
-    l.length ? [sum > 0 && h('p', { class: 'big' }, inr(sum)), h('div', { class: 'pie' }, sum > 0 && ring(l.map((x) => ({ cls: of(x)[0], value: x.off })), kilo(sum), 'discounts', `Discounts given: ${l.map((x) => `${of(x)[1]} ${inr(x.off)}`).join(', ')}`),
+    l.length ? [sum > 0 && h('p', { class: 'big' }, inr(sum)), h('div', { class: 'pie top' }, sum > 0 && ring(l.map((x) => ({ cls: of(x)[0], value: x.off })), kilo(sum), 'discounts', `Discounts given: ${l.map((x) => `${of(x)[1]} ${inr(x.off)}`).join(', ')}`),
       h('ul', { class: 'rows key' }, l.map((x) => h('li', {}, h('i', { class: 'k ' + of(x)[0] }), h('span', {}, of(x)[1], h('small', {}, many(x.n, 'order', 'orders'), of(x)[2] && `. ${of(x)[2]}`)), num(x.off > 0 ? inr(x.off) : ''))))),
     l.some((x) => x.name === 'Paid online') && h('p', { class: 'fine' }, 'One order can use two discounts, so it can count on two lines.')] : h('p', { class: 'say' }, 'No discount was used in these orders.'));
 }

@@ -104,6 +104,7 @@ test('the first run reads everything in the background, later runs only what cha
     await O.older();
     o = O.overview(NOW, { from: '2025-07-02', to: '2025-07-02' });
     assert.equal(o.oldDone, true); assert.equal(o.min, '2025-07-02');
+    assert.equal(o.asked.range.pay.all.cod.orders, 1); assert.equal(o.asked.range.sources[0].n, 1);
     assert.equal(o.asked.range.now.all.sales, 700); assert.equal(o.asked.range.before, null);
     assert.equal(O.overview(NOW, { from: '2025-12-31', to: '2025-01-01' }).asked.range.now.all.orders, 2);
     const first = asked.length;
@@ -146,4 +147,14 @@ test('orders are placed by source and campaign, in plain names', async () => {
   const s = sources({ '||#24049862802|g': [3, 900], 'g-ad-ac-4270|shopping-sales|standard-shopping|g': [2, 500], '|||': [4, 10.4] }, { 24049862802: 'Juicer' });
   assert.deepEqual(s.map((x) => [x.name, x.n, x.sum, x.camps.length]), [['Google Ads', 5, 1400, 2], ['No tag on the link', 4, 10, 0]]);
   assert.deepEqual([s[0].camps[0].name, s[0].camps[0].num, s[0].camps[1].raw], ['Juicer', '24049862802', 'standard-shopping (Google Ads account ending 4270)']);
+});
+
+test('totals kept before payment, product money and source were read get those parts later, and nothing is counted twice', async () => {
+  const D = await import('../lib/data.js'), h = D.loadHistory(), day = '2025-07-02', keep = JSON.stringify(h.days[day].h);
+  assert.ok(h.done && h.days[day].y);
+  delete h.pay; for (const x of Object.values(h.days)) { delete x.y; delete x.u; for (const k in x.p) x.p[k] = x.p[k][0]; }
+  const real = globalThis.fetch, list = [order(day + 'T05:00:00Z', 700)];
+  globalThis.fetch = async (u, o) => { if (String(u).includes('access_token')) return new Response('{"access_token":"t"}'); if (String(u).startsWith('https://file')) return new Response(JSON.stringify(list[0])); const { query, variables: v } = JSON.parse(o.body); if (query.includes('bulkOperationRunQuery')) return new Response(JSON.stringify({ data: { bulkOperationRunQuery: { bulkOperation: { id: v.q.includes("2025-06-") || v.q.includes("'2025-07-0") ? 'https://file/one' : 'none' }, userErrors: [] } } })); return new Response(JSON.stringify({ data: { node: { status: 'COMPLETED', url: v.id === 'none' ? null : v.id } } })); };
+  try { await O.older(); } finally { globalThis.fetch = real; }
+  assert.deepEqual(h.days[day].y, { 0: [1, 700, 0, 0] }); assert.equal(JSON.stringify(h.days[day].h), keep); assert.ok(h.pay.at <= h.pay.end);
 });
