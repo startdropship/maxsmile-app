@@ -41,6 +41,7 @@ if [ "${FOCUS:-}" = 12 ]; then . tools/emu/corec.sh; exit 0; fi
 if [ "${FOCUS:-}" = 13 ]; then . tools/emu/cofix.sh; exit 0; fi
 if [ "${FOCUS:-}" = 14 ]; then . tools/emu/coprice.sh; exit 0; fi
 if [ "${FOCUS:-}" = 15 ]; then . tools/emu/coblock.sh; exit 0; fi
+if [ "${FOCUS:-}" = 16 ]; then . tools/emu/invoice.sh; exit 0; fi
 case "${FOCUS:-}" in 3*) HIDE="${FOCUS#3}"; . tools/emu/allprobe.sh; exit 0;; esac
 run home "" 6 20
 echo "==TOP"; timeout 20 adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | head -3
