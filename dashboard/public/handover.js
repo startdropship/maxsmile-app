@@ -14,7 +14,8 @@ function md(text) {
     if ((m = /^(#{1,4}) (.*)$/.exec(l))) { out.push(h(m[1].length < 3 ? 'h2' : 'h3', {}, inline(m[2]))); i++; continue; }
     if (/^\|/.test(l)) {
       const r = []; while (i < L.length && /^\|/.test(L[i])) r.push(L[i++]);
-      out.push(h('div', { class: 'tw', tabindex: 0 }, h('table', {}, h('thead', {}, h('tr', {}, cells(r[0]).map((c) => h('th', {}, inline(c))))), h('tbody', {}, r.slice(2).map((x) => h('tr', {}, cells(x).map((c) => h('td', {}, inline(c)))))))));
+      const heads = cells(r[0]);
+      out.push(h('div', { class: 'tw', tabindex: 0 }, h('table', {}, h('thead', {}, h('tr', {}, heads.map((c) => h('th', {}, inline(c))))), h('tbody', {}, r.slice(2).map((x) => h('tr', {}, cells(x).map((c, k) => h('td', { 'data-l': k ? heads[k] : null }, inline(c)))))))));
       continue;
     }
     if ((m = item.exec(l))) {
