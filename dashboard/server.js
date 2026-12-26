@@ -214,6 +214,16 @@ const routes = {
     const name = String(b.name || 'banner').replace(/[^\w.-]/g, '_').slice(0, 60) || 'banner.jpg';
     return await shop.uploadImage({ name, type: b.type, data: buf });
   },
+  async 'POST /api/handover/entry'(req) {
+    const b = await body(req, 20000), h = data.handover();
+    if (!h) throw new R.Bad('Upload the handover file first.');
+    const line = (k, n) => String(b[k] || '').replace(/\s+/g, ' ').trim().slice(0, n);
+    const e = { who: line('who', 60), what: line('what', 1500), why: line('why', 800), checked: line('checked', 800), open: line('open', 800) };
+    if (!e.who || e.what.length < 5) throw new R.Bad('Say who you are and what you changed.');
+    noKeys(Object.values(e).join(' '));
+    data.saveHandover(data.addEntry(h.text, e));
+    return { saved: true };
+  },
   async 'GET /api/handover/info'() {
     const h = data.handover();
     return { exists: !!h, updated: h && h.updated, lines: h ? h.text.split('\n').length : 0, older: data.handoverVersions() };
@@ -230,12 +240,15 @@ const routes = {
     const text = String(b.text || '');
     if (b.confirm !== true) throw new R.Bad('Confirm the change first.');
     if (text.trim().length < 200 || !/^#/m.test(text)) throw new R.Bad('That does not look like the handover file.');
-    if (/shpat_|shpss_|AKIA[0-9A-Z]{12}|-----BEGIN [A-Z ]*PRIVATE KEY/.test(text)) throw new R.Bad('The file seems to hold a key or password. Take it out first: keys never go in the handover file.');
+    noKeys(text);
     data.saveHandover(text);
     return { saved: true, msg: 'The handover file is replaced. The older copy is kept.' };
   },
 };
 
+function noKeys(text) {
+  if (/shpat_|shpss_|AKIA[0-9A-Z]{12}|AIza[\w-]{30}|gh[pousr]_\w{30}|-----BEGIN [A-Z ]*PRIVATE KEY/.test(text)) throw new R.Bad('This seems to hold a key or password. Take it out first: keys never go in the handover file.');
+}
 function route(method, p) {
   for (const k of Object.keys(routes)) {
     const [m, pat] = k.split(' ');
@@ -307,10 +320,11 @@ export async function handle(req, res) {
     if (!signedIn) return send(res, 401, { error: 'Sign in first.' });
     if (/^[a-z0-9.-]+$/i.test(req.headers.host || '') && secure(req)) here = req.headers.host;
     if (req.method !== 'GET' && req.headers['x-msd'] !== '1') return send(res, 403, { error: 'Refused.' });
-    if (p === '/api/handover' && req.method === 'GET') {
-      const h = data.handover();
-      if (!h) return send(res, 404, { error: 'No handover file uploaded yet.' });
-      res.writeHead(200, { 'content-type': 'text/markdown; charset=utf-8', 'content-disposition': 'attachment; filename="HANDOVER.md"', ...SEC });
+    const old = /^\/api\/handover\/older\/([\w.-]+)$/.exec(p);
+    if ((p === '/api/handover' || old) && req.method === 'GET') {
+      const h = old ? { text: data.olderHandover(old[1]) } : data.handover();
+      if (!h || h.text == null) return send(res, 404, { error: 'No handover file uploaded yet.' });
+      res.writeHead(200, { 'content-type': 'text/markdown; charset=utf-8', 'content-disposition': 'attachment; filename="' + (old ? 'HANDOVER-' + old[1] : 'HANDOVER.md') + '"', ...SEC });
       return res.end(h.text);
     }
     const r = route(req.method, p);

@@ -29,6 +29,22 @@ export function saveHandover(text, now = new Date()) {
   fs.writeFileSync(t, text);
   fs.renameSync(t, f);
 }
+// The log's entries and the rows of the decisions table.
+const part = (t, name) => { const m = new RegExp(`^## [^\n]*${name}[^\n]*$`, 'mi').exec(t); if (!m) return ''; const rest = t.slice(m.index + m[0].length), end = rest.search(/^## /m); return end < 0 ? rest : rest.slice(0, end); };
+const entries = (t) => [...part(t, 'Change log').split(/^(?=- )/m).filter((x) => x.startsWith('- ')), ...part(t, 'Decisions and their').split('\n').filter((x) => /^\| *\d/.test(x))];
+// One dated entry on top of the log, for whoever has no editor at hand.
+export function addEntry(text, e, now = new Date()) {
+  const when = now.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const one = `- ${when}, by ${e.who}: ${e.what}${e.why ? ` Why: ${e.why}` : ''} Checked: ${e.checked || 'not said'}${e.open ? ` Left open: ${e.open}` : ''}`;
+  const m = /^## Change log[^\n]*$/m.exec(text), day = when.split(',')[0];
+  const out = m ? text.slice(0, m.index + m[0].length) + '\n\n' + one + '\n' + text.slice(m.index + m[0].length).replace(/^\n/, '') : text.trimEnd() + '\n\n## Change log\n\n' + one + '\n';
+  return out.replace(/^Last updated: .*$/m, `Last updated: ${day} (an entry by ${e.who}).`);
+}
+export function olderHandover(name) {
+  if (!/^[\dTZ-]+\.md$/.test(name)) return null;
+  const f = path.join(dir('handover', 'older'), name);
+  return fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null;
+}
 // What an upload would change, in counts, for the screen to show before it replaces anything.
 export function handoverDiff(oldText, newText) {
   const a = new Set((oldText || '').split('\n'));
@@ -37,7 +53,10 @@ export function handoverDiff(oldText, newText) {
   const removed = [...a].filter((l) => l.trim() && !b.has(l)).length;
   const heads = (t) => (t || '').split('\n').filter((l) => /^#{1,3} /.test(l));
   const lostHeads = heads(oldText).filter((h) => !newText.includes(h));
-  return { added, removed, lostHeads, oldLines: (oldText || '').split('\n').length, newLines: newText.split('\n').length };
+  // The rule of the file: entries are added, never taken out. Count the ones a new file drops.
+  const flat = (t) => t.replace(/\s+/g, ' ').trim(), all = flat(newText);
+  const lostEntries = entries(oldText || '').filter((e) => !all.includes(flat(e))).map((e) => flat(e).slice(0, 90));
+  return { added, removed, lostHeads, lostEntries, oldLines: (oldText || '').split('\n').length, newLines: newText.split('\n').length };
 }
 
 // ----- app errors (counts only) -----

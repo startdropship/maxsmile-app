@@ -1,6 +1,7 @@
 'use strict';
 // The pretend store for test/standin. Keeps everything in this page's memory.
 (() => {
+  const HAND = ["# Example app: handover", "", "## 1. In plain words", "", "- **The app** is a shopping app. Its settings live in `Shopify`,", "  so it works with the dashboard off.", "- Second point.", "", "## 5. Run and test", "", "```bash", "npm ci", "npm test        # nothing reaches the real store, and this is a long line that has to scroll sideways on a phone", "```", "", "- **Change an offer:**", "  1. Make the code in Shopify.", "  2. Put it on the dashboard.", "     Then press Put live.", "", "1. First", "2. Second", "", "## 11. Decisions and their reasons", "", "| When | What | Why | How |", "|---|---|---|---|", "| 13 Dec | Build a real app from the approved design | It should feel like the big shops | The shop page inside a real app |", "| 24 Dec | No silent failure | A change that does not show must never happen | Save is read back |", "", "## 15. Message", "", "<!-- message:start -->", "You are taking over this app. The attached HANDOVER.md is the whole story.", "", "Before you change anything", "1. Read it from top to bottom.", "2. Run the tests.", "<!-- message:end -->", "", "## Change log", "", "- 26 Dec 2026: second entry.", "", "- 24 Dec 2026: first entry."].join("\n");
   const F = window.fetch.bind(window);
   const R = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
   const cols = [['best-seller', 'Best Seller', 42], ['best-deal', 'Best Deal', 36], ['kitchen-1', 'Kitchen', 318], ['car-accessories', 'Car Accessories', 211], ['home-decor', 'Home Decor', 164], ['winter-picks', 'Winter Picks', 58], ['gifts', 'Gifts', 73], ['old-sale', 'Old Sale', 0]].map(([handle, title, count], i) => ({ id: `gid://shopify/Collection/${i + 1}`, handle, title, count }));
@@ -82,7 +83,9 @@
     if (m === 'PUT /api/layout') { for (const s of b.sections) { db.sections = db.sections.filter((x) => x.section !== s.section); db.sections.push({ section: s.section, show: String(s.show), sort_order: String(s.sort_order) }); } return R(live); }
     if (m === 'POST /api/festivals') { const i = `gid://shopify/Metaobject/${n++}`; db.festivals.push({ ...b, id: i, show: String(b.show) }); return R({ ...live, id: i }); }
     if (m === 'GET /api/health') return R({ state: 'ok', at: new Date().toISOString(), checks: { a: { state: 'ok', msg: 'The app can read its settings (theme on Auto, built-in offers).' }, b: { state: 'ok', msg: 'The dashboard can save to Shopify.' }, c: { state: 'ok', msg: 'Every code the app shows is an active Shopify discount.' }, d: { state: 'ok', msg: 'The sign-in server answers.' }, e: { state: 'warn', msg: 'Alert email is not set up, so a red check is only shown here.', fix: 'Add the SES settings and ALERT_EMAIL on the host.' } } });
-    if (m === 'GET /api/handover/info') return R({ exists: true, updated: '2026-12-26T09:00:00Z', lines: 1204, older: [] });
+    if (m === 'GET /api/handover') return new Response(HAND, { headers: { 'content-type': 'text/markdown' } });
+    if (m === 'POST /api/handover/preview') return R({ diff: { added: 12, removed: 4, lostHeads: [], lostEntries: ['- 24 Dec 2026: the first entry of the log, which this file leaves out'] } });
+    if (m === 'GET /api/handover/info') return R({ exists: true, updated: '2026-12-26T09:00:00Z', lines: 60, older: ['2026-12-26T09-10-11-120Z.md', '2026-12-24T07-58-00-000Z.md'] });
     return R({ ok: true });
   };
 })();

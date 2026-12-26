@@ -27,23 +27,7 @@ const screens = {
     run(false);
     return page('Health', 'The dashboard checks the app every 6 hours by itself. Anything wrong shows here first.', box);
   },
-  handover() {
-    const box = h('div', {}, h('p', { class: 'say' }, 'Loading…')), out = h('div', {});
-    const file = h('input', { type: 'file', accept: '.md,text/markdown,text/plain', class: 'hide', onchange: async (e) => {
-      const f = e.target.files[0]; if (!f) return;
-      const t = await f.text(); e.target.value = '';
-      try {
-        const { diff } = await api('POST', '/api/handover/preview', { text: t });
-        out.replaceChildren(h('p', { class: 'say' }, `The new file adds ${diff.added} lines and removes ${diff.removed}.`), diff.lostHeads.length ? h('p', { class: 'warn' }, `It drops these parts: ${diff.lostHeads.join(', ')}`) : '',
-          btn('Replace the file', async () => { try { const r = await api('POST', '/api/handover', { text: t, confirm: true }); toast(r.msg); out.replaceChildren(); load(); } catch (er) { toast(er.message, true); } }, 'main'));
-      } catch (er) { out.replaceChildren(h('p', { class: 'warn' }, er.message)); }
-    } });
-    const load = () => api('GET', '/api/handover/info').then((r) => box.replaceChildren(
-      h('p', { class: 'say' }, r.exists ? `The file has ${r.lines} lines and was updated on ${new Date(r.updated).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}. ${r.older.length ? `${r.older.length} older copies are kept.` : ''}` : 'No file here yet.'),
-      h('div', { class: 'acts' }, r.exists && h('a', { class: 'btn main', href: '/api/handover', download: 'HANDOVER.md' }, 'Download the file'), btn('Upload a newer file', () => file.click())), file, out)).catch((e) => box.replaceChildren(h('p', { class: 'warn' }, e.message)));
-    load();
-    return page('Handover', 'One file that tells any developer or AI how the app is built, what is done and what is next. Never put passwords in it.', box);
-  },
+  handover: () => handoverScreen(),
 };
 
 function open(name) {

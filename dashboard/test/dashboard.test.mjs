@@ -237,6 +237,19 @@ test('handover: preview shows what changes, keys are refused, older copies are k
   const info = await call('GET', '/api/handover/info');
   assert.equal(info.j.older.length, 1);
   assert.match((await call('GET', '/api/handover')).t, /## Next/);
+  assert.match((await call('GET', '/api/handover/older/' + info.j.older[0])).t, /What is built/);
+  assert.equal((await call('GET', '/api/handover/older/..%2fHANDOVER.md')).status, 404);
+  // an entry goes on top of the log and nothing older moves
+  const log = two + '\n## Change log\n\n- 24 Dec: first\n  second line\n- 13 Dec: start\n';
+  await call('POST', '/api/handover', { text: log, confirm: true });
+  assert.equal((await call('POST', '/api/handover/entry', { who: 'Ravi', what: '' })).status, 400);
+  assert.equal((await call('POST', '/api/handover/entry', { who: 'Ravi', what: 'key shpat_abc' })).status, 400);
+  assert.equal((await call('POST', '/api/handover/entry', { who: 'Ravi', what: 'Fixed the cart.', checked: 'phone' })).status, 200);
+  const now = (await call('GET', '/api/handover')).t;
+  assert.match(now, /## Change log\n\n- .*by Ravi: Fixed the cart\. Checked: phone\n\n- 24 Dec: first\n  second line\n- 13 Dec: start\n$/);
+  const cut = await call('POST', '/api/handover/preview', { text: now.replace(/- 24 Dec: first\n  second line\n/, '') });
+  assert.deepEqual(cut.j.diff.lostEntries, ['- 24 Dec: first second line']);
+  assert.deepEqual((await call('POST', '/api/handover/preview', { text: now })).j.diff.lostEntries, []);
 });
 
 test('five wrong passwords from one address lock it out', async () => {

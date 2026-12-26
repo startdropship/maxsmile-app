@@ -108,7 +108,7 @@ function sourcePart(r) {
         h('ul', { class: 'rows srcs' }, l.map((x) => { const open = O.src === x.id, can = x.camps.length > 0; return h('li', { class: open ? 'open' : '' },
           h(can ? 'button' : 'div', { ...(can ? { type: 'button', 'aria-expanded': String(open), onclick: () => { O.src = open ? '' : x.id; drawOverview(); } } : {}), class: 'srow' }, h('i', { class: 'k ' + cls(x) }), h('span', { class: 'pn' }, x.name, can && icon(open ? 'up' : 'down', 15)), h('small', {}, `${many(x.n, 'order', 'orders')}, ${share(x.n, n)}`), num(inr(x.sum))),
           open && h('ol', { class: 'camps' }, x.camps.map(camp))); }))),
-      O.ch !== 'app' && !l.some((x) => x.id === 'email') && h('p', { class: 'fine' }, 'No order came from an email link with a tag.'),
+      O.ch !== 'app' && ((no) => no.length > 0 && h('p', { class: 'fine' }, `No order in these days came from a tagged ${no.join(' or ')} link.`))([['whatsapp', 'WhatsApp'], ['email', 'email']].filter(([id]) => !l.some((x) => x.id === id)).map(([, x]) => x)),
       h('p', { class: 'fine' }, 'This is the link that brought the visit which ended in the order. Google and Facebook count in their own way, so their numbers differ.')]);
 }
 const lnk = (t, act, on) => h('button', { type: 'button', class: 'lnk' + (on ? ' on' : ''), 'aria-pressed': on == null ? null : String(!!on), onclick: act }, t);
