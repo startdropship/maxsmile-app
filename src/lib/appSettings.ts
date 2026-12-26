@@ -43,6 +43,18 @@ export const FESTIVAL_THEMES: Readonly<Record<string, string>> = {
   Diwali: 'diwali',
   Christmas: 'christmas',
   'New Year': 'newyear',
+  'Maha Shivratri': 'shivratri',
+  "Women's Day": 'womensday',
+  'Chaitra Navratri, Gudi Padwa and Ugadi': 'chaitra',
+  Baisakhi: 'baisakhi',
+  'MaxSmile Birthday': 'birthday',
+  'Akshaya Tritiya': 'akshaya',
+  "Mother's Day": 'mothersday',
+  "Father's Day": 'fathersday',
+  Janmashtami: 'janmashtami',
+  'Karwa Chauth': 'karwachauth',
+  'Black Friday': 'blackfriday',
+  'Year End Sale': 'yearend',
 };
 export const SEASON_THEMES: Readonly<Record<string, string>> = { Winter: 'winter', Spring: 'spring', Summer: 'summer', Monsoon: 'monsoon' };
 /** The category pages along the top of home (CATK in tools/build_wv.py). */

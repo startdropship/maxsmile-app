@@ -1,0 +1,30 @@
+# Pictures of the shop page in each theme at phone size (for a review page). Changes nothing.
+name: Theme pictures
+on:
+  workflow_dispatch:
+    inputs:
+      themes:
+        description: comma-separated theme keys
+        required: true
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Playwright
+        run: |
+          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1.49.1 >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+      - name: Pictures
+        env:
+          THEMES: ${{ inputs.themes }}
+          NODE_PATH: /tmp/pw/node_modules
+        run: |
+          cp tools/shots/themes.mjs /tmp/pw/themes.mjs
+          cd /tmp/pw && ln -sf $GITHUB_WORKSPACE/src src
+          python3 -m http.server 8080 >/dev/null 2>&1 &
+          sleep 1
+          node themes.mjs

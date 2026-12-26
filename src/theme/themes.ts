@@ -72,6 +72,19 @@ export const FESTIVALS: Festival[] = [
   { id: 'diwali', date: '2027-10-29', label: '29 Oct', start: '2027-10-11', end: '2027-11-01' },
   { id: 'christmas', date: '2027-12-25', label: '25 Dec' },
   { id: 'newyear', date: '2028-01-01', label: '1 Jan 2028' },
+  { id: 'yearend', date: '2026-12-31', label: '26 to 31 Dec 2026', start: '2026-12-26', end: '2026-12-31' },
+  { id: 'shivratri', date: '2027-03-06', label: '6 Mar', start: '2027-03-03', end: '2027-03-06' },
+  { id: 'womensday', date: '2027-03-08', label: '8 Mar', start: '2027-03-04', end: '2027-03-08' },
+  { id: 'chaitra', date: '2027-04-07', label: '7 Apr (Navratri 7 to 15 Apr)', start: '2027-04-03', end: '2027-04-09' },
+  { id: 'baisakhi', date: '2027-04-14', label: '14 Apr', start: '2027-04-11', end: '2027-04-14' },
+  { id: 'birthday', date: '2027-04-17', label: '16 to 18 Apr', start: '2027-04-15', end: '2027-04-18' },
+  { id: 'akshaya', date: '2027-05-09', label: '9 May', start: '2027-05-02', end: '2027-05-04' },
+  { id: 'mothersday', date: '2027-05-09', label: '9 May', start: '2027-05-05', end: '2027-05-09' },
+  { id: 'fathersday', date: '2027-06-20', label: '20 Jun', start: '2027-06-15', end: '2027-06-20' },
+  { id: 'janmashtami', date: '2027-08-25', label: '25 Aug', start: '2027-08-21', end: '2027-08-26' },
+  { id: 'karwachauth', date: '2027-10-18', label: '18 Oct', start: '2027-10-15', end: '2027-10-18' },
+  { id: 'blackfriday', date: '2027-11-26', label: '26 to 29 Nov', start: '2027-11-24', end: '2027-11-29' },
+  { id: 'yearend', date: '2027-12-31', label: '26 to 31 Dec', start: '2027-12-26', end: '2027-12-31' },
 ];
 
 const day = (iso: string) => new Date(`${iso}T00:00:00`);

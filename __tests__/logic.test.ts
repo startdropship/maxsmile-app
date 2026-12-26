@@ -77,7 +77,7 @@ describe('themes', () => {
   });
   test('Christmas is live in mid December, a season otherwise', () => {
     expect(autoTheme(new Date('2026-12-13T09:00:00'), 15)).toBe('christmas');
-    expect(['winter', 'spring', 'summer', 'monsoon']).toContain(autoTheme(new Date('2027-06-20T09:00:00'), 15));
+    expect(['winter', 'spring', 'summer', 'monsoon']).toContain(autoTheme(new Date('2027-07-05T09:00:00'), 15));
   });
   test('Mega Deals is never picked automatically', () => {
     for (let d = 0; d < 365; d += 3) expect(autoTheme(new Date(2027, 0, 1 + d), 15)).not.toBe('mega');

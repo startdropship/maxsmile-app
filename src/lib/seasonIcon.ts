@@ -21,6 +21,7 @@ import { seasonOf } from '../theme/themes';
 export const SEASON_ICONS: Readonly<Record<string, string>> = {
   christmas: 'Christmas',
   newyear: 'NewYear',
+  yearend: 'NewYear', // the year-end sale shows the New Year icon (no new icon, keeps the app small)
   winter: 'Winter',
   valentine: 'Valentine',
   holi: 'Holi',
