@@ -48,7 +48,7 @@ export async function storeCheck() {
     const d = await admin('{customers(first:1){nodes{id}} currentAppInstallation{accessScopes{handle}}}');
     if (!d || !d.customers) return 'no customers field';
     const scopes = ((d.currentAppInstallation && d.currentAppInstallation.accessScopes) || []).map((x) => x.handle);
-    return 'ok; scopes ' + scopes.filter((h) => /customers|orders/.test(h)).join(',');
+    return 'ok; scopes ' + scopes.filter((h) => /customers|orders|discounts/.test(h)).join(',');
   } catch (e) {
     return String(e.message || e).replace(/shpat_\w+/g, '').slice(0, 160);
   }

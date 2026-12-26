@@ -274,7 +274,7 @@ export type PointsLine = { title: string; at: string; points: number; status: "o
 export type Me = {
   profile: { name: string; firstName: string; lastName: string; email: string; phone: string; since: string; orders: number };
   addresses: { allowed: boolean; list: Address[]; defaultId: string; fromOrders: Address[] };
-  points: { balance: number; pending: number; value: number; history: PointsLine[] };
+  points: { balance: number; pending: number; value: number; held: number; canSpend: boolean; history: PointsLine[] };
 };
 export type MeResult = { ok: true; me: Me } | { ok: false; reason: "signedOut" | "failed" | "offline" | "notAllowed" | "wait" | string };
 
@@ -321,6 +321,8 @@ export function parseMe(j: unknown): Me | null {
       balance: num(o.points.balance),
       pending: num(o.points.pending),
       value: num(o.points.value),
+      held: num(o.points.held),
+      canSpend: o.points.canSpend === true,
       history: hist.slice(0, 30).map((h: any) => ({ title: str(h.title, 60), at: str(h.at, 40), points: num(h.points), status: h.status === "ok" || h.status === "wait" ? h.status : "expired" })),
     },
   };
@@ -400,4 +402,33 @@ export async function sendTicket(t: Ticket, f: typeof fetch = fetch): Promise<Ti
   } catch {
     return { ok: false, reason: "offline" };
   }
+}
+
+export type PointsCode = { ok: true; code: string; rupees: number; points: number } | { ok: false; reason: "signedOut" | "minOrder" | "noPoints" | "off" | "busy" | "failed" };
+/** Asks the server for a one-time checkout code worth the shopper's points on this cart total. */
+export async function pointsCode(total: number, f: typeof fetch = fetch): Promise<PointsCode> {
+  const s = await getSession();
+  if (!s) return { ok: false, reason: "signedOut" };
+  try {
+    const r = await f(`${authServer()}/api/points-code`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${s}`, "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({ total: Math.round(total) }),
+    });
+    const j = (await r.json().catch(() => null)) as Record<string, unknown> | null;
+    if (r.ok && j && typeof j.code === "string" && /^PTS-[A-Z2-9]{12}$/.test(j.code))
+      return { ok: true, code: j.code, rupees: num(j.rupees), points: num(j.points) };
+    const e = j && typeof j.error === "string" ? j.error : "";
+    return { ok: false, reason: e === "signedOut" || e === "minOrder" || e === "noPoints" || e === "off" || e === "busy" ? e : "failed" };
+  } catch {
+    return { ok: false, reason: "failed" };
+  }
+}
+/** Frees points held by an open checkout code (the checkout was closed without an order). */
+export async function releasePoints(f: typeof fetch = fetch): Promise<void> {
+  const s = await getSession();
+  if (!s) return;
+  try {
+    await f(`${authServer()}/api/points-code`, { method: "DELETE", headers: { authorization: `Bearer ${s}`, accept: "application/json" } });
+  } catch {}
 }

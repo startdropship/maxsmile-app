@@ -8,7 +8,7 @@ import { useSyncExternalStore } from 'react';
 import type { OrdersData } from './customerOrders';
 import type { PointsLine } from './msAuth';
 
-type Account = { signedIn: boolean; name: string; points: number; pending: number; history: PointsLine[]; firstAppOrder: boolean; orders: OrdersData | null };
+type Account = { signedIn: boolean; name: string; points: number; pending: number; canSpend?: boolean; history: PointsLine[]; firstAppOrder: boolean; orders: OrdersData | null };
 let state: Account = { signedIn: false, name: '', points: 0, pending: 0, history: [], firstAppOrder: true, orders: null };
 const subs = new Set<() => void>();
 export const setAccount = (a: Partial<Account>) => { state = { ...state, ...a }; subs.forEach((f) => f()); };
@@ -31,6 +31,7 @@ export function ordersSummary(a: Account) {
     name: a.name.split(' ')[0] || '',
     pts: Math.max(0, Math.floor(a.points)),
     pp: Math.max(0, Math.floor(a.pending)),
+    cs: a.canSpend === true ? 1 : 0,
     ph: a.history.slice(0, 30).map((h) => [h.title, dayOf(h.at), Math.floor(h.points), h.status]),
     orders: a.orders.orders.slice(0, 30).map((o) => ({
       id: o.id,

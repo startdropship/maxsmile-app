@@ -5,6 +5,8 @@
 import { bodyOf, json, sessionOf, tooMany } from '../lib/util.js';
 import { admin } from '../lib/shopify.js';
 import { pointsFrom } from '../lib/points.js';
+import { env } from '../lib/util.js';
+import { spendState } from './points-code.js';
 
 const ADDR = 'defaultAddress{id} addressesV2(first:20){nodes{id firstName lastName phone address1 address2 city province provinceCode zip countryCodeV2}}';
 const query = (withAddr) => `query($id:ID!){customer(id:$id){displayName firstName lastName createdAt defaultEmailAddress{emailAddress} defaultPhoneNumber{phoneNumber} ${withAddr ? ADDR : ''}
@@ -86,8 +88,22 @@ export async function readMe(cid) {
       orders: ((c.orders && c.orders.nodes) || []).length,
     },
     addresses: { allowed, list, defaultId: def, fromOrders },
-    points: pointsFrom((c.orders && c.orders.nodes) || []),
+    points: await withSpending(cid, pointsFrom((c.orders && c.orders.nodes) || [])),
   };
+}
+
+// With spending on, the balance shown is what can be used now: points spent on orders come off,
+// and points held by an open checkout code show as held. A problem here never hides the account.
+async function withSpending(cid, pts) {
+  if (!/^on$/i.test(env('POINTS_SPEND', false))) return { ...pts, held: 0, spent: 0, canSpend: false };
+  try {
+    const st = await spendState(cid);
+    if (!st) return { ...pts, held: 0, spent: 0, canSpend: false };
+    return { ...pts, balance: st.free, value: Math.floor(st.free * pts.rules.pointValue), held: st.led.held, spent: st.led.spent, canSpend: true };
+  } catch (e) {
+    console.error('me points ' + String(e).slice(0, 200));
+    return { ...pts, held: 0, spent: 0, canSpend: false };
+  }
 }
 
 export async function GET(req) {

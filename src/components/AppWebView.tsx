@@ -8,7 +8,7 @@ import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { ShouldStartLoadRequest } from 'react-native-webview/lib/WebViewTypes';
 import APP_HTML from '../web/appHtml';
 import { pageSettingsJson, useHomeSettings } from '../lib/appSettings';
-import { fetchMe, fetchOrders as fetchOwnOrders, msAuthEnabled, setMeDemo, setSignInDemo } from '../lib/msAuth';
+import { fetchMe, fetchOrders as fetchOwnOrders, msAuthEnabled, pointsCode, releasePoints, setMeDemo, setSignInDemo } from '../lib/msAuth';
 import { ordersSummary, setAccount, useAccount } from '../lib/account';
 import { demoMe, demoOrders, demoState } from '../lib/orderDemo';
 import store from '../../stores/active';
@@ -70,7 +70,7 @@ export function addHandleFrom(url: string): string | null {
   return m ? m[1] : null;
 }
 
-type BridgeMsg = { k?: string; t?: string; style?: string; text?: string; url?: string; handled?: boolean; lines?: CheckoutLine[]; handle?: string; dc?: unknown; path?: string; oid?: string; count?: number; added?: number; seen?: number; pages?: number; live?: number; oos?: number; noimg?: number; dup?: number; src?: string; done?: boolean; error?: string; d?: unknown; n?: string; p?: unknown };
+type BridgeMsg = { k?: string; t?: string; style?: string; text?: string; url?: string; handled?: boolean; lines?: CheckoutLine[]; handle?: string; dc?: unknown; path?: string; oid?: string; count?: number; added?: number; seen?: number; pages?: number; live?: number; oos?: number; noimg?: number; dup?: number; src?: string; done?: boolean; error?: string; d?: unknown; n?: string; p?: unknown; pts?: number; total?: number };
 
 // Reads a message from the page; null unless it is an object that carries the key.
 export function readBridge(data: string, key: string = BRIDGE_KEY): BridgeMsg | null {
@@ -89,7 +89,7 @@ export default function AppWebView() {
   const ref = useRef<React.ComponentRef<typeof WebView>>(null);
   const [bar, setBar] = useState<StatusBarStyle>('light');
   const [ready, setReady] = useState(false);
-  const [co, setCo] = useState<{ lines: CheckoutLine[]; dc?: string } | null>(null);
+  const [co, setCo] = useState<{ lines: CheckoutLine[]; dc?: string; pts?: boolean } | null>(null);
   const coOpen = useRef(false);
   const [coTest, setCoTest] = useState<'' | 'stall' | 'upi'>('');
   coOpen.current = !!co;
@@ -110,7 +110,7 @@ export default function AppWebView() {
     // the points balance and history for the Orders tab, the points page and the cart
     meAt.current = Date.now();
     fetchMe().then((r) => {
-      if (live && r.ok) setAccount({ points: r.me.points.balance, pending: r.me.points.pending, history: r.me.points.history });
+      if (live && r.ok) setAccount({ points: r.me.points.balance, pending: r.me.points.pending, canSpend: r.me.points.canSpend, history: r.me.points.history });
     });
     return () => {
       live = false;
@@ -123,7 +123,7 @@ export default function AppWebView() {
     meAt.current = Date.now();
     let live = true;
     fetchMe().then((r) => {
-      if (live && r.ok) setAccount({ points: r.me.points.balance, pending: r.me.points.pending, history: r.me.points.history });
+      if (live && r.ok) setAccount({ points: r.me.points.balance, pending: r.me.points.pending, canSpend: r.me.points.canSpend, history: r.me.points.history });
     });
     return () => {
       live = false;
@@ -208,7 +208,21 @@ export default function AppWebView() {
     // a second tap while the checkout is already opening is ignored
     else if (m.t === 'checkout' && Array.isArray(m.lines) && m.lines.length && !coOpen.current) {
       coOpen.current = true;
-      setCo({ lines: m.lines.slice(0, 50), dc: typeof m.dc === 'string' && /^[A-Z0-9-]{4,40}$/.test(m.dc) ? m.dc : firstCode.current });
+      const lines = m.lines.slice(0, 50);
+      const dc = typeof m.dc === 'string' && /^[A-Z0-9-]{4,40}$/.test(m.dc) ? m.dc : firstCode.current;
+      if (m.pts === 1 && typeof m.total === 'number' && m.total > 0) {
+        // Points on: the server checks the balance again and makes a one-time code for this cart.
+        // It takes the place of the first-order code (the two don't add up). If it fails, the
+        // checkout opens as usual and the shopper is told why.
+        void pointsCode(m.total).then((r) => {
+          if (r.ok) setCo({ lines, dc: r.code, pts: true });
+          else {
+            const msg = r.reason === 'minOrder' ? 'Points work on orders of ₹499 or more' : r.reason === 'noPoints' ? 'No points to use on this order yet' : "Your points couldn't be added just now. You can use them on your next order.";
+            ref.current?.injectJavaScript(`try{toast(${JSON.stringify(msg)})}catch(e){};true;`);
+            setCo({ lines, dc });
+          }
+        });
+      } else setCo({ lines, dc });
     }
   }, []);
 
@@ -377,7 +391,11 @@ export default function AppWebView() {
         discount={co?.dc || ''}
         warm={warm}
         test={coTest}
-        onClose={() => setCo(null)}
+        onClose={() => {
+          // closed without an order: the points held for this checkout are freed at once
+          if (co?.pts) void releasePoints();
+          setCo(null);
+        }}
         onDone={() => {
           setCo(null);
           ref.current?.injectJavaScript('window.__orderDone&&window.__orderDone();true;');

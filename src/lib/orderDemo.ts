@@ -119,6 +119,8 @@ export function demoMe(): Me {
       balance: 312,
       pending: 249,
       value: 62,
+      held: 0,
+      canSpend: false,
       history: [
         { title: 'Order #MS160214', at: '2026-12-12T10:35:00Z', points: 249, status: 'wait' },
         { title: 'Order #MS158890', at: '2026-11-20T09:10:00Z', points: 312, status: 'ok' },

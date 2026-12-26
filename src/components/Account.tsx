@@ -66,7 +66,7 @@ export default function Account({ view, go, bottom = 0, onBuyAgain, openId, supp
     if (r.ok) {
       setMe(r.me);
       setPhase('ready');
-      setAccount({ signedIn: true, name: r.me.profile.name, points: r.me.points.balance, pending: r.me.points.pending, history: r.me.points.history });
+      setAccount({ signedIn: true, name: r.me.profile.name, points: r.me.points.balance, pending: r.me.points.pending, canSpend: r.me.points.canSpend, history: r.me.points.history });
       // the shop page's Orders tab needs the order list too, so a sign-in made here shows there
       MS.fetchOrders().then((o) => o.ok && setAccount({ orders: o.data }));
     } else if (r.reason === 'signedOut') {
