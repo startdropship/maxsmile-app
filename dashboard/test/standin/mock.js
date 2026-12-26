@@ -15,8 +15,30 @@
     collections: cols, categories: cats, payNames: [], controlSaved: false,
     choices: { theme_override: ['Auto (follow the calendar)', 'Everyday (plain MaxSmile look)', ...T, ...W], link_theme: [...T, ...W, ...C, 'Mega Deals'], show_on: ['All themes', 'Everyday (plain MaxSmile look)', ...T, ...W, ...C], festival: T, app_icon: ['Same as the theme', 'Plain MaxSmile icon', 'Christmas', 'Diwali'], section: [] },
   };
-  // Buttons that tap the phone, for test tools that cannot reach inside it.
-  addEventListener('load', () => { if (location.search !== '?tap') return; const bar = document.createElement('div'); bar.style.cssText = 'position:fixed;left:330px;bottom:4px;z-index:99;opacity:.02'; for (const [t, q] of [['T banner', '[data-bk="bn:0"]'], ['T all tab', '[data-htab="default"]'], ['T row', '[data-bk="row:0"]'], ['T strip', '[data-bk="strip"]']]) { const b = document.createElement('button'); b.textContent = t; b.onclick = () => document.querySelector('iframe').contentDocument.querySelector(q).click(); bar.append(b); } document.body.append(bar); });
+  // ?do=step~step plays a scenario by itself, for test tools that only take pictures. Steps:
+  // p:<selector> taps in the phone, b:<words> presses a button here, t:<selector>=<text> types,
+  // s:<selector> scrolls to it, d:<selector>=<px> drags it, w:<ms> waits, log shows what was sent to the store.
+  addEventListener('load', async () => {
+    const steps = (new URLSearchParams(location.search).get('do') || '').split('~').filter(Boolean);
+    if (!steps.length) return;
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), fail = (t) => { document.title = 'FAILED ' + t; const e = document.createElement('div'); e.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#000;color:#ff0;font:14px monospace;padding:8px;z-index:999'; e.textContent = t; document.body.append(e); };
+    window.confirm = () => true;
+    addEventListener('error', (e) => fail(e.message + ' ' + e.filename + ':' + e.lineno)); addEventListener('unhandledrejection', (e) => fail(String(e.reason && e.reason.stack || e.reason)));
+    for (let i = 0; i < 80 && !document.querySelector('.stage.ok'); i++) await wait(100);
+    await wait(900);
+    for (const st of steps) {
+      const k = st.slice(0, 2), v = st.slice(2);
+      if (k === 'w:') { await wait(+v); continue; }
+      if (st === 'log') { const e = document.createElement('pre'); e.style.cssText = 'position:fixed;inset:60px 0 0 0;background:#fff;font:12px/1.4 monospace;padding:12px;z-index:999;overflow:auto;white-space:pre-wrap;margin:0'; e.textContent = log.map((x) => x[0] + ' ' + JSON.stringify(x[1])).join('\n'); document.body.append(e); continue; }
+      const [q, val] = /^[td]:/.test(st) ? [v.slice(0, v.lastIndexOf('=')), v.slice(v.lastIndexOf('=') + 1)] : [v];
+      const root = k === 'p:' ? document.querySelector('iframe').contentDocument : document;
+      const el = k === 'b:' ? [...document.querySelectorAll('button,a,summary,label')].find((x) => (x.textContent.trim() === q || x.getAttribute('aria-label') === q) && x.offsetParent) || [...document.querySelectorAll('button,a,label')].find((x) => x.textContent.includes(q) && x.offsetParent) : root.querySelector(q);
+      if (!el) { fail('No ' + st); return; }
+      if (k === 't:') { el.focus(); el.value = val; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); el.blur(); } else if (k === 's:') el.scrollIntoView();
+      else if (k === 'd:') { const g = el.querySelector('.grip'), r = g.getBoundingClientRect(), ev = (t, y) => g.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 1, clientX: r.x + 5, clientY: y })); g.setPointerCapture = () => {}; let y = r.y + 10; ev('pointerdown', y); for (let n = 0; n < 20; n++) { y += val / 20; ev('pointermove', y); await wait(15); } ev('pointerup', y); } else el.click();
+      await wait(750);
+    }
+  });
   const pics = {}, log = (window.__saved = []);
   window.fetch = async (u, o = {}) => {
     u = String(u); if (!u.startsWith('/api/')) return F(u, o);

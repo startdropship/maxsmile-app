@@ -13,7 +13,7 @@
   var txt = function (el) { return el ? el.textContent.replace(/\s+/g, ' ').trim() : ''; };
   var pics = function (els, n) {
     var out = [];
-    els.forEach(function (e) { (e.tagName === 'IMG' ? [e] : [].slice.call(e.querySelectorAll('img'))).forEach(function (i) { var s = i.currentSrc || i.src; if (s && (window.__LOCAL || !/^data:/.test(s)) && !/\/pay\//.test(s) && out.indexOf(s) < 0 && out.length < n) out.push(s); }); });
+    els.forEach(function (e) { (e.tagName === 'IMG' ? [e] : [].slice.call(e.querySelectorAll('img'))).forEach(function (i) { var s = i.currentSrc || i.src; if (s && (window.__LOCAL || !/^data:/.test(s)) && !/\/pay\/|logo/.test(s) && out.indexOf(s) < 0 && out.length < n) out.push(s); }); });
     return out;
   };
   function scan() {

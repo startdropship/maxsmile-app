@@ -14,5 +14,7 @@ fs.writeFileSync(ph, fs.readFileSync(ph, 'utf8').replace('<body', '<body aria-hi
 
 fs.copyFileSync(path.join(here, 'mock.js'), path.join(out, 'mock.js'));
 fs.writeFileSync(path.join(out, 'index.html'), fs.readFileSync(path.join(here, '../../public/index.html'), 'utf8').replace(/<script src="kit/, '<script src="mock.js"></script>\n<script src="kit'));
-fs.writeFileSync(path.join(out, 'm.html'), '<!doctype html><meta name="robots" content="noindex"><title>Phone sizes</title><body style="margin:0;display:flex;gap:24px;background:#777;padding:16px"><iframe src="index.html" style="width:390px;height:780px;border:0;flex:none"></iframe><iframe src="index.html#health" style="width:390px;height:780px;border:0;flex:none"></iframe></body>');
+// m.html?a=<steps>&b=<steps>&c=<steps> shows the page at phone width, three times.
+fs.writeFileSync(path.join(out, 'm.html'), `<!doctype html><meta name="robots" content="noindex"><title>Phone sizes</title><body style="margin:0;display:flex;gap:18px;background:#777;padding:10px"><script src="m.js"></script></body>`);
+fs.writeFileSync(path.join(out, 'm.js'), `const q=new URLSearchParams(location.search);for(const k of 'abc'){if(!q.has(k))continue;const f=document.createElement('iframe');f.src='index.html?do='+encodeURIComponent(q.get(k));f.style.cssText='width:390px;height:844px;border:0;flex:none';document.body.append(f)}`);
 console.log(out);
