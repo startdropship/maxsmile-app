@@ -24,7 +24,9 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           if echo "$APK" | grep -qE '^[0-9a-f-]{36}$'; then
-            APK=$(cd /tmp && eas build:view "$APK" --json | python3 -c "import json,sys;print(json.load(sys.stdin)['artifacts']['buildUrl'])")
+            APK=$(curl -s https://api.expo.dev/graphql -H "authorization: Bearer $EXPO_TOKEN" -H 'content-type: application/json' \
+              --data "{\"query\":\"{ builds { byId(buildId: \\\"$APK\\\") { platform status artifacts { buildUrl } } } }\"}" \
+              | python3 -c "import json,sys;d=json.load(sys.stdin);b=d['data']['builds']['byId'];print(b['artifacts']['buildUrl'] if b and b.get('artifacts') else '', file=sys.stdout)")
           fi
           case "$APK" in https://expo.dev/artifacts/eas/*.apk) ;; *) echo "Not an Expo build APK link: $APK"; exit 1;; esac
           echo "APK $APK"
