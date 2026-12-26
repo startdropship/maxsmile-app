@@ -43,7 +43,7 @@ function calendar({ from, to, min, today, done, close }) {
       })));
   }
   const fix = () => { if (right > hiM) right = hiM; const least = wide() && loM < hiM ? mAdd(loM, 1) : loM; if (right < least) right = least; };
-  const wide = () => innerWidth >= 760;
+  const wide = () => (innerWidth < 900 ? innerWidth >= 760 : ($('.over .left') || document.body).clientWidth >= 800);
   // Moving over the days only recolours them, so the day under the finger is never replaced.
   function paint() {
     const [x, y] = half && hover ? [a, hover].sort() : [a, b];
