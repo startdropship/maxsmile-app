@@ -30,6 +30,8 @@ let after = part('AFTER');
 after = swap(after, String.raw`IM=/^https:\/\/cdn\.shopify\.com\/`, String.raw`IM=/^(?:https:\/\/cdn\.shopify\.com\/|data:image\/)`);
 after = swap(after, 'b.img.length<600&&', '');
 after = swap(after, "b.img+(b.img.indexOf('?')<0?'?':'&')+'width=900\"", "b.img+(/^data:/.test(b.img)?'\"':(b.img.indexOf('?')<0?'?':'&')+'width=900\"')+'");
+// The app's fix for "another collection in Bestsellers or Best deals" (Dec 26); drop this line once appHtml.ts has it.
+if (!after.includes('TABX.default.secs=')) after = swap(after, 'SC.tabs.default.rows=rows', 'SC.tabs.default.rows=rows;if(TABX.default)TABX.default.secs=rows');
 // While editing, the banners stay still instead of moving on every 4 seconds.
 after = swap(after, "if(!bns||matchMedia('(prefers-reduced-motion:reduce)').matches)return;const i=", "if(!bns||window.__msHold||matchMedia('(prefers-reduced-motion:reduce)').matches)return;const i=");
 // Keep each banner's id, so a tap on it finds the right one in the dashboard.
