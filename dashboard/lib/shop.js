@@ -30,7 +30,7 @@ export async function admin(query, variables = {}) {
   if (!r.ok || !j) throw new Error(`Shopify did not answer (${r.status}).`);
   if (j.errors) {
     const m = JSON.stringify(j.errors);
-    if (/access denied|ACCESS_DENIED|scope/i.test(m)) throw new Error('Shopify says the dashboard lacks a permission. The app needs these scopes: write_metaobjects, read_products, read_discounts, write_files.');
+    if (/access denied|ACCESS_DENIED|scope/i.test(m)) throw new Error('Shopify says the dashboard lacks a permission. The app needs these scopes: write_metaobjects, read_products, read_discounts, read_orders, write_files.');
     throw new Error('Shopify error: ' + m.slice(0, 200));
   }
   return j.data;
@@ -128,6 +128,17 @@ export async function products(q) {
 export async function productByHandle(handle) {
   const d = await admin(`query($h:String!){ productByIdentifier(identifier:{handle:$h}){ ${PROD} } }`, { h: String(handle).slice(0, 255) });
   return d.productByIdentifier ? [prod(d.productByIdentifier)] : [];
+}
+
+// Pictures for the best sellers on the Overview, remembered so each one is asked for once.
+const photos = new Map();
+export async function productPhotos(ids) {
+  const miss = [...new Set(ids)].filter((i) => !photos.has(i)).slice(0, 60);
+  if (miss.length) {
+    const d = await admin('query($i:[ID!]!){ nodes(ids:$i){ ... on Product { id handle featuredMedia { preview { image { url } } } } } }', { i: miss.map((i) => `gid://shopify/Product/${i}`) });
+    miss.forEach((id, n) => { const p = d.nodes[n]; photos.set(id, p ? { handle: p.handle, img: (p.featuredMedia && p.featuredMedia.preview && p.featuredMedia.preview.image && p.featuredMedia.preview.image.url) || '' } : { handle: '', img: '' }); });
+  }
+  return Object.fromEntries(ids.map((i) => [i, photos.get(i) || { handle: '', img: '' }]));
 }
 
 // ----- picture upload for banners -----

@@ -21,6 +21,7 @@
   addEventListener('load', async () => {
     const steps = (new URLSearchParams(location.search).get('do') || '').split('~').filter(Boolean);
     if (!steps.length) return;
+    if (steps[0] !== 'home') { location.hash = '#edit'; for (let i = 0; i < 80 && typeof at === 'undefined'; i++) await wait(50); for (let i = 0; i < 80 && !S; i++) await wait(50); open('edit'); } else steps.shift();
     const wait = (ms) => new Promise((r) => setTimeout(r, ms)), fail = (t) => { document.title = 'FAILED ' + t; const e = document.createElement('div'); e.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#000;color:#ff0;font:14px monospace;padding:8px;z-index:999'; e.textContent = t; document.body.append(e); };
     window.confirm = () => true;
     addEventListener('error', (e) => fail(e.message + ' ' + e.filename + ':' + e.lineno)); addEventListener('unhandledrejection', (e) => fail(String(e.reason && e.reason.stack || e.reason)));
@@ -49,6 +50,16 @@
     const refs = (x) => ({ image: x.image ? { image: { url: pics[x.image] } } : null, link_product: prods.find((p) => p.id === x.link_product), link_collection: cols.find((c) => c.id === x.link_collection) });
     if (m === 'GET /api/me') return R({ signedIn: true, passwordSet: true });
     if (m === 'GET /api/state') return R({ ...db, banners: [...db.banners].sort((a, c) => a.sort_order - c.sort_order).map((x) => ({ ...x, refs: refs(x) })) });
+    if (m === 'GET /api/overview') {
+      const app = new URLSearchParams(location.search).has('app'), rnd = (i) => ((i * 7919 + 13) % 97) / 97, D0 = Date.now();
+      const rng = (days) => {
+        const bars = Array.from({ length: days === 1 ? 24 : days }, (_, i) => { const w = days === 1 ? (i < 19 ? Math.round(rnd(i) * 3) : 0) : 38 + Math.round(rnd(i) * 22), a = app ? Math.round(w * 0.2) : 0; return { ...(days === 1 ? { h: i } : { d: new Date(D0 - (days - 1 - i) * 864e5).toISOString().slice(0, 10) }), app: { orders: a, sales: a * 640 }, web: { orders: w, sales: w * 741 } }; });
+        const t = (k) => bars.reduce((x, b) => ({ orders: x.orders + b[k].orders, sales: x.sales + b[k].sales }), { orders: 0, sales: 0 }), A = { ...t('app'), average: 598 }, W = { ...t('web'), average: 621 }, all = { orders: A.orders + W.orders, sales: A.sales + W.sales, average: 618 };
+        const codes = [['BUY2GET15%OFF', 41], ['FIRSTORDER', 33], ['PrepaidDiscount', 21], ['UPI', 12], ['GSF-SPD one-time codes', 6]].map(([name, n]) => ({ name, n: Math.max(1, Math.round((n * days) / 7)) })), products = prods.slice(0, 5).map((p, i) => ({ id: i, title: p.title, img: p.images[0].url, n: 5 + (5 - i) * days }));
+        return { now: { app: A, web: W, all }, before: { app: A, web: W, all: { ...all, sales: all.sales * (days === 7 ? 0.89 : 1.07) } }, bars, codes: { app: app ? codes.slice(0, 2) : [], all: codes }, products: { app: app ? products.slice(1, 4) : [], all: products } };
+      };
+      return R({ ranges: { 1: rng(1), 7: rng(7), 28: rng(28) }, synced: D0 - 12e4, reading: false, busy: false, error: '', appEver: app, errors: {} });
+    }
     if (m === 'GET /api/products') { const hd = q.get('handle'), s = (q.get('q') || '').toLowerCase(); return R({ products: hd ? prods.filter((p) => p.handle === hd) : prods.filter((p) => p.title.toLowerCase().includes(s)) }); }
     if (m === 'POST /api/upload') { const id = `gid://shopify/MediaImage/${n++}`; pics[id] = `data:${b.type};base64,${b.data}`; return R({ id, url: '' }); }
     if (m === 'POST /api/banners') { const id = `gid://shopify/Metaobject/${n++}`; db.banners.push({ ...b, id }); return R({ ...live, id }); }

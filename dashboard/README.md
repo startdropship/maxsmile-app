@@ -27,12 +27,19 @@ live (`public/editor.js`), which saves and reads back each part.
 `node test/standin/build.mjs <folder>` makes a copy with a pretend store, to look at every screen
 without a sign-in (`?do=` plays a scenario; see `test/standin/mock.js`).
 
+## Overview numbers
+
+`lib/orders.js` reads orders from Shopify and keeps totals only (amounts, codes, products; no customer
+details) in `DATA_DIR/orders.json`: 57 days the first time, then only what changed. The sums follow
+Shopify's reports. An order counts as an app order when its `utm_source` is `maxsmile_app` or its
+code starts with APP50. Installs and app opens are not connected yet.
+
 ## Settings (environment variables on the host, never in the code)
 
 | Name | Needed | What |
 |---|---|---|
 | DASHBOARD_PASSWORD | yes | The dashboard password, at least 10 characters. |
-| SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET | yes | The MakeSmile sign-in app's keys (same as the sign-in server). The app needs the scopes write_metaobjects, read_products, read_discounts, write_files. |
+| SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET | yes | The MakeSmile sign-in app's keys (same as the sign-in server). The app needs the scopes write_metaobjects, read_products, read_discounts, read_orders, write_files. |
 | SHOPIFY_SHOP | no | Default dealindiabazaar.myshopify.com |
 | SIGNIN_SERVER_URL | no | Default https://maxsmile-app-server.vercel.app (for the health check). |
 | ALERT_EMAIL, SES_ACCESS_KEY_ID, SES_SECRET_ACCESS_KEY, SES_REGION, MAIL_FROM | no | Alert email through Amazon SES. |

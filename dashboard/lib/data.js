@@ -55,3 +55,8 @@ export const appErrors = () => readJson(path.join(dir(), 'app-errors.json'), {})
 // ----- last health check and alert time -----
 export const lastHealth = () => readJson(path.join(dir(), 'health.json'), null);
 export const saveHealth = (h) => writeJson(path.join(dir(), 'health.json'), h);
+
+// ----- order totals for the Overview (lib/orders.js): amounts, codes and products, no customer details -----
+let odb = null;
+export function loadOrders() { return odb || (odb = { orders: {}, ...readJson(path.join(dir(), 'orders.json'), {}) }); }
+export function saveOrders(db) { odb = db; writeJson(path.join(dir(), 'orders.json'), db); }

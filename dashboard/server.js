@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { cfg } from './lib/config.js';
 import * as shop from './lib/shop.js';
+import * as orders from './lib/orders.js';
 import * as R from './lib/rules.js';
 import * as auth from './lib/auth.js';
 import * as data from './lib/data.js';
@@ -114,6 +115,15 @@ const routes = {
       payNames: R.PAY_NAMES,
       choices: R.CHOICES,
     };
+  },
+  // Sales and orders. The first time, Shopify is read back 57 days in the background; the screen asks again until it is done.
+  async 'GET /api/overview'() {
+    await Promise.race([orders.refresh(), sleep(7000)]);
+    const o = orders.overview();
+    const lists = Object.values(o.ranges).filter(Boolean).flatMap((r) => [...r.products.app, ...r.products.all]);
+    const ph = await shop.productPhotos(lists.map((x) => x.id)).catch(() => ({}));
+    for (const x of lists) Object.assign(x, ph[x.id] || {});
+    return { ...o, busy: orders.busy(), errors: data.appErrors() };
   },
   async 'PUT /api/control'(req) {
     const c = R.cleanControl(await body(req, 50000));
@@ -310,4 +320,7 @@ if (globalThis.LsNode || (process.argv[1] && path.resolve(process.argv[1]) === n
   // The dashboard checks itself every 6 hours, so a problem is found even if nobody opens it.
   setInterval(() => runHealth().catch(() => {}), 6 * 3600e3).unref();
   setTimeout(() => runHealth().catch(() => {}), 30e3).unref();
+  // Order totals are kept fresh, so the Overview opens at once.
+  setTimeout(() => orders.refresh(), 5e3).unref();
+  setInterval(() => orders.refresh(), 3600e3).unref();
 }

@@ -1,10 +1,14 @@
 'use strict';
 // Signing in, moving between screens, and the Health and Handover screens.
-const SCREENS = [['edit', 'Edit app', 'phone'], ['health', 'Health', 'heart'], ['handover', 'Handover', 'doc']];
+const SCREENS = [['home', 'Overview', 'chart'], ['edit', 'Edit app', 'phone'], ['health', 'Health', 'heart'], ['handover', 'Handover', 'doc']];
 let at = '';
 const page = (title, lead, ...kids) => h('div', { class: 'page' }, h('h1', {}, title), h('p', { class: 'lead' }, lead), kids);
 
 const screens = {
+  home() {
+    if (!S) return h('div', { class: 'loading' }, h('p', {}, 'Opening your dashboard…'));
+    return overviewScreen();
+  },
   edit() {
     if (!S) return h('div', { class: 'loading' }, h('p', {}, 'Reading your app’s settings from Shopify…'));
     return editor();
@@ -43,7 +47,7 @@ const screens = {
 };
 
 function open(name) {
-  at = SCREENS.some(([k]) => k === name) ? name : 'edit';
+  at = SCREENS.some(([k]) => k === name) ? name : 'home';
   if (location.hash.slice(1) !== at) history.replaceState(null, '', '#' + at);
   document.body.className = document.body.classList.contains('dirty') ? 'dirty' : '';
   document.body.dataset.at = at;
@@ -52,8 +56,8 @@ function open(name) {
   drawSave();
 }
 async function load() {
-  try { S = await api('GET', '/api/state'); D = D || draftOf(S); if (at === 'edit') open('edit'); } catch (e) {
-    if (at === 'edit') $('#main').replaceChildren(h('div', { class: 'page' }, h('h1', {}, 'Your store did not answer'), h('p', { class: 'warn' }, e.message), btn('Try again', () => { open('edit'); load(); }, 'main')));
+  try { S = await api('GET', '/api/state'); D = D || draftOf(S); if (at === 'edit' || at === 'home') open(at); } catch (e) {
+    if (at === 'edit' || at === 'home') $('#main').replaceChildren(h('div', { class: 'page' }, h('h1', {}, 'Your store did not answer'), h('p', { class: 'warn' }, e.message), btn('Try again', () => { open(at); load(); }, 'main')));
   }
 }
 function showSignin() { $('#app').hidden = true; $('#signin').hidden = false; $('#pw').focus(); }

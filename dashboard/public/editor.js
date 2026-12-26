@@ -189,8 +189,8 @@ function show(more = {}) { clearTimeout(sendT); sendT = setTimeout(() => tell({ 
 addEventListener('message', (e) => {
   if (!frame || e.source !== frame.contentWindow || e.origin !== location.origin || !e.data || e.data.ms !== 1) return;
   const d = e.data;
-  if (d.k === 'ready') { U.ready = true; U.themes = d.themes || []; $('.stage').classList.add('ok'); tell({ mode: U.mode, set: forPhone(), scr: U.scr, pick: phoneId(U.sel) }); }
-  if (d.k === 'theme') { U.theme = d; if (d.auto) { U.auto = d.auto; U.autoN = d.autoN; } const st = $('.stage'); if (st && !d.scr.match(/^(prod|cart)$/)) { st.style.backgroundColor = d.c || ''; } if (U.area === 'look') drawPanel(); }
+  if (d.k === 'ready') { U.ready = true; U.themes = d.themes || []; $('.stage').classList.add('ok'); tell({ mode: U.mode, set: forPhone(), scr: U.scr, pick: phoneId(U.sel) }); if (at === 'edit' && U.sel.startsWith('row:')) tell({ tab: 'default' }); }
+  if (d.k === 'theme') { U.theme = d; if (d.auto) { U.auto = d.auto; if (U.autoN !== d.autoN) { U.autoN = d.autoN; if (at === 'home') drawOverview(); } } const st = $('.stage'); if (st && !d.scr.match(/^(prod|cart)$/)) { st.style.backgroundColor = d.c || ''; } if (U.area === 'look') drawPanel(); }
   if (d.k === 'blocks') { U.blocks = d.list; const p = phoneId(U.sel); if (p && p !== U.sent && U.scr === 'home') tell({ pick: p }); drawList(); if (!typing()) drawPanel(); }
   if (d.k === 'pick') U.sent = d.id;
   if (d.k === 'pick') pick(fromPhone(d.id), true);
@@ -203,6 +203,7 @@ function phoneId(sel) {
   return sel;
 }
 function pick(sel, fromTap) {
+  if (at === 'home') { U.sel = sel; U.area = 'home'; open('edit'); document.body.classList.add('open'); return; }
   U.sel = sel;
   U.area = 'home';
   document.body.classList.toggle('open', !!sel);
@@ -224,7 +225,7 @@ function refresh() { if (!$('.editor')) return; show({ pick: phoneId(U.sel) }); 
 function fit() {
   const st = $('.stage'), dev = $('.device');
   if (!st || !dev) return;
-  const k = Math.min(1, (st.clientHeight - (innerWidth < 900 ? 124 : 96)) / 868, (st.clientWidth - 32) / 414);
+  const k = Math.min(1, (st.clientHeight - (at === 'home' ? 40 : innerWidth < 900 ? 124 : 96)) / 868, (st.clientWidth - 32) / 414);
   dev.style.transform = `scale(${k.toFixed(3)})`;
   $('.devbox').style.cssText = `width:${414 * k}px;height:${868 * k}px`;
 }
