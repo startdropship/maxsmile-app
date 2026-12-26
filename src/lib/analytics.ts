@@ -25,7 +25,9 @@ function mod(): FA | null {
   try {
     // Ask first, so Expo Go (where Firebase is not compiled in) never throws.
     const RN = require('react-native') as { NativeModules: Record<string, unknown>; TurboModuleRegistry?: { get?: (n: string) => unknown } };
-    const native = (RN.TurboModuleRegistry && RN.TurboModuleRegistry.get && RN.TurboModuleRegistry.get('RNFBAppModule')) || RN.NativeModules.RNFBAppModule;
+    // Firebase 27 registers its core as the TurboModule NativeRNFBTurboApp (older versions: RNFBAppModule).
+    const find = (n: string) => (RN.TurboModuleRegistry && RN.TurboModuleRegistry.get ? RN.TurboModuleRegistry.get(n) : undefined) || RN.NativeModules[n];
+    const native = find('NativeRNFBTurboApp') || find('RNFBAppModule');
     if (!native) return fa;
     const m = require('@react-native-firebase/analytics');
     const get = (m && (m.getAnalytics || (m.default && m.default.getAnalytics))) as undefined | (() => unknown);
