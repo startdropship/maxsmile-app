@@ -83,3 +83,16 @@ describe('switching the icon', () => {
     expect(native.setAlternateAppIcon).not.toHaveBeenCalled();
   });
 });
+
+test('Android never switches the icon (it closes the running app)', () => {
+  jest.resetModules();
+  jest.doMock('react-native', () => ({ Platform: { OS: 'android' }, AppState: { addEventListener: jest.fn(() => ({ remove: jest.fn() })), currentState: 'active' } }));
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const m = require('../src/lib/seasonIcon');
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const rn = require('react-native');
+  const stop = m.startSeasonIcon();
+  expect(typeof stop).toBe('function');
+  expect(rn.AppState.addEventListener).not.toHaveBeenCalled();
+  jest.dontMock('react-native');
+});

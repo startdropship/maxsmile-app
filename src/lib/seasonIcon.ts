@@ -86,8 +86,7 @@ let busy = false;
 /**
  * Switch the icon if the calendar says so. On iOS this must run while the app is active
  * (iOS refuses the change in the background) and iOS shows a one-line notice each time,
- * so it runs at most once per theme change. On Android a change can close the app on some
- * launchers, so the caller only runs it when the app goes to the background.
+ * so it runs at most once per theme change. Not used on Android (see startSeasonIcon).
  */
 export async function syncSeasonIcon(now: Date = new Date(), lead = 15): Promise<void> {
   const mod = iconModule();
@@ -115,6 +114,12 @@ export async function syncSeasonIcon(now: Date = new Date(), lead = 15): Promise
 /** Start watching. Returns a function that stops it. Safe to call anywhere; a no-op without the module. */
 export function startSeasonIcon(lead = 15): () => void {
   try {
+    // Android: switching the icon disables the activity the app is running in, and Android then
+    // closes the app's window. That happened on the 26 Dec release build check, on a plain link
+    // opened while the app was on screen (Android counts that as leaving the app for a moment).
+    // The same would close the app while a shopper is in the Google sign-in page. So Android keeps
+    // the normal icon; iPhone still changes it.
+    if (Platform.OS === 'android') return () => {};
     if (!iconModule()) return () => {};
     if (Platform.OS === 'ios') void syncSeasonIcon(new Date(), lead); // on start, while active
     const sub = AppState.addEventListener('change', (s: AppStateStatus) => {
