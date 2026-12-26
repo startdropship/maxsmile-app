@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "398458568364",
+    "project_id": "maxsmile-8b8bc",
+    "storage_bucket": "maxsmile-8b8bc.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:398458568364:android:752ca09a1be393cf552909",
+        "android_client_info": {
+          "package_name": "in.maxsmile.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCU_do1TDksmLQx8nr73h34VaT8U-rZDAo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

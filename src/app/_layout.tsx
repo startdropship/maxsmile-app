@@ -3,6 +3,8 @@ import React, { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { startAppSettings } from '../lib/appSettings';
 import { startSeasonIcon } from '../lib/seasonIcon';
+import { trackAppOpen } from '../lib/analytics';
+import { startPush } from '../lib/push';
 
 export default function RootLayout() {
   useEffect(() => {
@@ -11,6 +13,9 @@ export default function RootLayout() {
     const stopSettings = startAppSettings();
     // Seasonal home-screen icon (store builds only; a no-op in Expo Go and on the web).
     const stopIcon = startSeasonIcon();
+    // Firebase analytics and order notifications (store builds only; no-ops in Expo Go).
+    trackAppOpen();
+    startPush();
     return () => {
       stopSettings();
       stopIcon();

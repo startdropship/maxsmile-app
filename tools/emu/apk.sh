@@ -6,6 +6,9 @@ mkdir -p shots
 adb wait-for-device
 adb install -r -g /tmp/app.apk || { echo "install failed"; exit 0; }
 adb logcat -G 8M || true; adb logcat -c || true
+# Firebase Analytics: send events at once (debug view) and log each one, to check they leave the app
+adb shell setprop debug.firebase.analytics.app in.maxsmile.app || true
+adb shell setprop log.tag.FA VERBOSE || true; adb shell setprop log.tag.FA-SVC VERBOSE || true
 PKG=in.maxsmile.app
 HANDLE=electric-usb-rechargeable-citrus-juicer
 cap(){ timeout 40 adb exec-out screencap -p > "$1"; [ -s "$1" ] || { sleep 5; timeout 40 adb exec-out screencap -p > "$1"; }; }
@@ -45,6 +48,11 @@ tap "Orders" && { sleep 8; cap shots/apk_6_orders.png; }; alive orders
 echo "==ACCOUNT"; adb shell input keyevent KEYCODE_BACK; sleep 3; link "start=home"; sleep 5
 tap "account" || tap "Account" || tap "Profile"; sleep 6; cap shots/apk_7_account.png; alive account
 
+echo "==ANALYTICS EVENTS"
+adb logcat -d | grep -E "FA[- ].*(Logging event|Event recorded|Upload successful|Successful upload|Uploading data)" | sed -E "s/params=.{200}.*/params=...(cut)/" | tail -40
+adb logcat -d | grep -E " FA|FA-SVC" | grep -ciE "logging event" || true
+echo "==PUSH"
+adb logcat -d | grep -iE "ExpoPushToken|FirebaseMessaging|push token" | tail -5
 echo "==CRASH CHECK"
 adb logcat -b crash -d | head -40
 adb logcat -d | grep -E "FATAL EXCEPTION|ReactNativeJS.*(TypeError|ReferenceError|Unhandled)" | head -20

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>API_KEY</key>
+	<string>AIzaSyDqL5Hz_inrGF25kO7cYp07b7vK3b5PVbA</string>
+	<key>GCM_SENDER_ID</key>
+	<string>398458568364</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>in.maxsmile.app</string>
+	<key>PROJECT_ID</key>
+	<string>maxsmile-8b8bc</string>
+	<key>STORAGE_BUCKET</key>
+	<string>maxsmile-8b8bc.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:398458568364:ios:68a7abc1b91ffecc552909</string>
+</dict>
+</plist>

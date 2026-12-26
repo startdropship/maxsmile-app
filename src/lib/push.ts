@@ -1,0 +1,64 @@
+/**
+ * Order notifications ("your order has shipped"). After a shopper signs in, the app asks once for
+ * permission, gets this phone's Expo push address and keeps it on the shopper (server/api/
+ * push-register.js); the server sends through Expo's push service, which hands Android messages to
+ * Firebase Cloud Messaging. Android needs the owner's Firebase key uploaded to Expo (once).
+ * In Expo Go and in tests this is a silent no-op.
+ */
+import { Platform } from 'react-native';
+import { registerPush } from './msAuth';
+
+const PROJECT_ID = '4090caf9-cc3c-4862-a766-e607e544b798';
+let asked = false;
+
+type N = {
+  getPermissionsAsync(): Promise<{ status: string; canAskAgain?: boolean }>;
+  requestPermissionsAsync(): Promise<{ status: string }>;
+  getExpoPushTokenAsync(o: { projectId: string }): Promise<{ data: string }>;
+  setNotificationChannelAsync(id: string, c: Record<string, unknown>): Promise<unknown>;
+  setNotificationHandler(h: unknown): void;
+  AndroidImportance: { DEFAULT: number; HIGH: number };
+};
+
+function mod(): N | null {
+  if (Platform.OS !== 'android' && Platform.OS !== 'ios') return null;
+  try {
+    const { requireOptionalNativeModule } = require('expo') as { requireOptionalNativeModule?: (n: string) => unknown };
+    if (requireOptionalNativeModule && !requireOptionalNativeModule('ExpoPushTokenManager')) return null;
+    // Expo Go's own copy can't receive this app's messages, so skip it there too.
+    const C = require('expo-constants').default as { appOwnership?: string | null; executionEnvironment?: string };
+    if (C && (C.appOwnership === 'expo' || C.executionEnvironment === 'storeClient')) return null;
+    return require('expo-notifications') as N;
+  } catch {
+    return null;
+  }
+}
+
+/** Shows a message that arrives while the app is open (a banner, no sound). */
+export function startPush(): void {
+  const n = mod();
+  if (!n) return;
+  try {
+    n.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }) });
+    if (Platform.OS === 'android') void n.setNotificationChannelAsync('orders', { name: 'Order updates', importance: n.AndroidImportance.HIGH }).catch(() => {});
+  } catch {}
+}
+
+/**
+ * Called after a sign-in: asks once per app run (Android 13+ and iPhone show the system prompt),
+ * then registers the push address. Returns whether it was registered.
+ */
+export async function afterSignIn(): Promise<boolean> {
+  const n = mod();
+  if (!n || asked) return false;
+  asked = true;
+  try {
+    let p = await n.getPermissionsAsync();
+    if (p.status !== 'granted' && p.canAskAgain !== false) p = await n.requestPermissionsAsync();
+    if (p.status !== 'granted') return false;
+    const t = await n.getExpoPushTokenAsync({ projectId: PROJECT_ID });
+    return await registerPush(t.data);
+  } catch {
+    return false; // no Firebase key on Expo yet, no network, or the shopper said no
+  }
+}

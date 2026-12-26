@@ -5,6 +5,7 @@ import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { ShouldStartLoadRequest, WebViewNavigation } from 'react-native-webview/lib/WebViewTypes';
 
 import { reportError } from '../lib/report';
+import { track, trackPurchase } from '../lib/analytics';
 import { APP_SCHEMES, appLink, BLANK_SCRIPT, type CheckoutLine, checkoutScript, hostOf, isOrderDone, isPaymentPage, STORE, WARM_HANDLE, WARM_SCRIPT } from '../lib/checkout';
 
 export type { CheckoutLine };
@@ -108,6 +109,7 @@ export default function CheckoutSheet({
     const t = setTimeout(() => {
       mark('timeout');
       reportError('checkout_timeout');
+      track('checkout_failed', { reason: 'timeout' });
       active.current = null;
       setState('error');
       setErr('did not load: timeout');
@@ -186,6 +188,7 @@ export default function CheckoutSheet({
     } else if (m.t === 'error') {
       mark('error ' + String(m.d || '').slice(0, 300));
       reportError('checkout_error');
+      track('checkout_failed', { reason: 'error' });
       t0.current = 0;
       // shown in the phone's log only, to find the cause; the shopper sees plain words
       console.warn('[checkout] ' + String(m.d || '').slice(0, 300));
@@ -208,6 +211,7 @@ export default function CheckoutSheet({
     (req: ShouldStartLoadRequest) => {
       const url = req.url || '';
       if (req.isTopFrame !== false && isOrderDone(url)) {
+        trackPurchase((/\/orders\/([0-9a-f]{8,})|[?&](?:order|order_id|oid)=([\w-]{3,40})/i.exec(url) || [])[1] || (/[?&](?:order|order_id|oid)=([\w-]{3,40})/i.exec(url) || [])[1] || '');
         onDone();
         return false;
       }

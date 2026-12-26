@@ -16,6 +16,8 @@ const FIRST_CODE = ((c) => (/^[A-Z0-9-]{4,40}$/.test(c) ? c : ''))(String((store
 import AccountSheet from './AccountSheet';
 import CheckoutSheet, { type CheckoutLine } from './CheckoutSheet';
 import { STOREFRONT_API_VERSION, STOREFRONT_TOKEN } from '../lib/config';
+import { PAGE_EVENTS, rememberCheckout, track } from '../lib/analytics';
+import { afterSignIn } from '../lib/push';
 
 // The page runs inside a WebView loaded from a string. The base URL is the
 // store's own domain so embedded YouTube players get a proper referrer.
@@ -68,7 +70,7 @@ export function addHandleFrom(url: string): string | null {
   return m ? m[1] : null;
 }
 
-type BridgeMsg = { k?: string; t?: string; style?: string; text?: string; url?: string; handled?: boolean; lines?: CheckoutLine[]; handle?: string; dc?: unknown; path?: string; oid?: string; count?: number; added?: number; seen?: number; pages?: number; live?: number; oos?: number; noimg?: number; dup?: number; src?: string; done?: boolean; error?: string; d?: unknown };
+type BridgeMsg = { k?: string; t?: string; style?: string; text?: string; url?: string; handled?: boolean; lines?: CheckoutLine[]; handle?: string; dc?: unknown; path?: string; oid?: string; count?: number; added?: number; seen?: number; pages?: number; live?: number; oos?: number; noimg?: number; dup?: number; src?: string; done?: boolean; error?: string; d?: unknown; n?: string; p?: unknown };
 
 // Reads a message from the page; null unless it is an object that carries the key.
 export function readBridge(data: string, key: string = BRIDGE_KEY): BridgeMsg | null {
@@ -127,6 +129,10 @@ export default function AppWebView() {
       live = false;
     };
   }, [ready, account.signedIn]);
+  // Order notifications: once signed in, ask for permission (once per run) and register the phone.
+  useEffect(() => {
+    if (account.signedIn) void afterSignIn();
+  }, [account.signedIn]);
   useEffect(() => {
     if (ready) ref.current?.injectJavaScript(`window.__setAcct&&window.__setAcct(${summary});true;`);
   }, [ready, summary]);
@@ -194,6 +200,10 @@ export default function AppWebView() {
     }
     else if (m.t === 'probe' && typeof m.d === 'string') console.log('[probe] ' + m.d.slice(0, 2000));
     else if (m.t === 'pdx') console.log('[pdx] ' + JSON.stringify(m).slice(0, 300));
+    else if (m.t === 'ev' && typeof m.n === 'string' && (PAGE_EVENTS as readonly string[]).includes(m.n)) {
+      track(m.n, m.p);
+      if (m.n === 'begin_checkout') rememberCheckout(m.p);
+    }
     else if (m.t === 'catalog') console.log('[catalog] ' + JSON.stringify({ count: m.count, live: m.live, oos: m.oos, noimg: m.noimg, dup: m.dup, added: m.added, seen: m.seen, pages: m.pages, src: m.src, done: m.done, error: m.error }));
     // a second tap while the checkout is already opening is ignored
     else if (m.t === 'checkout' && Array.isArray(m.lines) && m.lines.length && !coOpen.current) {
