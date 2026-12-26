@@ -36,11 +36,12 @@ if (process.env.MODE === 'scene') {
     fz.style.cssText += ';background:#D4112B!important;position:relative;overflow:hidden;border-radius:0 0 30px 30px;padding-bottom:0';
     [...fz.children].forEach((c) => { c.style.position = 'relative'; c.style.zIndex = 2; });
     const hh = fz.querySelector('.hHead'); if (hh) hh.style.background = 'transparent';
-    const tb = fz.querySelector('.htabs'); if (tb) tb.style.cssText += ';background:#D4112B;box-shadow:0 -6px 14px rgba(110,0,15,.35);position:relative;z-index:3';
+    const tb = fz.querySelector('.htabs'); if (tb) tb.querySelectorAll('.htN,.ht').forEach((e) => (e.style.textShadow = '0 1px 3px rgba(90,0,12,.55)'));
     const sc = document.createElement('div');
     sc.style.cssText = 'position:absolute;inset:0;z-index:1;pointer-events:none';
     const st = (src, x, y, w, r) => `<img src="${src}" style="position:absolute;left:${x}px;top:${y}px;width:${w}px;transform:rotate(${r}deg);filter:drop-shadow(4px 6px 6px rgba(70,0,10,.45))">`;
-    sc.innerHTML = st(A.s0, -22, -14, 62, 2) + st(A.s1, 22, -40, 50, -1) + st(A.s2, 318, -30, 50, 1) + st(A.s3, 350, -8, 62, -2);
+    const cl = (src, x, y, w, r, h) => `<div style="position:absolute;left:${x}px;top:0;width:${w + 20}px;height:${h}px;overflow:hidden">${st(src, 10, y, w, r)}</div>`;
+    sc.innerHTML = st(A.s0, -34, -14, 58, 2) + cl(A.s1, 14, -60, 46, -1, 138) + cl(A.s2, 322, -50, 46, 1, 138) + st(A.s3, 364, -8, 58, -2);
     fz.prepend(sc);
     const t = document.createElement('div');
     t.style.cssText = 'position:relative;z-index:2;text-align:center;padding:30px 0 0';
