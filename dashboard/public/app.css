@@ -201,7 +201,7 @@ details summary{font-weight:700;cursor:pointer;padding:4px 0}details[open]{displ
 .chg{display:inline-flex;align-items:center;gap:4px;color:var(--mute);font-weight:600}.chg b{font-weight:800}.chg.up b,.chg.up svg{color:var(--good)}.chg.dn b,.chg.dn svg{color:#b00f19}
 .hero dl{display:flex;gap:34px;margin:0}.hero dt{color:var(--mute);font-weight:600}.hero dd{margin:2px 0 0;font-size:23px;font-weight:800;letter-spacing:-.025em}
 .legend{display:flex;gap:20px;align-items:center;margin:22px 0 12px;color:#3d3743;font-weight:600}.legend b{color:var(--ink);font-weight:800}
-.k{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px}.app{background:var(--red)}.web{background:#a59cab}
+.k{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px}.app{background:var(--red)}.web{background:#1f78c8}
 .txt{margin-left:auto;font-weight:700;color:var(--mute);text-decoration:underline;text-underline-offset:4px;padding:6px 0}.txt:hover{color:var(--ink)}
 .chart{position:relative;padding-left:62px}
 .grid{position:absolute;left:0;right:0;top:0;height:240px;display:flex;flex-direction:column;justify-content:space-between}
@@ -223,7 +223,7 @@ details summary{font-weight:700;cursor:pointer;padding:4px 0}details[open]{displ
 .rank{margin:10px 0 0;padding:0;list-style:none}.rank li{display:flex;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);min-height:59px}
 .rank img,.rank .nopic{width:44px;height:44px;border-radius:9px;object-fit:cover;background:var(--soft);flex:none}
 .rank .v{text-align:right;flex:none;line-height:1.2}.rank .v b{font-size:17px;font-weight:800;letter-spacing:-.02em}.rank .v small{display:block}
-.bar{display:block;height:6px;border-radius:6px;background:#f0ebf0;margin-top:7px;overflow:hidden}.bar i{display:block;height:100%;border-radius:6px;background:#a59cab}
+.bar{display:block;height:6px;border-radius:6px;background:#fbf0d9;margin-top:7px;overflow:hidden}.bar i{display:block;height:100%;border-radius:6px;background:#f0a01e}
 .quiet{padding:90px 20px;text-align:center;color:var(--mute);font-weight:600;max-width:52ch;margin:0 auto}
 .over aside{border-left:1px solid var(--line);background:#fff;display:flex;flex-direction:column;position:sticky;top:0;height:calc(100vh - 60px)}
 .over .stage{flex:1;min-height:320px}
