@@ -1,0 +1,42 @@
+# Measures what one phone downloads from Google Play for a release Play file (AAB), and roughly the
+# installed size, with Google's bundletool. Read only.
+name: App size from the Play file
+on:
+  workflow_dispatch:
+    inputs:
+      aab:
+        description: 'Expo build id of the Play file (AAB)'
+        required: true
+jobs:
+  size:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Get the Play file
+        env:
+          AAB: ${{ inputs.aab }}
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          echo "$AAB" | grep -qE '^[0-9a-f-]{36}$' || { echo "give the build id"; exit 1; }
+          URL=$(curl -s https://api.expo.dev/graphql -H "authorization: Bearer $EXPO_TOKEN" -H 'content-type: application/json' \
+            --data "{\"query\":\"{ builds { byId(buildId: \\\"$AAB\\\") { artifacts { buildUrl } } } }\"}" \
+            | python3 -c "import json,sys;d=json.load(sys.stdin);print(d['data']['builds']['byId']['artifacts']['buildUrl'])")
+          case "$URL" in https://expo.dev/artifacts/eas/*.aab) ;; *) echo "not an aab: $URL"; exit 1;; esac
+          curl -sfL "$URL" -o app.aab && ls -la app.aab
+      - name: Sizes
+        run: |
+          curl -sfL https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar -o bt.jar
+          cat > phone.json <<'J'
+          {"supportedAbis":["arm64-v8a"],"supportedLocales":["en-IN"],"screenDensity":420,"sdkVersion":33}
+          J
+          java -jar bt.jar build-apks --bundle=app.aab --output=app.apks --mode=default >/dev/null
+          echo "== Download size from Play, typical arm64 phone (bytes)"; java -jar bt.jar get-size total --apks=app.apks --device-spec=phone.json
+          java -jar bt.jar extract-apks --apks=app.apks --device-spec=phone.json --output-dir=split >/dev/null
+          echo "== Split APKs for that phone"; ls -la split
+          echo "== Uncompressed contents (close to the installed size before app data)"; mkdir -p u && for f in split/*.apk; do unzip -qo "$f" -d u; done; du -sh u
+          echo "== Biggest parts"; du -a u | sort -rn | head -25
+          echo "== Native libraries"; find u -name '*.so' -exec ls -la {} \; | sort -k5 -rn | awk '{print $5, $9}' | head -25
+          echo "== Bundled pictures in the JS assets"; find u -path '*res/drawable*' -name '*.jpg' -o -path '*res/drawable*' -name '*.png' | xargs -r du -ch | tail -1
+          echo "== JS bundle"; find u -name 'index.android.bundle' -exec ls -la {} \;
