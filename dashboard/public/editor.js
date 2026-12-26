@@ -30,7 +30,8 @@ const FREE = PARTS.slice(2).map((p) => p[0]); // these can be moved; the first t
 const AUTO = 'Auto (follow the calendar)';
 const PLAIN = 'Everyday (plain MaxSmile look)';
 const THEME = { [PLAIN]: 'default', 'Lohri and Sankranti': 'sankranti', 'Republic Day': 'republic', "Valentine's Day": 'valentine', Eid: 'eid', Holi: 'holi', 'Independence Day': 'independence', 'Raksha Bandhan': 'rakhi', 'Ganesh Chaturthi': 'ganesh', Onam: 'onam', 'Navratri and Dussehra': 'navratri', Diwali: 'diwali', Christmas: 'christmas', 'New Year': 'newyear', Winter: 'winter', Spring: 'spring', Summer: 'summer', Monsoon: 'monsoon', Kids: 'kids', Electronics: 'electronics', 'Car and bike': 'car', 'Home decor': 'home', Kitchen: 'kitchen', Cleaning: 'cleaning', Beauty: 'beauty', Health: 'health', Fashion: 'fashion', 'Mega Deals': 'mega' };
-const ICONKEY = { 'Plain MaxSmile icon': 'none' };
+const LOOK = Object.fromEntries(Object.entries(THEME).map(([l, k]) => [k, l]));
+const GLYPH = { strip: '%', 's:offers': '%', 's:tiers': '₹', 's:mega': '%', 's:dotd': '1' };
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const day = (s) => (s ? new Date(s + 'T12:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -189,7 +190,7 @@ addEventListener('message', (e) => {
   if (!frame || e.source !== frame.contentWindow || e.origin !== location.origin || !e.data || e.data.ms !== 1) return;
   const d = e.data;
   if (d.k === 'ready') { U.ready = true; U.themes = d.themes || []; $('.stage').classList.add('ok'); tell({ mode: U.mode, set: forPhone(), scr: U.scr, pick: phoneId(U.sel) }); }
-  if (d.k === 'theme') { U.theme = d; const st = $('.stage'); if (st && !d.scr.match(/^(prod|cart)$/)) { st.style.backgroundColor = d.c || ''; } if (U.area === 'look') drawPanel(); }
+  if (d.k === 'theme') { U.theme = d; if (d.auto) { U.auto = d.auto; U.autoN = d.autoN; } const st = $('.stage'); if (st && !d.scr.match(/^(prod|cart)$/)) { st.style.backgroundColor = d.c || ''; } if (U.area === 'look') drawPanel(); }
   if (d.k === 'blocks') { U.blocks = d.list; drawList(); if (!typing()) drawPanel(); }
   if (d.k === 'pick') pick(fromPhone(d.id), true);
 });
@@ -206,6 +207,7 @@ function pick(sel, fromTap) {
   document.body.classList.toggle('open', !!sel);
   drawList(); drawPanel(true);
   if (!fromTap) { if (U.scr !== 'home') { U.scr = 'home'; tell({ scr: 'home' }); drawStage(); } tell({ pick: phoneId(sel) }); }
+  if (!fromTap && sel.startsWith('row:') && !blk(sel)) tell({ tab: 'default', pick: sel });
   if (fromTap) { const el = $('.list .on'); if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
   if (innerWidth < 900 && sel) setTimeout(() => tell({ look: phoneId(sel) }), 120);
 }
@@ -225,7 +227,7 @@ function row({ id, name, sub, imgs = [], grip, eye, tag, wide, off }) {
   return h('li', { class: `it${U.sel === id ? ' on' : ''}${off ? ' off' : ''}`, 'data-id': id },
     grip ? h('span', { class: 'grip', title: 'Drag to move' }, icon('grip')) : h('span', { class: 'nogrip' }),
     h('button', { type: 'button', class: 'go', onclick: () => pick(id) },
-      h('span', { class: wide ? 'th wide' : 'th' }, imgs.length ? imgs.slice(0, wide ? 1 : 3).map((s) => pic(s)) : pic('')),
+      h('span', { class: wide ? 'th wide' : 'th' }, imgs.length ? imgs.slice(0, wide ? 1 : 3).map((s) => pic(s)) : h('span', { class: 'gl' }, GLYPH[id] || icon(id === 's:wide' ? 'truck' : wide ? 'phone' : 'list', 18))),
       h('span', { class: 'nm' }, h('b', {}, name), sub && h('small', {}, sub)), tag && h('em', {}, tag)),
     eye && iconBtn(eye.on ? 'eye' : 'off', eye.on ? `Hide ${name}` : `Show ${name}`, () => { eye.set(!eye.on); touch(true); }, eye.on ? '' : 'dim'));
 }
@@ -255,7 +257,7 @@ function drawList() {
     const free = h('ul', {}, D.order.map((x) => { const b = blk('s:' + x.key); return row({ id: 's:' + x.key, name: partName(x.key), sub: !x.show ? 'Hidden' : b && b.empty ? (x.key === 'mega' ? 'Appears during a sale' : 'Not showing right now') : '', imgs: b ? b.imgs : [], grip: true, off: !x.show || (b && b.empty), eye: { on: x.show, set: (v) => { x.show = v; } } }); }));
     sortable(free, (ids) => { D.order = ids.map((i) => D.order.find((x) => 's:' + x.key === i)); touch(true); });
     const rowsShown = ['row:0', 'row:1'].map(blk);
-    box.replaceChildren(
+    box.replaceChildren(...[
       h('h3', {}, 'Top of the page'),
       h('ul', {},
         row({ id: 'strip', name: 'Offer line', sub: strip ? cut(strip.title, 40) : 'Hidden', imgs: [], off: !D.settings.first_order_strip, eye: { on: D.settings.first_order_strip, set: (v) => { D.settings.first_order_strip = v; } } }),
@@ -268,7 +270,7 @@ function drawList() {
       h('h3', {}, 'Product rows'),
       h('ul', {}, rowsShown.map((b, i) => row({ id: 'row:' + i, name: b ? b.title : ['Bestsellers', 'Best deals'][i], sub: `From ${colName(D.control.rows[i ? 'deals' : 'bestsellers'])}`, imgs: b ? b.imgs : [] }))),
       h('h3', {}, 'Rest of the page', h('span', {}, 'Drag to change the order')),
-      free);
+      free].filter(Boolean));
   }
   box.scrollTop = y;
 }
@@ -344,6 +346,7 @@ function rowPanel(i) {
   };
   draw();
   return [b ? b.title : i ? 'Best deals' : 'Bestsellers', strip3(b),
+    U.auto && U.auto !== 'default' && say(`This row is on the “All” tab. The app opens on the ${U.autoN} tab first, and shoppers reach this row by tapping “All”.`),
     say('Shoppers now see the products of ', h('b', {}, c ? c.title : cur), ' here. ', cur === draftOf(S).control.rows[key] ? 'If these look right, leave it as it is.' : 'This is your change; it is not live yet.'),
     c && h('a', { class: 'btn', href: `https://admin.shopify.com/store/dealindiabazaar/collections/${c.id.split('/').pop()}`, target: '_blank', rel: 'noopener' }, icon('out', 18), 'Add or remove products in Shopify'),
     h('h4', {}, 'Show another collection'),
@@ -401,7 +404,7 @@ async function makeMine(id) {
   try {
     for (const [n, a] of autos.entries()) {
       const rgb = (a.bg.match(/rgb\([^)]+\)/g) || [])[0];
-      const b = newBanner({ title: cut(a.title, 40), subtitle: cut(a.sub, 90), button_text: cut(a.cta, 18) || 'Shop now' });
+      const b = newBanner({ title: cut(a.title, 40), subtitle: cut(a.sub, 90), button_text: cut(a.cta, 18) || 'Shop now', show_on: S.choices.show_on.includes(LOOK[U.theme.t || 'default']) ? LOOK[U.theme.t || 'default'] : '' });
       const got = await Promise.all(a.handles.filter(Boolean).slice(0, 2).map((hd) => api('GET', '/api/products?handle=' + encodeURIComponent(hd)).then((r) => r.products[0]).catch(() => null)));
       const p = got.find(Boolean);
       if (p) { b.f.link_product = p.id; b.prod = { id: p.id, title: p.title, handle: p.handle }; }
@@ -421,7 +424,7 @@ function autoPanel(b) {
   const n = U.blocks.filter((x) => x.bn && !x.own).length;
   return [cut(b.title, 40), strip3(b), say('The app made this banner by itself from your products. It changes with the festival and season.'),
     btn('Change this banner', () => makeMine(b.id), 'main'),
-    say(h('small', {}, n > 1 ? `The ${n} automatic banners become yours, with the same words, so you can change, move or remove each one. ` : 'It becomes yours, with the same words. ', 'The automatic ones then stop, and you can bring them back any time.'))];
+    say(h('small', {}, n > 1 ? `The ${n} banners you see here become yours, with the same words, so you can change, move or remove each one. ` : 'It becomes yours, with the same words. ', U.theme.n ? `They show with the ${U.theme.n} look. When it ends, the app makes its own again.` : 'You can bring the automatic ones back any time.'))];
 }
 function bannerPanel(b) {
   const i = D.banners.indexOf(b), f = b.f;

@@ -1,5 +1,5 @@
-// Dashboard preview of the app's own shop page. Loaded only inside the dashboard, after the page's own
-// scripts. It talks to the dashboard (the parent frame) and never to the store with a write.
+// Dashboard preview of the app's own shop page. build.mjs puts it at the end of the page's own script,
+// only for the dashboard. It talks to the dashboard (the parent frame) and never to the store with a write.
 (function () {
   var say = function (o) { try { parent.postMessage(Object.assign({ ms: 1 }, o), location.origin === 'null' ? '*' : location.origin); } catch (e) {} };
   var mode = 'edit', picked = '', last = '', lastBlocks = '', T = 0;
@@ -54,9 +54,10 @@
   }
   function tint() {
     var t = ''; try { t = curTheme(); } catch (e) {}
-    var p = TH[t] && TH[t].pal, sb = document.getElementById('sb'); sb.className = p ? 'w' : '';
-    var s = t + S.scr; if (s === last) return; last = s;
-    say({ k: 'theme', t: t, n: !t || t === 'default' ? '' : (TH[t] && TH[t].n) || '', c: p ? p[0] : '', scr: S.scr });
+    var p = TH[t] && TH[t].pal, sb = document.getElementById('sb'); if (sb) sb.className = p ? 'w' : '';
+    var A = ''; try { A = window.__SET && __SET.ov && __SET.ov.k ? __SET.ov.k : autoTheme(simNow()); } catch (e) {}
+    var s = t + S.scr + A; if (s === last) return; last = s;
+    say({ k: 'theme', t: t, n: !t || t === 'default' ? '' : (TH[t] && TH[t].n) || '', c: p ? p[0] : '', scr: S.scr, auto: A, autoN: (TH[A] && TH[A].n) || '' });
   }
   function mark() {
     document.querySelectorAll('.msPick').forEach(function (e) { e.classList.remove('msPick'); });
@@ -94,6 +95,7 @@
       if (d.set) __applySet(d.set);
       if (d.scr === 'prod' && !S.prod) S.prod = 'juicer';
       if (d.scr) { if (d.scr === 'home') S.htab = undefined; if (S.scr !== d.scr || d.scr === 'home') go(d.scr, false); }
+      if (d.tab && S.htab !== d.tab) { S.htab = d.tab; if (S.scr !== 'home') go('home', false); else render(true); }
       if ('pick' in d) { picked = d.pick || ''; mark(); if (picked) setTimeout(function () { look(picked); }, d.set || d.scr ? 160 : 0); }
       if (d.look) setTimeout(function () { look(d.look); }, d.set || d.scr ? 160 : 0);
     } catch (x) { console.error(x); }
