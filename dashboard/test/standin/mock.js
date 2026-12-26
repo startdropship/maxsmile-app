@@ -21,8 +21,8 @@
   addEventListener('load', async () => {
     const steps = (new URLSearchParams(location.search).get('do') || '').split('~').filter(Boolean);
     if (!steps.length) return;
-    if (steps[0] !== 'home') { location.hash = '#edit'; for (let i = 0; i < 80 && typeof at === 'undefined'; i++) await wait(50); for (let i = 0; i < 80 && !S; i++) await wait(50); open('edit'); } else steps.shift();
     const wait = (ms) => new Promise((r) => setTimeout(r, ms)), fail = (t) => { document.title = 'FAILED ' + t; const e = document.createElement('div'); e.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#000;color:#ff0;font:14px monospace;padding:8px;z-index:999'; e.textContent = t; document.body.append(e); };
+    if (steps[0] !== 'home') { location.hash = '#edit'; for (let i = 0; i < 80 && typeof at === 'undefined'; i++) await wait(50); for (let i = 0; i < 80 && !S; i++) await wait(50); open('edit'); } else steps.shift();
     window.confirm = () => true;
     addEventListener('error', (e) => fail(e.message + ' ' + e.filename + ':' + e.lineno)); addEventListener('unhandledrejection', (e) => fail(String(e.reason && e.reason.stack || e.reason)));
     for (let i = 0; i < 80 && !document.querySelector('.stage.ok'); i++) await wait(100);
