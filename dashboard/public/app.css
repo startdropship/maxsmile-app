@@ -231,8 +231,8 @@ details summary{font-weight:700;cursor:pointer;padding:4px 0}details[open]{displ
 @media(max-width:1240px) and (min-width:900px){.over{grid-template-columns:minmax(0,1fr) 316px}.over .left{padding-inline:24px}}
 @media(max-width:899px){
  .over{display:block}
- .bar1{flex-wrap:wrap;gap:8px;margin-bottom:18px}.rng{width:100%;flex-wrap:wrap;gap:8px}.rng .seg{flex:1 1 210px;width:auto}.dates{flex:1 1 auto;justify-content:center}
- .over .left{padding:14px 12px 20px}.nums{display:flex;flex-direction:column}.col,.two{display:contents}.sec{padding:16px 14px 18px;border-left:0!important;border-bottom:1px solid var(--line)!important}.s-sales{order:1}.s-pay{order:2}.s-sum{order:3}.s-chan{order:4}.s-prod{order:5}.sec{order:6}.s-off{order:7}.s-app{order:8;border-bottom:0!important}.sec.s-app{border-bottom:0!important}
+ .bar1{flex-wrap:wrap;gap:8px;margin-bottom:18px}.rng{width:100%;flex-wrap:wrap;gap:8px}.rng .seg{flex:1 1 210px;width:auto}.dates,.drop,.drop select{flex:1 1 0;font-size:16px;width:100%;text-align:left}.dates{padding-right:30px}.qk{flex-basis:100%;margin-left:2px}
+ .over .left{padding:14px 12px 20px}.nums{display:flex;flex-direction:column}.col,.two{display:contents}.sec{order:6;padding:16px 14px 18px;border-left:0!important;border-bottom:1px solid var(--line)!important}.s-sales{order:1}.s-pay{order:2}.s-sum{order:3}.s-chan{order:4}.s-prod{order:5}.s-off{order:7}.s-app{order:8;border-bottom:0!important}.sec.s-app{border-bottom:0!important}
  
  .tbl{font-size:13.5px}.tbl th{white-space:nowrap}.tbl th,.tbl td{padding-inline:3px}
  .over aside{position:static;height:auto;border:0;border-top:1px solid var(--line)}.over .stage{height:560px;flex:none;padding:12px 0}
