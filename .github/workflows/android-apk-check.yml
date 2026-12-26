@@ -92,7 +92,10 @@ jobs:
           from PIL import Image
           for f in sorted(glob.glob('shots/*.png')):
               try:
-                  im=Image.open(f).convert('RGB');im.thumbnail((540,1200));b=io.BytesIO();im.save(b,'JPEG',quality=60)
+                  im=Image.open(f).convert('RGB')
+                  full='/store_' in f
+                  if not full: im.thumbnail((540,1200))
+                  b=io.BytesIO();im.save(b,'JPEG',quality=92 if full else 60)
                   print('==SHOT',f.split('/')[-1].replace('.png','.jpg'),base64.b64encode(b.getvalue()).decode())
               except Exception as e: print('bad',f,e)
           PY
