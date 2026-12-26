@@ -30,6 +30,7 @@ export async function admin(query, variables = {}) {
   if (!r.ok || !j) throw new Error(`Shopify did not answer (${r.status}).`);
   if (j.errors) {
     const m = JSON.stringify(j.errors);
+    console.error(new Date().toISOString(), 'shopify', m.slice(0, 400));
     if (/access denied|ACCESS_DENIED|scope/i.test(m)) throw new Error('Shopify says the dashboard lacks a permission. The app needs these scopes: write_metaobjects, read_products, read_discounts, read_orders, write_files.');
     throw new Error('Shopify error: ' + m.slice(0, 200));
   }

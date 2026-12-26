@@ -12,7 +12,7 @@ import readline from 'node:readline';
 import { admin } from './shop.js';
 import { loadOrders, saveOrders, loadHistory, saveHistory } from './data.js';
 
-const IST = 5.5 * 3600e3, HOUR = 36e5, DAY = 864e5, KEEP = 120, STEP = 61;
+const IST = 5.5 * 3600e3, HOUR = 36e5, DAY = 864e5, KEEP = 120, STEP = 14;
 export const dayOf = (t) => new Date(+new Date(t) + IST).toISOString().slice(0, 10);
 export const startOf = (d) => Date.parse(d + 'T00:00:00+05:30');
 const dayStart = (t) => Math.floor((t + IST) / DAY) * DAY - IST;
@@ -85,7 +85,7 @@ export function shrink(o) {
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-export const pace = { page: 2500, poll: 3000 };
+export const pace = { page: 2500, poll: 3000, rest: 300 };
 async function patient(f) {
   for (let i = 0; ; i++) {
     try { return await f(); } catch (e) {
@@ -113,6 +113,22 @@ async function bulk(from, to, keepOp) {
     await wait(pace.poll);
   }
 }
+// The same read page by page, for when Shopify will not prepare the file. Slower, but it needs nothing more.
+async function pages(from, to) {
+  const out = []; let after = null;
+  for (;;) {
+    const o = (await patient(() => admin(Q.replace('UPDATED_AT', 'CREATED_AT'), { q: `created_at:>='${iso(from)}' AND created_at:<'${iso(to)}'`, after }))).orders;
+    for (const n of o.nodes) if (!n.test) out.push([n.id.split('/').pop(), shrink(n)]);
+    if (!o.pageInfo.hasNextPage) return out;
+    after = o.pageInfo.endCursor;
+    await wait(pace.rest);
+  }
+}
+let noFile = false;
+async function read(from, to, keepOp) {
+  if (!noFile) try { return await bulk(from, to, keepOp); } catch (e) { if (!/permission|could not start/i.test(e.message)) throw e; noFile = true; }
+  return pages(from, to);
+}
 async function lines(url) {
   const r = await fetch(url);
   if (!r.ok) throw new Error(`Shopify's file of older orders did not open (${r.status}).`);
@@ -137,7 +153,7 @@ export function refresh(now = Date.now(), minAge = 4 * 60e3) {
     if (!ok) { // first run, or the older kind of file
       const hist = loadHistory();
       if (!hist.go || hist.go.floor !== floor) hist.go = { floor, at: now, op: '' }; // a restart picks up the same read
-      const list = await bulk(floor, hist.go.at + 60e3, { get: () => hist.go.op, set: (v) => { hist.go.op = v; saveHistory(hist); } });
+      const list = await read(floor, hist.go.at + 60e3, { get: () => hist.go.op, set: (v) => { hist.go.op = v; saveHistory(hist); } });
       saveOrders({ v: 2, orders: Object.fromEntries(list), synced: hist.go.at, done: true, from: floor });
       delete hist.go;
       if (!hist.to) { hist.to = floor; hist.from = floor; saveHistory(hist); }
@@ -181,7 +197,7 @@ export function put(hist, list) {
     for (const side of o.a ? ['p', 'pa'] : ['p']) for (const [id, q, title] of o.p) { (x[side] = x[side] || {})[id] = (x[side][id] || 0) + q; hist.titles[id] = title; }
   }
 }
-// Everything before the 120 days, two months at a time, newest first, in the background. Stops at the store's first order.
+// Everything before the 120 days, two weeks at a time, newest first, in the background. Stops at the store's first order.
 export function older() {
   if (oldJob) return oldJob;
   const hist = loadHistory();
@@ -194,7 +210,7 @@ export function older() {
     }
     while (hist.from > hist.first) {
       const from = Math.max(hist.first, hist.from - STEP * DAY);
-      const list = await bulk(from, hist.from, { get: () => hist.op || '', set: (v) => { hist.op = v; saveHistory(hist); } });
+      const list = await read(from, hist.from, { get: () => hist.op || '', set: (v) => { hist.op = v; saveHistory(hist); } });
       put(hist, list.map((x) => x[1]));
       hist.from = from;
       saveHistory(hist);
