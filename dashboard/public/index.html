@@ -2,29 +2,35 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>MaxSmile app dashboard</title>
-<link rel="stylesheet" href="/app.css?v=3">
+<link rel="icon" href="i/logo.png">
+<link rel="stylesheet" href="app.css?v=4">
 </head>
 <body>
 <div id="signin" class="signin" hidden>
-  <form id="signinForm" class="card narrow">
-    <h1>MaxSmile app dashboard</h1>
-    <p class="muted">Sign in to change what the app shows.</p>
-    <label>Password <input id="pw" type="password" autocomplete="current-password" required></label>
-    <button class="primary" type="submit">Sign in</button>
-    <p id="signinMsg" class="msg" role="alert"></p>
+  <form id="signinForm">
+    <img src="i/logo.png" alt="MaxSmile" width="150">
+    <h1>Your app, in your hands</h1>
+    <p>Sign in to change what shoppers see in the MaxSmile app.</p>
+    <label for="pw">Password</label>
+    <input id="pw" type="password" autocomplete="current-password" required>
+    <button class="btn main" type="submit">Sign in</button>
+    <p id="signinMsg" class="err" role="alert"></p>
   </form>
 </div>
-<div id="app" class="layout" hidden>
-  <nav class="side">
-    <div class="brand">MaxSmile <span>app dashboard</span></div>
-    <div id="nav"></div>
-    <button id="logout" class="link">Log out</button>
-  </nav>
+<div id="app" hidden>
+  <header id="top">
+    <img class="logo" src="i/logo.png" alt="MaxSmile app dashboard" width="112">
+    <nav id="nav" aria-label="Screens"></nav>
+    <div id="save"></div>
+  </header>
   <main id="main"></main>
 </div>
-<script src="/app.js?v=3"></script>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="kit.js?v=4"></script>
+<script src="editor.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

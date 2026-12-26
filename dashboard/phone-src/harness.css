@@ -1,0 +1,8 @@
+#sb{position:fixed;z-index:99999;top:0;left:0;right:0;height:46px;display:flex;justify-content:space-between;align-items:center;padding:6px 26px 0 34px;font:700 15px "Plus Jakarta Sans",sans-serif;pointer-events:none;color:#18141d}
+#sb.w{color:#fff}
+#sb i{position:absolute;left:50%;top:11px;width:112px;height:31px;margin-left:-56px;border-radius:20px;background:#000}
+#sb svg{height:12px}
+*{scrollbar-width:none}
+.msEdit [data-bk]{cursor:pointer!important}
+.msEdit [data-bk]:hover{outline:2.5px dashed #2f6fff;outline-offset:-2px}
+.msEdit [data-bk].msPick{outline:3.5px solid #2f6fff!important;outline-offset:-3px;border-radius:14px}

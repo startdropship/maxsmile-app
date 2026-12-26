@@ -16,11 +16,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const timing = { tries: 8, wait: (i) => (i < 3 ? 700 : 1500) };
 
 const SEC = {
-  'content-security-policy': "default-src 'self'; img-src 'self' https://cdn.shopify.com data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  'content-security-policy': "default-src 'self'; img-src 'self' https://cdn.shopify.com data:; style-src 'self'; script-src 'self'; connect-src 'self'; font-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
   'cache-control': 'no-store',
 };
+// The live phone (public/phone/) is the app's own page. It may read products from the store and
+// nothing else: it cannot call this dashboard's own API.
+const phoneSec = () => ({ ...SEC, 'content-security-policy': `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://cdn.shopify.com https://i.ytimg.com data:; font-src 'self' data:; media-src https://cdn.shopify.com; frame-src https://www.youtube-nocookie.com; connect-src https://${cfg.shop}; frame-ancestors 'self'; base-uri 'none'; form-action 'none'` });
 const send = (res, status, body, headers = {}) => {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', ...SEC, ...headers });
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
@@ -49,6 +52,16 @@ async function live(type, handle, fields, present = true) {
     try {
       const n = (await shop.appSees(type)).find((x) => x.handle === handle);
       if (present ? n && R.sameFields(fields, n.fields) : !n) return true;
+    } catch {}
+    await sleep(timing.wait(i));
+  }
+  return false;
+}
+async function liveAll(type, list) {
+  for (let i = 0; i < timing.tries; i++) {
+    try {
+      const seen = await shop.appSees(type);
+      if (list.every((x) => { const n = seen.find((y) => y.handle === x.handle); return n && R.sameFields(x.fields, n.fields); })) return true;
     } catch {}
     await sleep(timing.wait(i));
   }
@@ -137,6 +150,15 @@ const routes = {
     await shop.upsert('app_home_section', s.handle, fields);
     return result(await live('app_home_section', s.handle, fields), 'The home section change');
   },
+  // Order and show or hide for several parts of the home page in one save.
+  async 'PUT /api/layout'(req) {
+    const b = await body(req, 20000);
+    if (!Array.isArray(b.sections) || !b.sections.length || b.sections.length > R.CHOICES.section.length) throw new R.Bad('Nothing to save.');
+    const list = b.sections.map(R.cleanSection).map((s) => ({ handle: s.handle, fields: R.toFields(s.fields) }));
+    if (new Set(list.map((s) => s.handle)).size !== list.length) throw new R.Bad('A part of the home page is listed twice.');
+    for (const s of list) await shop.upsert('app_home_section', s.handle, s.fields);
+    return result(await liveAll('app_home_section', list), 'The home page order');
+  },
   async 'DELETE /api/sections/:id'(req, id) {
     const n = (await shop.list('app_home_section')).find((x) => x.id === id);
     if (!n) throw new R.Bad('That section setting is already gone.');
@@ -162,7 +184,8 @@ const routes = {
     return result(await live('app_festival', n.handle, [], false), 'Removing the festival date');
   },
   async 'GET /api/products'(req) {
-    return { products: await shop.products(new URL(req.url, 'http://x').searchParams.get('q')) };
+    const u = new URL(req.url, 'http://x').searchParams;
+    return { products: u.get('handle') ? await shop.productByHandle(u.get('handle')) : await shop.products(u.get('q')) };
   },
   async 'POST /api/upload'(req) {
     const b = await body(req, 7 * 1024 * 1024);
@@ -207,7 +230,7 @@ function route(method, p) {
   return null;
 }
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
 
 export async function handle(req, res) {
   const u = new URL(req.url, 'http://x');
@@ -215,9 +238,15 @@ export async function handle(req, res) {
   const ip = ipOf(req);
   try {
     if (req.method === 'GET' && !p.startsWith('/api/')) {
+      const phone = p === '/phone-config.js' || p.startsWith('/phone/');
+      if (phone && !auth.cookieOk(auth.readCookie(req))) return send(res, 401, { error: 'Sign in first.' });
+      if (p === '/phone-config.js') {
+        res.writeHead(200, { 'content-type': TYPES['.js'], ...phoneSec() });
+        return res.end(`window.__MSD=${JSON.stringify({ shop: cfg.shop, version: cfg.apiVersion, token: cfg.storefrontToken })};`);
+      }
       const f = path.join(PUB, p === '/' ? 'index.html' : path.normalize(p).replace(/^([/\\])+/, ''));
       if (!f.startsWith(PUB) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return send(res, 404, { error: 'Not found' });
-      res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', ...SEC });
+      res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', ...(phone ? phoneSec() : SEC), ...(/\.woff2$/.test(f) ? { 'cache-control': 'public, max-age=604800' } : {}) });
       return res.end(fs.readFileSync(f));
     }
     if (p === '/api/app-error' && req.method === 'OPTIONS') return send(res, 204, '', { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'content-type' });

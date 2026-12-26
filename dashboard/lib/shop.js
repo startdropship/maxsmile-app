@@ -117,10 +117,17 @@ export async function collection(handle) {
   return d.collectionByIdentifier;
 }
 
+const PROD = 'id title handle status media(first:4){ nodes { preview { image { url width } } } }';
+const prod = (p) => ({ id: p.id, title: p.title, handle: p.handle, status: p.status, images: (p.media ? p.media.nodes : []).map((m) => m && m.preview && m.preview.image).filter(Boolean).map((i) => ({ url: i.url, w: i.width || 0 })) });
+
 export async function products(q) {
   const safe = String(q || '').replace(/[^\p{L}\p{N} -]/gu, ' ').trim().slice(0, 40);
-  const d = await admin('query($q:String!){ products(first:10, query:$q, sortKey:RELEVANCE){ nodes { id title handle status featuredMedia { preview { image { url } } } } } }', { q: safe ? `title:*${safe}*` : '' });
-  return d.products.nodes.map((p) => ({ id: p.id, title: p.title, handle: p.handle, status: p.status, image: p.featuredMedia && p.featuredMedia.preview && p.featuredMedia.preview.image ? p.featuredMedia.preview.image.url : '' }));
+  const d = await admin(`query($q:String!){ products(first:12, query:$q, sortKey:RELEVANCE){ nodes { ${PROD} } } }`, { q: (safe ? `title:*${safe}* AND ` : '') + 'status:active' });
+  return d.products.nodes.map(prod);
+}
+export async function productByHandle(handle) {
+  const d = await admin(`query($h:String!){ productByIdentifier(identifier:{handle:$h}){ ${PROD} } }`, { h: String(handle).slice(0, 255) });
+  return d.productByIdentifier ? [prod(d.productByIdentifier)] : [];
 }
 
 // ----- picture upload for banners -----
