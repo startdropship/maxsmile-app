@@ -138,13 +138,13 @@ s = s.replace('<b>Priya Sharma</b> · +91 98•••• 4210<br>', '<b>Your sav
 must('christmas:{n:"Christmas",mo:"tree",pal:["#0f5132","#0a3a24","#f7f3ec","#fde9e7","#1f8a4c","#134a30","#fde9c8","#a3121c","#0a2e1d"]',
      'christmas:{n:"Christmas",mo:"tree",pal:["#c8102e","#8f0b20","#fff8f3","#fde8e4","#f6c445","#8f0b20","#fff2d6","#b50f28","#6e0818"]')
 must('\n\nconst ADMNAV=', "\nconst fzFx=k=>{const sn=['tree','snow','burst'].includes(TH[k].mo);return '<div class=\"fzFx '+(sn?'snow':'spark')+'\" aria-hidden=\"true\">'+Array.from({length:18},(_,i)=>'<i style=\"left:'+((i*29+7)%100)+'%;animation-delay:-'+(i*0.83).toFixed(1)+'s;animation-duration:'+(7+i%6)+'s;--sz:'+(3+i%4)+'px\"></i>').join('')+'</div>'};\n\nconst ADMNAV=")
-must('return status(d)+`<div class="body">\n <div class="hHead">', 'return status(d)+`<div class="body">${d?\'<div class="fz">\'+fzFx(d):\'\'}\n <div class="hHead">')
+must('return status(d)+`<div class="body">\n <div class="hHead">', 'return status(d)+`<div class="body">${d?\'<div class="fz\'+(TH[d]&&TH[d].v2?\' v2\':\'\')+\'">\'+fzFx(d):\'\'}\n <div class="hHead">')
 must('  ${HL().map(id=>HS[id]?HS[id](d):"").join("")}',
      '  ${(()=>{const L=HL(),top=[];if(d){for(const x of L){if(x===\'cats\'||x===\'hero\')top.push(x);else break}}return (d?top.map(id=>HS[id](d)).join(\'\')+(window.fzScene?fzScene(d):\'\')+\'</div>\'+(typeof tabSecs===\'function\'?tabSecs(tabKey(d)):\'\'):\'\')+L.filter(x=>!top.includes(x)).map(id=>HS[id]?HS[id](d):"").join("")})()}')
 
 # Blinkit-style festive block: ornate themed card with a big title and a tile grid
 must("""return `<div class="sec themeCats"><div class="secH"><h4>${motif(d,22)}${t.season?'Shop the '+t.n.toLowerCase()+' season':'Shop for '+t.n}</h4></div>""",
-     """return `<div class="sec themeCats"><div class="tzHead"><i class="tzHang l">${motif(d,30)}</i><i class="tzHang r">${motif(d,30)}</i><span class="tzK">${t.season?'Made for the season':'It is the season for'}</span><b class="tzT">${t.n}</b><span class="tzS">${t.so||''}</span></div>""")
+     """return `<div class="sec themeCats${t.v2?' v2':''}"><div class="tzHead"><i class="tzHang l">${motif(d,30)}</i><i class="tzHang r">${motif(d,30)}</i><span class="tzK">${t.season?'Made for the season':'It is the season for'}</span><b class="tzT">${t.n}</b><span class="tzS">${t.so||''}</span></div>""")
 
 must("const APPOFF=0,APPFIRST=50,FREESHIP=300,SHIPFEE=50;", "let APPOFF=0,APPFIRST=50,FREESHIP=300,SHIPFEE=50;window.__firstOn=()=>{const c=window.__SET;if(!c)return false;return c.ctl&&c.ctl.fo!==null?c.ctl.fo:!!c.first};document.documentElement.classList.add('noFirst');")
 # App control (dashboard, 26 Dec): payment offers, offer cards and coupons can be replaced too
@@ -268,7 +268,23 @@ window.fzScene=d=>{const t=TH[d]||{};const k=t.m||d;const W=393;let art='';
  const wire=`<path d="M0 8 ${Array.from({length:13},(_,i)=>`Q${(i*32+16)} ${i%2?18:2} ${(i+1)*32} 8`).join(' ')}" stroke="rgba(255,255,255,.5)" stroke-width="1.2" fill="none"/>`;
  const hills=c=>`<path d="M0 64V44C60 30 110 52 170 40S290 28 393 42V64Z" fill="${c}" opacity=".95"/>`;
  const pine=(x,h)=>`<path d="M${x} ${64-h}l${h*.35} ${h*.55}h-${h*.14}l${h*.26} ${h*.45}h-${h*.94}l${h*.26} -${h*.45}h-${h*.14}z" fill="#0f5132"/>`;
- if(d==='christmas'){art=wire+lights(14)+hills('#fff')+pine(30,30)+pine(58,22)+pine(340,32)+pine(366,20)+`<g transform="translate(190 28)"><path d="M0 0l3 7 7 .6-5.4 4.6 1.7 7L0 15.4-6.3 19.2l1.7-7L-10 7.6l7-.6z" fill="#ffd54a" class="tw"/></g>`}
+ const v2=t.v2&&t.v2.art;
+ if(v2==='toran'){const mg=(x,y,r,c)=>`<g transform="translate(${x} ${y})">${Array.from({length:10},(_,i)=>{const a=i*Math.PI/5;return `<circle cx="${(r*.55*Math.cos(a)).toFixed(1)}" cy="${(r*.55*Math.sin(a)).toFixed(1)}" r="${(r*.5).toFixed(1)}" fill="${c}"/>`}).join('')}<circle r="${(r*.42).toFixed(1)}" fill="${c==='#FFB300'?'#FF8A00':'#FFB300'}"/><circle r="${(r*.18).toFixed(1)}" fill="#C2410C"/></g>`;
+  const leaf=x=>`<path d="M${x} 9c5 4 6 12 0 17c-6-5-5-13 0-17z" fill="#1E9E4A"/><path d="M${x} 11v13" stroke="#0E6B30" stroke-width="1"/>`;
+  let a=`<path d="M0 7 Q98 13 196 7 T393 7" stroke="#0E6B30" stroke-width="2" fill="none"/>`;
+  for(let i=0;i<15;i++){const x=6+i*27.5;a+=i%2?leaf(x):''}
+  for(let i=0;i<8;i++){const x=20+i*51;a+=`<path d="M${x} 8V40" stroke="#FFD54A" stroke-width="1.2"/>`+mg(x,16,9,i%2?'#FFB300':'#FF8A00')+mg(x,30,7,i%2?'#FF8A00':'#FFB300')+mg(x,41,5,'#FFB300')}
+  for(let i=0;i<26;i++)a+=mg(8+i*15.4,60,8,i%2?'#FFB300':'#FF8A00');
+  art=a}
+ else if(v2==='bloom'){const fl=(x,y,r,c)=>`<g transform="translate(${x} ${y})">${Array.from({length:5},(_,i)=>{const a=i*Math.PI*2/5-Math.PI/2;return `<circle cx="${(r*.62*Math.cos(a)).toFixed(1)}" cy="${(r*.62*Math.sin(a)).toFixed(1)}" r="${(r*.48).toFixed(1)}" fill="${c}"/>`}).join('')}<circle r="${(r*.36).toFixed(1)}" fill="#FFD54A"/></g>`;
+  const gift=(x,y)=>`<g transform="translate(${x} ${y})"><path d="M0 -12V0" stroke="#fff" stroke-width="1.2"/><rect x="-7" y="0" width="14" height="12" rx="2" fill="#8A3FFC"/><rect x="-1.5" y="0" width="3" height="12" fill="#fff"/><rect x="-7" y="4" width="14" height="3" fill="#fff"/><path d="M0 0c-4-5-8-2-4 0M0 0c4-5 8-2 4 0" stroke="#fff" stroke-width="1.6" fill="none"/></g>`;
+  let a=`<path d="M0 6 Q98 14 196 6 T393 6" stroke="rgba(255,255,255,.75)" stroke-width="1.6" fill="none"/>`;
+  const C=['#fff','#FFB3D1','#FF7A6B'];
+  for(let i=0;i<13;i++)a+=fl(8+i*31.5,8+Math.sin(i*1.3)*2,8,C[i%3]);
+  for(let i=0;i<6;i++)a+=gift(36+i*64,24);
+  for(let i=0;i<22;i++)a+=fl(9+i*18.2,59,9,i%2?'#FFB3D1':'#FF7A6B');
+  art=a}
+ else if(d==='christmas'){art=wire+lights(14)+hills('#fff')+pine(30,30)+pine(58,22)+pine(340,32)+pine(366,20)+`<g transform="translate(190 28)"><path d="M0 0l3 7 7 .6-5.4 4.6 1.7 7L0 15.4-6.3 19.2l1.7-7L-10 7.6l7-.6z" fill="#ffd54a" class="tw"/></g>`}
  else if(d==='newyear'){const fw=(x,y,c)=>`<g class="tw" transform="translate(${x} ${y})" stroke="${c}" stroke-width="2" stroke-linecap="round">${Array.from({length:10},(_,i)=>{const a=i*Math.PI/5;return `<path d="M${(6*Math.cos(a)).toFixed(1)} ${(6*Math.sin(a)).toFixed(1)}L${(15*Math.cos(a)).toFixed(1)} ${(15*Math.sin(a)).toFixed(1)}"/>`}).join('')}</g>`;
   art=fw(60,18,'#ffd54a')+fw(200,12,'#ff8fb1')+fw(330,20,'#7fdcff')+`<path d="M0 64V46h22v-10h16v10h14V30h20v16h18V38h16v8h22V24h14v22h20V40h18v6h24V32h18v14h20V36h22v10h20V28h16v18h22V42h20v22z" fill="rgba(0,0,0,.35)"/>`}
  else if(d==='sankranti'){const kite=(x,y,c,r)=>`<g class="tw" transform="translate(${x} ${y}) rotate(${r})"><path d="M0 -12L9 0 0 12-9 0z" fill="${c}"/><path d="M0 12q4 10 -2 18" stroke="#fff" stroke-width="1" fill="none"/></g>`;
@@ -496,6 +512,9 @@ for sub in ['latin', 'latin-ext']:
     rng = open(f'{FONTS}/{sub}.range').read()
     fonts += ("@font-face{font-family:'Plus Jakarta Sans';font-style:normal;font-weight:200 800;font-display:block;"
               f"src:url(data:font/woff2;base64,{b64}) format('woff2');unicode-range:{rng}}}")
+# Baloo 2 ExtraBold, Latin only (OFL, about 18 KB), for the bright festival themes' titles
+fonts += ("@font-face{font-family:'Baloo 2';font-style:normal;font-weight:800;font-display:swap;"
+          f"src:url(data:font/woff2;base64,{base64.b64encode(open(f'{FONTS}/baloo2-latin-800.woff2', 'rb').read()).decode()}) format('woff2')}}")
 s = re.sub(r'<link rel="preconnect" href="https://fonts.googleapis.com">\s*', '', s)
 s = re.sub(r'<link href="https://fonts.googleapis.com/css2[^>]*>', '<style>' + fonts + '</style>', s)
 
@@ -893,6 +912,18 @@ html.and .tabs{margin:0!important;border-radius:18px 18px 0 0!important;padding:
 .buyBar{background:#fff!important;border-top:0!important;box-shadow:0 -8px 24px rgba(24,20,29,.08);padding:10px 14px 24px!important}
 .buyBar .btn{height:52px;border-radius:14px;font-size:16px;font-weight:800}
 .buyBar .btn.p{box-shadow:0 8px 18px rgba(0,0,0,.18)}
+
+
+/* ===== 26 Dec: bright festival look (themes with v2): flat bright colour, real festive art, bold round font ===== */
+.fz.v2{background:var(--brand)!important}
+.fz.v2::after,.fz.v2::before{display:none!important}
+.fz.v2 .fzScene{height:70px;margin-top:4px}
+.themeCats.v2{background:var(--brand)!important;color:#fff!important;box-shadow:0 10px 24px rgba(0,0,0,.14)}
+.themeCats.v2 .tzK{color:#fff;opacity:.95;letter-spacing:.12em}
+.themeCats.v2 .tzT{font:800 36px/1.05 'Baloo 2','Plus Jakarta Sans',sans-serif!important;background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important;color:#fff!important;animation:none!important;text-shadow:0 3px 0 rgba(0,0,0,.12)}
+.bn.v2 h3,.fz.v2 .festStrip b{font-family:'Baloo 2','Plus Jakarta Sans',sans-serif;font-weight:800;letter-spacing:0}
+.bn.v2 h3{font-size:25px;line-height:1}
+.bn.v2 p{opacity:1}
 
 /* ===== Blinkit-level home pass, 14 Dec ===== */
 /* lively festive header: richer gradient, glow, scene at the bottom */
