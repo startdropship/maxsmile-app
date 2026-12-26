@@ -816,6 +816,9 @@
    }
   }
  },
+ "dashboard": {
+  "url": ""
+ },
  "account": {
   "url": "https://account.maxsmile.in"
  }

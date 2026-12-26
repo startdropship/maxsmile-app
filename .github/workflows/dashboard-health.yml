@@ -1,0 +1,24 @@
+# Once a day, from outside the dashboard's own host: asks the dashboard's health check, which reads
+# the app's settings the way the app does. A red answer, or no answer, fails this run, and GitHub
+# emails the repository owner. Does nothing until dashboard.url is set in stores/maxsmile/store.json.
+name: Dashboard daily check
+on:
+  schedule:
+    - cron: '30 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Ask the dashboard
+        run: |
+          URL=$(python3 -c "import json;print((json.load(open('stores/maxsmile/store.json')).get('dashboard') or {}).get('url',''))")
+          if [ -z "$URL" ]; then echo "No dashboard address set yet."; exit 0; fi
+          case "$URL" in https://*) ;; *) echo "dashboard.url must start with https://"; exit 1;; esac
+          CODE=$(curl -s -o /tmp/h.json -w '%{http_code}' --max-time 60 "$URL/api/health?run=1" || echo 000)
+          cat /tmp/h.json 2>/dev/null; echo
+          [ "$CODE" = 200 ] || { echo "::error::The MaxSmile app dashboard health check answered $CODE. Open the dashboard's Health screen."; exit 1; }

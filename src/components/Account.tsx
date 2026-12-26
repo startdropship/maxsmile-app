@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import store from '../../stores/active';
 import { setAccount, useAccount } from '../lib/account';
 import { signOut as shopifySignOut } from '../lib/customerAuth';
 import * as MS from '../lib/msAuth';
 import { demoState } from '../lib/orderDemo';
 import { POINTS } from '../lib/points';
+import ConfirmSheet, { type Confirm } from './ConfirmSheet';
 import { Chevron } from './Glyph';
 import { IconBox, IconChat, IconCoin, IconLogout, IconMail, IconPhone, IconPin, IconPlus, IconReturn, IconShield } from './Icons';
 import MyOrders from './MyOrders';
@@ -83,23 +84,23 @@ export default function Account({ view, go, bottom = 0, onBuyAgain, openId, supp
     if (!acct.signedIn && phase === 'ready' && view !== 'orders') load();
   }, [acct.signedIn, phase, view, load]);
 
+  const [ask, setAsk] = useState<Confirm>(null);
   const logOut = useCallback(() => {
-    Alert.alert('Log out?', 'You can sign in again any time to see your orders and points.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Log out',
-        style: 'destructive',
-        onPress: async () => {
-          await MS.signOut();
-          demoState.data = null;
-          await shopifySignOut().catch(() => {});
-          setAccount({ signedIn: false, name: '', points: 0, pending: 0, history: [], orders: null });
-          setMe(null);
-          setPhase('signedOut');
-          go('home');
-        },
+    setAsk({
+      title: 'Log out?',
+      body: 'You can sign in again any time to see your orders and points.',
+      yes: 'Log out',
+      danger: true,
+      onYes: async () => {
+        await MS.signOut();
+        demoState.data = null;
+        await shopifySignOut().catch(() => {});
+        setAccount({ signedIn: false, name: '', points: 0, pending: 0, history: [], orders: null });
+        setMe(null);
+        setPhase('signedOut');
+        go('home');
       },
-    ]);
+    });
   }, [go]);
 
   if (view === 'orders') return <MyOrders bottom={bottom} onBuyAgain={onBuyAgain} openId={openId} onHelp={(id) => go('support', id)} inAccount />;
@@ -154,80 +155,83 @@ export default function Account({ view, go, bottom = 0, onBuyAgain, openId, supp
   const initial = (p.firstName || p.name || p.email || '?').trim().charAt(0).toUpperCase();
   const def = me.addresses.list.find((a) => a.isDefault) || me.addresses.list[0];
   return (
-    <ScrollView style={{ backgroundColor: BG }} contentContainerStyle={{ padding: 14, paddingBottom: 28 + bottom }} refreshControl={refresh}>
-      <View style={s.card}>
-        <View style={s.who}>
-          <View style={s.av}>
-            <Text style={s.avT}>{initial}</Text>
+    <>
+      <ScrollView style={{ backgroundColor: BG }} contentContainerStyle={{ padding: 14, paddingBottom: 28 + bottom }} refreshControl={refresh}>
+        <View style={s.card}>
+          <View style={s.who}>
+            <View style={s.av}>
+              <Text style={s.avT}>{initial}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={s.name} numberOfLines={1}>
+                {p.name || 'Your account'}
+              </Text>
+              {p.since ? <Text style={s.since}>Customer since {new Date(Date.parse(p.since)).getFullYear()}</Text> : null}
+            </View>
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={s.name} numberOfLines={1}>
-              {p.name || 'Your account'}
-            </Text>
-            {p.since ? <Text style={s.since}>Customer since {new Date(Date.parse(p.since)).getFullYear()}</Text> : null}
-          </View>
-        </View>
-        <View style={s.contact}>
-          <View style={s.cRow}>
-            <IconPhone />
-            <Text style={[s.cT, !p.phone && s.cNone]}>{p.phone ? phoneOut(p.phone) : 'No phone number added'}</Text>
-          </View>
-          <View style={s.cRow}>
-            <IconMail />
-            <Text style={[s.cT, !p.email && s.cNone]} numberOfLines={1}>
-              {p.email || 'No email added'}
-            </Text>
-          </View>
-          {def ? (
+          <View style={s.contact}>
             <View style={s.cRow}>
-              <IconPin size={16} color={SUB} />
-              <Text style={s.cT} numberOfLines={1}>
-                {[def.address1, def.city, def.zip].filter(Boolean).join(', ')}
+              <IconPhone />
+              <Text style={[s.cT, !p.phone && s.cNone]}>{p.phone ? phoneOut(p.phone) : 'No phone number added'}</Text>
+            </View>
+            <View style={s.cRow}>
+              <IconMail />
+              <Text style={[s.cT, !p.email && s.cNone]} numberOfLines={1}>
+                {p.email || 'No email added'}
               </Text>
             </View>
-          ) : null}
+            {def ? (
+              <View style={s.cRow}>
+                <IconPin size={16} color={SUB} />
+                <Text style={s.cT} numberOfLines={1}>
+                  {[def.address1, def.city, def.zip].filter(Boolean).join(', ')}
+                </Text>
+              </View>
+            ) : null}
+          </View>
         </View>
-      </View>
 
-      <Pressable style={s.pts} onPress={() => go('points')} accessibilityRole="button" accessibilityLabel={`${fmt(me.points.balance)} points. See points`}>
-        <View style={{ flex: 1 }}>
-          <Text style={s.ptsK}>{store.name || 'MaxSmile'} points</Text>
-          <Text style={s.ptsV}>
-            {fmt(me.points.balance)} <Text style={s.ptsU}>points</Text>
-          </Text>
-          <Text style={s.ptsS}>
-            Worth ₹{fmt(me.points.value)}
-            {me.points.pending ? ` · ${fmt(me.points.pending)} on the way` : ''}
-          </Text>
+        <Pressable style={s.pts} onPress={() => go('points')} accessibilityRole="button" accessibilityLabel={`${fmt(me.points.balance)} points. See points`}>
+          <View style={{ flex: 1 }}>
+            <Text style={s.ptsK}>{store.name || 'MaxSmile'} points</Text>
+            <Text style={s.ptsV}>
+              {fmt(me.points.balance)} <Text style={s.ptsU}>points</Text>
+            </Text>
+            <Text style={s.ptsS}>
+              Worth ₹{fmt(me.points.value)}
+              {me.points.pending ? ` · ${fmt(me.points.pending)} on the way` : ''}
+            </Text>
+          </View>
+          <View style={s.ptsGo}>
+            <Text style={s.ptsGoT}>View</Text>
+            <Chevron size={7} color="#fff" />
+          </View>
+        </Pressable>
+
+        <View style={s.grid}>
+          <Tile icon={<IconBox color={RED} />} label="Orders" sub={p.orders ? `${p.orders} placed` : 'Track and return'} onPress={() => go('orders')} />
+          <Tile icon={<IconPin color={RED} />} label="Addresses" sub={me.addresses.allowed ? `${me.addresses.list.length} saved` : 'Saved at checkout'} onPress={() => go('addresses')} />
         </View>
-        <View style={s.ptsGo}>
-          <Text style={s.ptsGoT}>View</Text>
-          <Chevron size={7} color="#fff" />
+
+        <View style={[s.card, { paddingVertical: 4 }]}>
+          <Row icon={<IconBox />} label="My orders" sub="Track, return or buy again" onPress={() => go('orders')} />
+          <Row icon={<IconPin />} label="Saved addresses" sub="Add, edit or choose your default" onPress={() => go('addresses')} />
+          <Row icon={<IconCoin />} label={`${store.name || 'MaxSmile'} points`} sub="Balance, history and how to earn" onPress={() => go('points')} />
+          <Row icon={<IconChat />} label="Help and support" sub="Raise an issue with an order" onPress={() => go('support')} />
+          <Row icon={<IconReturn />} label="Returns and replacement" sub="For a damaged, wrong or missing item" onPress={() => go('support')} last />
         </View>
-      </Pressable>
 
-      <View style={s.grid}>
-        <Tile icon={<IconBox color={RED} />} label="Orders" sub={p.orders ? `${p.orders} placed` : 'Track and return'} onPress={() => go('orders')} />
-        <Tile icon={<IconPin color={RED} />} label="Addresses" sub={me.addresses.allowed ? `${me.addresses.list.length} saved` : 'Saved at checkout'} onPress={() => go('addresses')} />
-      </View>
-
-      <View style={[s.card, { paddingVertical: 4 }]}>
-        <Row icon={<IconBox />} label="My orders" sub="Track, return or buy again" onPress={() => go('orders')} />
-        <Row icon={<IconPin />} label="Saved addresses" sub="Add, edit or choose your default" onPress={() => go('addresses')} />
-        <Row icon={<IconCoin />} label={`${store.name || 'MaxSmile'} points`} sub="Balance, history and how to earn" onPress={() => go('points')} />
-        <Row icon={<IconChat />} label="Help and support" sub="Raise an issue with an order" onPress={() => go('support')} />
-        <Row icon={<IconReturn />} label="Returns and replacement" sub="For a damaged, wrong or missing item" onPress={() => go('support')} last />
-      </View>
-
-      <Pressable style={s.logout} onPress={logOut} accessibilityRole="button">
-        <IconLogout color={RED} />
-        <Text style={s.logoutT}>Log out</Text>
-      </Pressable>
-      <View style={s.safe}>
-        <IconShield />
-        <Text style={s.safeT}>Your details are kept with {store.name || 'MaxSmile'} and never shared.</Text>
-      </View>
-    </ScrollView>
+        <Pressable style={s.logout} onPress={logOut} accessibilityRole="button">
+          <IconLogout color={RED} />
+          <Text style={s.logoutT}>Log out</Text>
+        </Pressable>
+        <View style={s.safe}>
+          <IconShield />
+          <Text style={s.safeT}>Your details are kept with {store.name || 'MaxSmile'} and never shared.</Text>
+        </View>
+      </ScrollView>
+      <ConfirmSheet ask={ask} onClose={() => setAsk(null)} />
+    </>
   );
 }
 
@@ -366,11 +370,8 @@ function Addresses({ me, setMe, bottom, refresh }: { me: MS.Me; setMe: (m: MS.Me
     if (r.ok) setMe(r.me);
     else setMsg(ERR[r.reason] || "That didn't save. Please try again.");
   };
-  const remove = (a: MS.Address) =>
-    Alert.alert('Remove this address?', [a.address1, a.city].filter(Boolean).join(', '), [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: () => act('delete', a) },
-    ]);
+  const [ask, setAsk] = useState<Confirm>(null);
+  const remove = (a: MS.Address) => setAsk({ title: 'Remove this address?', body: [a.address1, a.city].filter(Boolean).join(', '), yes: 'Remove', danger: true, onYes: () => act('delete', a) });
 
   const toForm = (a: MS.Address) => ({ firstName: a.firstName, lastName: a.lastName, phone: a.phone.replace(/^\+91/, ''), address1: a.address1, address2: a.address2, city: a.city, provinceCode: a.provinceCode, zip: a.zip });
 
@@ -474,6 +475,7 @@ function Addresses({ me, setMe, bottom, refresh }: { me: MS.Me; setMe: (m: MS.Me
           setForm(null);
         }}
       />
+      <ConfirmSheet ask={ask} onClose={() => setAsk(null)} />
     </>
   );
 }

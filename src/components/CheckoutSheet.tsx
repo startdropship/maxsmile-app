@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import type { ShouldStartLoadRequest, WebViewNavigation } from 'react-native-webview/lib/WebViewTypes';
 
+import { reportError } from '../lib/report';
 import { APP_SCHEMES, appLink, BLANK_SCRIPT, type CheckoutLine, checkoutScript, hostOf, isOrderDone, isPaymentPage, STORE, WARM_HANDLE, WARM_SCRIPT } from '../lib/checkout';
 
 export type { CheckoutLine };
@@ -106,6 +107,7 @@ export default function CheckoutSheet({
     if (!lines || state !== 'loading') return;
     const t = setTimeout(() => {
       mark('timeout');
+      reportError('checkout_timeout');
       active.current = null;
       setState('error');
       setErr('did not load: timeout');
@@ -183,6 +185,7 @@ export default function CheckoutSheet({
       onCloseRef.current();
     } else if (m.t === 'error') {
       mark('error ' + String(m.d || '').slice(0, 300));
+      reportError('checkout_error');
       t0.current = 0;
       // shown in the phone's log only, to find the cause; the shopper sees plain words
       console.warn('[checkout] ' + String(m.d || '').slice(0, 300));
@@ -268,6 +271,7 @@ export default function CheckoutSheet({
           setPageReady(false);
           if (!active.current && !pending.current) return;
           mark('page failed');
+          reportError('checkout_page_failed');
           active.current = null;
           pending.current = null;
           setState('error');

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>MaxSmile app dashboard</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div id="signin" class="signin" hidden>
+  <form id="signinForm" class="card narrow">
+    <h1>MaxSmile app dashboard</h1>
+    <p class="muted">Sign in to change what the app shows.</p>
+    <label>Password <input id="pw" type="password" autocomplete="current-password" required></label>
+    <button class="primary" type="submit">Sign in</button>
+    <p id="signinMsg" class="msg" role="alert"></p>
+  </form>
+</div>
+<div id="app" class="layout" hidden>
+  <nav class="side">
+    <div class="brand">MaxSmile <span>app dashboard</span></div>
+    <div id="nav"></div>
+    <button id="logout" class="link">Log out</button>
+  </nav>
+  <main id="main"></main>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>

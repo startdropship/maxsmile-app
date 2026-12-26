@@ -1,0 +1,22 @@
+# Reads the app's settings lists through the Storefront API with the app's own public token, the
+# same read the app makes, and prints what it sees. Read only.
+name: App settings read check
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - run: |
+          python3 - <<'PY'
+          import json, urllib.request
+          s = json.load(open('stores/maxsmile/store.json'))['storefront']
+          for t in ['app_settings', 'app_control', 'app_banner', 'app_home_section', 'app_festival']:
+              q = 'query { metaobjects(type: "%s", first: 5) { nodes { handle fields { key value } } } }' % t
+              r = urllib.request.Request('https://dealindiabazaar.myshopify.com/api/%s/graphql.json' % s['apiVersion'], data=json.dumps({'query': q}).encode(),
+                                         headers={'content-type': 'application/json', 'x-shopify-storefront-access-token': s['publicToken']})
+              print(t, urllib.request.urlopen(r, timeout=30).read().decode()[:400])
+          PY

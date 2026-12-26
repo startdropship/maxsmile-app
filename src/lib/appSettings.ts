@@ -17,6 +17,7 @@
  * exactly as built (store.json and the design defaults). The page checks everything again.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { reportError } from './report';
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import store from '../../stores/active';
@@ -442,7 +443,10 @@ export function loadAppSettings(force = false): Promise<void> {
         got = true;
       }
     });
-    if (!got) return;
+    if (!got) {
+      reportError('settings_unreadable');
+      return;
+    }
     lastFetch = Date.now();
     publish(next);
     await AsyncStorage.setItem(CACHE_KEY, JSON.stringify({ at: lastFetch, raw: next })).catch(() => {});

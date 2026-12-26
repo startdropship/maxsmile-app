@@ -1,0 +1,9 @@
+{
+  "name": "maxsmile-app-dashboard",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "test": "node --test test/*.mjs" },
+  "description": "The MaxSmile app dashboard: changes the app's offers, coupons, home rows, categories, theme, banners, home sections and festivals, saved in Shopify. No dependencies; one Node process."
+}
