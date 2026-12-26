@@ -243,7 +243,7 @@ function fit() {
 // The phone large, with the settings beside it. Nothing is reloaded, so changes that are not live yet stay.
 function large(on) {
   U.big = on;
-  document.body.classList.toggle('big', on);
+  document.body.classList.toggle('bigview', on);
   drawStage(); requestAnimationFrame(fit);
 }
 const esc = (e) => { if (e.key === 'Escape' && U.big && at === 'edit') { e.preventDefault(); large(false); } };
@@ -612,7 +612,7 @@ function drawSave() {
 addEventListener('beforeunload', (e) => { if (document.body.classList.contains('dirty')) e.preventDefault(); });
 
 function editor() {
-  U.ready = false; U.big = false; document.body.classList.remove('big');
+  U.ready = false; U.big = false; document.body.classList.remove('bigview');
   frame = h('iframe', { src: 'phone/index.html', title: 'Your app, as shoppers see it' });
   const el = h('div', { class: 'editor' },
     h('section', { class: 'list', 'aria-label': 'Parts of the app' }, h('div', { class: 'areas' }), h('div', { class: 'scroll' })),
