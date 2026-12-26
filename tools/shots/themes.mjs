@@ -22,7 +22,9 @@ if (process.env.MODE === 'scene') {
     console.log(`==SHOT ${name}.jpg ${(await pg.screenshot({ type: 'jpeg', quality: 88 })).toString('base64')}`);
   };
   await pg.evaluate(() => { S.theme = 'default'; S.scr = 'home'; S.htab = null; render(true); });
-  await pg.waitForTimeout(4000);
+  await pg.waitForTimeout(15000);
+  await pg.evaluate(() => { S.theme = 'default'; render(true); document.querySelectorAll('img').forEach((i) => (i.loading = 'eager')); });
+  await pg.waitForTimeout(6000);
   await shotHome('scene_everyday');
   await pg.evaluate(() => { S.theme = 'chaitra'; S.scr = 'home'; S.htab = null; render(true); });
   await pg.waitForTimeout(4000);
@@ -34,6 +36,7 @@ if (process.env.MODE === 'scene') {
     fz.style.cssText += ';background:#D4112B!important;position:relative;overflow:hidden;border-radius:0 0 30px 30px;padding-bottom:0';
     [...fz.children].forEach((c) => { c.style.position = 'relative'; c.style.zIndex = 2; });
     const hh = fz.querySelector('.hHead'); if (hh) hh.style.background = 'transparent';
+    const tb = fz.querySelector('.htabs'); if (tb) tb.style.cssText += ';background:#D4112B;box-shadow:0 -6px 14px rgba(110,0,15,.35);position:relative;z-index:3';
     const sc = document.createElement('div');
     sc.style.cssText = 'position:absolute;inset:0;z-index:1;pointer-events:none';
     const st = (src, x, y, w, r) => `<img src="${src}" style="position:absolute;left:${x}px;top:${y}px;width:${w}px;transform:rotate(${r}deg);filter:drop-shadow(4px 6px 6px rgba(70,0,10,.45))">`;
