@@ -12,7 +12,9 @@ working with no dashboard and no AI connected. The dashboard is only the screen 
   COMEBACK10 are always refused.
 - Health: `/api/health` (public answer is only `ok` or `bad`; the full list needs sign-in). The
   server checks itself every 6 hours and emails ALERT_EMAIL when something is red, if SES is set.
-- Handover: download and upload HANDOVER.md; older copies are kept in `data/handover/older/`.
+- Handover: the file is read on the screen, with a message to copy for a new engineer. Entries are added on
+  top of its change log; an upload that drops older entries is shown with a warning. Every older copy is
+  kept in `DATA_DIR/handover/older/`, with no limit.
 - App errors: phones send counts only (`/api/app-error`, a short kind, no customer details), once
   the dashboard address is set in `stores/maxsmile/store.json` → `dashboard.url`.
 
@@ -29,10 +31,20 @@ without a sign-in (`?do=` plays a scenario; see `test/standin/mock.js`).
 
 ## Overview numbers
 
-`lib/orders.js` reads orders from Shopify and keeps totals only (amounts, codes, products; no customer
-details) in `DATA_DIR/orders.json`: 57 days the first time, then only what changed. The sums follow
-Shopify's reports. An order counts as an app order when its `utm_source` is `maxsmile_app` or its
-code starts with APP50. Installs and app opens are not connected yet.
+`lib/orders.js` reads orders from Shopify and keeps totals only (amounts, codes, products, payment kind,
+source and campaign; no customer details). `orders.json` holds the last 120 days order by order, then
+only what changed is read. Older days are read once, page by page (our key may not use Shopify's bulk
+operation), into day and hour totals in `history.json`, back to 18 April 2023. The host stops the
+process after 5 minutes without a visit; reading goes on at the next one.
+
+- **Sales** follow Shopify's own reports. An order is an app order when its `utm_source` is
+  `maxsmile_app` or its code starts with APP50. Installs and app opens are not connected yet.
+- **Paid online or cash on delivery** comes from the payment gateway. Part online and the rest in cash
+  counts as cash on delivery. Received and due are Shopify's own amounts.
+- **Where orders came from** (`lib/sources.js`): the link that brought the visit, which the checkout saves
+  on the order. The link's own tag wins over an ad click on it; for the website's chat helper the click
+  wins. Google campaigns arrive as numbers; the owner's names are in `campaign-names.json`.
+- Charts are plain SVG and CSS in `public/graphs.js`; the calendar is `public/calendar.js`.
 
 ## Settings (environment variables on the host, never in the code)
 
