@@ -9,8 +9,9 @@ process.env.SHOPIFY_CLIENT_ID = 'x'; process.env.SHOPIFY_CLIENT_SECRET = 'y';
 const O = await import('../lib/orders.js');
 const m = (n) => ({ shopMoney: { amount: String(n) } });
 let n = 1;
-const order = (createdAt, tot, x = {}) => ({ id: `gid://shopify/Order/${n++}`, createdAt, updatedAt: createdAt, cancelledAt: null, test: false, discountCodes: [], customAttributes: [], tot: m(tot), cur: m(tot), ship: m(0), tax: m(0), refunds: [], lineItems: { nodes: [] }, ...x });
+const order = (createdAt, tot, x = {}) => ({ id: `gid://shopify/Order/${n++}`, createdAt, updatedAt: createdAt, cancelledAt: null, test: false, discountCodes: [], customAttributes: [], tot: m(tot), cur: m(tot), ship: m(0), tax: m(0), off: m(0), paymentGatewayNames: ['Cash on Delivery (COD)'], refunds: [], lineItems: { nodes: [] }, ...x });
 const NOW = Date.parse('2026-12-26T13:00:00Z'); // 6:30 pm in India
+const last = (all, days) => O.range(all, O.dayOf(NOW - (days - 1) * 864e5), '2026-12-26', NOW);
 
 test('sales follow Shopify: totals on the day, less what was cancelled that day', () => {
   // 25 Dec in the live store: two orders of 505 and 902.54 were cancelled; Shopify took off 1407.54.
@@ -19,7 +20,7 @@ test('sales follow Shopify: totals on the day, less what was cancelled that day'
     order('2026-12-22T05:33:01Z', 902.54, { cur: m(0), cancelledAt: '2026-12-25T06:11:27Z' }),
     order('2026-12-25T07:00:00Z', 2000, { ship: m(75), tax: m(293.64) }),
   ].map(O.shrink);
-  const r = O.range(all, 7, NOW), d = Object.fromEntries(r.bars.map((b) => [b.d, b.web]));
+  const r = last(all, 7), d = Object.fromEntries(r.bars.map((b) => [b.d, b.web]));
   assert.deepEqual(d['2026-12-25'], { orders: 1, sales: Math.round(2000 - 1407.54) });
   assert.deepEqual(d['2026-12-24'], { orders: 1, sales: 505 });
   assert.equal(r.now.all.orders, 3);
@@ -28,7 +29,7 @@ test('sales follow Shopify: totals on the day, less what was cancelled that day'
 });
 test('a day starts at midnight in India, and today is held against yesterday up to the same time', () => {
   const all = [order('2026-12-25T18:29:59Z', 100), order('2026-12-25T18:30:00Z', 200), order('2026-12-25T12:59:00Z', 40), order('2026-12-25T14:00:00Z', 60)].map(O.shrink);
-  const r = O.range(all, 1, NOW);
+  const r = last(all, 1);
   assert.equal(r.now.all.sales, 200);
   assert.equal(r.before.all.sales, 40);
   assert.equal(r.bars.length, 24);
@@ -40,35 +41,77 @@ test('app orders are told apart, codes are grouped, no personal details are kept
   const c = order('2026-12-26T05:20:00Z', 300, { discountCodes: ['GSF-SPD-QEJRWAJTP9'], customAttributes: [{ key: 'utm_source', value: 'facebook' }] });
   const all = [a, b, c].map(O.shrink);
   assert.doesNotMatch(JSON.stringify(all), /1\.2\.3\.4|facebook|QEJR/);
-  const r = O.range(all, 7, NOW);
+  const r = last(all, 7);
   assert.deepEqual([r.now.app.orders, r.now.web.orders], [2, 1]);
-  assert.deepEqual(r.codes.all.map((x) => x.name).sort(), ['App first order', 'GSF-SPD one-time codes']);
-  assert.deepEqual(r.products.app, [{ id: 9, title: 'Moon lamp', n: 2, sales: 0 }]);
-  assert.equal(O.codeName('BUY2GET15%OFF'), 'BUY2GET15%OFF');
+  assert.deepEqual(r.codes.all.map((x) => x.name).sort(), ['App first order', 'Google Shopping price']);
+  assert.deepEqual(r.products.app, [{ id: 9, title: 'Moon lamp', n: 2, off: 0 }]);
+  assert.equal(O.codeName('BUY2GET15%OFF'), 'Buy 2, get 15% off');
   assert.equal(O.codeName('WELCOME10'), 'Other codes');
 });
-test('the first run reads everything, later runs only what changed; an error keeps the old numbers', async () => {
-  const real = globalThis.fetch, asked = [];
-  let fail = false;
+test('both spellings of the first order offer are one line, and the discount for paying online is not hidden', () => {
+  const at = '2026-12-26T05:00:00Z', on = { paymentGatewayNames: ['PayU'] };
+  const all = [
+    order(at, 879, { discountCodes: ['FIRSTORDER'], off: m(20) }), order(at, 704, { discountCodes: ['FIRST ORDER'], off: m(95), ...on }),
+    order(at, 524, { discountCodes: ['PrepaidDiscount'], off: m(75), ...on }), order(at, 489, { discountCodes: ['UPI'], off: m(110), ...on }), order(at, 64, { discountCodes: ['UPI'], off: m(35), ...on }),
+    order(at, 809, { discountCodes: ['GSF-SPD-QEJRWAJTP9'], off: m(89.54) }), // cash on delivery: nothing to split
+    order('2026-12-20T05:00:00Z', 814, { discountCodes: ['UPI'], off: m(85), ...on }), // no paid-online discount seen that day
+  ].map(O.shrink);
+  const c = Object.fromEntries(last(all, 7).codes.all.map((x) => [x.name, [x.n, x.off]]));
+  assert.deepEqual(c, { 'First order offer': [2, 40], 'Paid online': [3, 225], 'UPI code': [3, 155], 'Google Shopping price': [1, 90] });
+  assert.deepEqual(last([{ t: Date.parse(at), s: 5, g: 5, a: 0, c: ['FIRSTORDER', 'FIRST ORDER'], p: [] }], 1).codes.all.map((x) => x.name), ['First order offer']);
+});
+test('totals kept for older days give the same answer as the orders themselves', () => {
+  const list = Array.from({ length: 400 }, (_, i) => { const at = new Date(Date.parse('2025-03-01T00:10:00Z') + i * 5.37 * 3600e3).toISOString(), app = i % 9 === 0; return order(at, 300 + i, { ship: m(50), discountCodes: i % 3 ? ['PrepaidDiscount'] : ['UPI'], off: m(i % 3 ? 75 : 110), paymentGatewayNames: ['PayU'], ...(app ? { customAttributes: [{ key: 'utm_source', value: 'maxsmile_app' }] } : {}), ...(i % 11 === 0 ? { cur: m(0), cancelledAt: new Date(Date.parse(at) + 40 * 3600e3).toISOString() } : {}), lineItems: { nodes: [{ title: 'P' + (i % 7), quantity: 1 + (i % 2), product: { id: 'gid://shopify/Product/' + (i % 7) } }] } }); }).map(O.shrink);
+  const hist = { days: {}, backs: {}, titles: {} };
+  O.put(hist, list);
+  for (const [a, b] of [['2025-03-14', '2025-03-14'], ['2025-03-10', '2025-04-09'], ['2025-03-03', '2025-05-29'], ['2025-01-01', '2025-12-31']]) assert.deepEqual(O.range([], a, b, NOW, hist), O.range(list, a, b, NOW), a);
+  assert.deepEqual([O.range(list, '2025-03-14', '2025-03-14', NOW).by, O.range(list, '2025-03-03', '2025-05-29', NOW).by, O.range(list, '2025-01-01', '2025-12-31', NOW).bars.length], ['hour', 'week', 12]);
+  const two = O.range(list, '2025-03-10', '2025-04-09', NOW), sumOf = (k) => two.bars.reduce((x, y) => x + y.web[k] + y.app[k], 0);
+  assert.equal(sumOf('orders'), two.now.all.orders);
+});
+test('the first run reads everything in the background, later runs only what changed; an error keeps the old numbers', async () => {
+  const real = globalThis.fetch, asked = [], files = {};
+  O.pace.poll = 1; O.pace.page = 1;
+  let fail = false, id = 0;
+  const shop = [order('2025-07-02T05:00:00Z', 700), order('2025-11-20T05:00:00Z', 300), order('2026-12-01T05:00:00Z', 100), order('2026-12-26T05:00:00Z', 100, { lineItems: { nodes: [{ title: 'Lamp', quantity: 1, product: { id: 'gid://shopify/Product/4' } }] } })];
   globalThis.fetch = async (u, o) => {
     if (String(u).includes('access_token')) return new Response('{"access_token":"t"}');
-    const { variables: v } = JSON.parse(o.body); asked.push(v);
+    if (files[u] != null) return new Response(files[u]);
+    const { query, variables: v } = JSON.parse(o.body);
     if (fail) return new Response('{"errors":[{"message":"boom"}]}');
-    const nodes = v.s === 'CREATED_AT' ? [order(v.after ? '2026-12-01T05:00:00Z' : '2026-12-26T05:00:00Z', 100)] : [];
-    return new Response(JSON.stringify({ data: { orders: { pageInfo: { hasNextPage: v.s === 'CREATED_AT' && !v.after, endCursor: 'p2' }, nodes } } }));
+    if (query.includes('bulkOperationRunQuery')) {
+      const [from, to] = [.../created_at:[<>]=?'([^']+)'/g[Symbol.matchAll](v.q)].map((x) => Date.parse(x[1])), key = 'https://file/' + ++id;
+      asked.push('bulk');
+      files[key] = shop.filter((x) => Date.parse(x.createdAt) >= from && Date.parse(x.createdAt) < to).flatMap(({ lineItems, ...x }) => [x, ...lineItems.nodes.map((l) => ({ ...l, __parentId: x.id }))]).map((x) => JSON.stringify(x)).join('\n');
+      return new Response(JSON.stringify({ data: { bulkOperationRunQuery: { bulkOperation: { id: key }, userErrors: [] } } }));
+    }
+    if (query.includes('BulkOperation')) return new Response(JSON.stringify({ data: { node: { status: 'COMPLETED', url: files[v.id] ? v.id : null } } }));
+    if (query.includes('first:1,')) return new Response(JSON.stringify({ data: { orders: { nodes: [{ createdAt: shop[0].createdAt }] } } }));
+    asked.push('changes');
+    return new Response(JSON.stringify({ data: { orders: { pageInfo: { hasNextPage: false }, nodes: [] } } }));
   };
   try {
     assert.equal(O.overview(NOW).ranges[7], null);
     await O.refresh(NOW);
-    let o = O.overview(NOW);
+    let o = O.overview(NOW, { from: '2025-07-02', to: '2025-07-02' });
     assert.equal(o.reading, false); assert.equal(o.error, '');
     assert.equal(o.ranges[28].now.all.orders, 2);
+    assert.equal(o.ranges[28].products.all[0].title, 'Lamp');
+    assert.equal(o.asked.range, null, 'dates that are not in yet are never shown as low numbers');
+    await O.older();
+    o = O.overview(NOW, { from: '2025-07-02', to: '2025-07-02' });
+    assert.equal(o.oldDone, true); assert.equal(o.min, '2025-07-02');
+    assert.equal(o.asked.range.now.all.sales, 700); assert.equal(o.asked.range.before, null);
+    assert.equal(O.overview(NOW, { from: '2025-12-31', to: '2025-01-01' }).asked.range.now.all.orders, 2);
     const first = asked.length;
     await O.refresh(NOW + 60e3); assert.equal(asked.length, first);
     await O.refresh(NOW + 3600e3);
-    assert.deepEqual(asked.slice(first).map((v) => v.s), ['UPDATED_AT']);
-    fail = true; await O.refresh(NOW + 2 * 3600e3);
-    o = O.overview(NOW + 2 * 3600e3);
-    assert.match(o.error, /boom/); assert.equal(o.ranges[28].now.all.orders, 2);
+    assert.deepEqual(asked.slice(first), ['changes']);
+    // Months later the same orders have moved into the older totals, and nothing is counted twice.
+    await O.refresh(NOW + 200 * 864e5);
+    assert.equal(O.overview(NOW + 200 * 864e5, { from: '2025-07-01', to: '2026-12-31' }).asked.range.now.all.orders, 4);
+    fail = true; await O.refresh(NOW + 201 * 864e5);
+    o = O.overview(NOW + 201 * 864e5, { from: '2026-12-01', to: '2026-12-31' });
+    assert.match(o.error, /boom/); assert.equal(o.asked.range.now.all.orders, 2);
   } finally { globalThis.fetch = real; }
 });

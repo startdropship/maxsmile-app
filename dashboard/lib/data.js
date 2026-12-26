@@ -19,7 +19,7 @@ export function handover() {
   return { text: fs.readFileSync(f, 'utf8'), updated: fs.statSync(f).mtime.toISOString() };
 }
 export function handoverVersions() {
-  return fs.readdirSync(dir('handover', 'older')).filter((n) => n.endsWith('.md')).sort().reverse().slice(0, 50);
+  return fs.readdirSync(dir('handover', 'older')).filter((n) => n.endsWith('.md')).sort().reverse();
 }
 export function saveHandover(text, now = new Date()) {
   const d = dir('handover');
@@ -60,3 +60,7 @@ export const saveHealth = (h) => writeJson(path.join(dir(), 'health.json'), h);
 let odb = null;
 export function loadOrders() { return odb || (odb = { orders: {}, ...readJson(path.join(dir(), 'orders.json'), {}) }); }
 export function saveOrders(db) { odb = db; writeJson(path.join(dir(), 'orders.json'), db); }
+// Totals for each hour and day before that (lib/orders.js).
+let hdb = null;
+export function loadHistory() { return hdb || (hdb = { days: {}, backs: {}, titles: {}, ...readJson(path.join(dir(), 'history.json'), {}) }); }
+export function saveHistory(h) { hdb = h; writeJson(path.join(dir(), 'history.json'), h); }

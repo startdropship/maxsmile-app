@@ -1,31 +1,70 @@
 // Sales and orders for the Overview, read from Shopify's own orders and kept in small totals on the
 // host's disk. No name, phone, address or e-mail is asked for or kept.
 //
-// The sums follow Shopify's reports (checked against them, 23 Dec 2026):
+// The sums follow Shopify's reports (checked against them, 26 Dec 2026):
 //   sales     = order totals on the day they were placed, less what was cancelled or returned that day
 //   average   = goods after discounts, without GST and delivery, divided by orders
+//
+// Two stores: the last 120 days order by order (orders.json, so a late cancellation or return still
+// lands on its day), and everything older as totals for each hour and day (history.json).
+import { Readable } from 'node:stream';
+import readline from 'node:readline';
 import { admin } from './shop.js';
-import { loadOrders, saveOrders } from './data.js';
+import { loadOrders, saveOrders, loadHistory, saveHistory } from './data.js';
 
-const IST = 5.5 * 3600e3, DAY = 864e5, KEEP = 57;
+const IST = 5.5 * 3600e3, HOUR = 36e5, DAY = 864e5, KEEP = 120, STEP = 61;
 export const dayOf = (t) => new Date(+new Date(t) + IST).toISOString().slice(0, 10);
+export const startOf = (d) => Date.parse(d + 'T00:00:00+05:30');
 const dayStart = (t) => Math.floor((t + IST) / DAY) * DAY - IST;
+const iso = (t) => new Date(t).toISOString().slice(0, 19) + 'Z';
 const amt = (x) => Number((x && x.shopMoney && x.shopMoney.amount) || 0);
 const r2 = (n) => Math.round(n * 100) / 100;
 
-const Q = `query($q:String!,$after:String,$s:OrderSortKeys!,$rev:Boolean!){ orders(first:50, after:$after, query:$q, sortKey:$s, reverse:$rev){ pageInfo{ hasNextPage endCursor } nodes {
-  id createdAt updatedAt cancelledAt test discountCodes customAttributes { key value }
+const F = `id createdAt updatedAt cancelledAt test discountCodes paymentGatewayNames customAttributes { key value }
   tot: totalPriceSet { shopMoney { amount } } cur: currentTotalPriceSet { shopMoney { amount } }
-  ship: totalShippingPriceSet { shopMoney { amount } } tax: totalTaxSet { shopMoney { amount } }
-  refunds(first:10) { createdAt } lineItems(first:6) { nodes { title quantity product { id } } } } } }`;
+  ship: totalShippingPriceSet { shopMoney { amount } } tax: totalTaxSet { shopMoney { amount } } off: totalDiscountsSet { shopMoney { amount } }
+  refunds { createdAt }`;
+const Q = `query($q:String!,$after:String){ orders(first:50, after:$after, query:$q, sortKey:UPDATED_AT){ pageInfo{ hasNextPage endCursor } nodes { ${F} lineItems(first:6) { nodes { title quantity product { id } } } } } }`;
+const BULK = (q) => `{ orders(query:${JSON.stringify(q)}) { edges { node { ${F} lineItems { edges { node { title quantity product { id } } } } } } } }`;
 
-// Codes that shoppers know, and one name for each family of one-time codes.
+// ----- offers in plain words -----
+export const NOTES = {
+  'First order offer': 'The discount on a first order',
+  'Paid online': 'The discount for paying online, not cash on delivery',
+  'UPI code': 'The UPI code at checkout',
+  'Buy 2, get 15% off': '',
+  'Buy 4, pay for 3': '',
+  'Google Shopping price': 'A lower price Google showed in its ads. The Simprosys app makes a one-hour code for each shopper',
+  'App first order': 'The first order discount inside the app',
+  'Codes for one shopper': 'One-time codes sent to a single person',
+};
+// One plain name for each offer, however checkout wrote it down.
 export function codeName(c) {
   const k = String(c || '').trim();
   if (/^APP50/i.test(k)) return 'App first order';
+  if (/^first ?order$/i.test(k)) return 'First order offer';
+  if (/^prepaid ?discount$/i.test(k)) return 'Paid online';
+  if (/^upi$/i.test(k)) return 'UPI code';
+  if (/^buy ?2 ?get ?15/i.test(k)) return 'Buy 2, get 15% off';
+  if (/^buy ?3 ?get ?(4|1)/i.test(k)) return 'Buy 4, pay for 3';
+  if (/^GSF-/i.test(k)) return 'Google Shopping price';
   if (/^(WELCOME10|COMEBACK10)$/i.test(k)) return 'Other codes';
-  const one = /^([A-Z]{2,6}(?:-[A-Z]{2,6})?)-[A-Z0-9]{6,}$/i.exec(k);
-  return one ? `${one[1].toUpperCase()} one-time codes` : k.slice(0, 30);
+  if (/^MS\d{4,}$/i.test(k) || /^[A-Z]{2,6}(?:-[A-Z]{2,6})?-(?=[A-Z0-9]*\d)[A-Z0-9]{6,}$/i.test(k)) return 'Codes for one shopper';
+  return k.slice(0, 30);
+}
+// Checkout writes only one name on an order, even when the discount for paying online was added on
+// top (₹95 = ₹20 first order + ₹75 paid online). On the days that discount ran, its own amount is
+// known from orders that had nothing else, so it is taken out and shown on its own line.
+export function offersOf(orders) {
+  const seen = {}, usual = {};
+  for (const o of orders) for (const c of o.c) if (Array.isArray(c) && c[0] === 'Paid online' && c[1] > 0) { const m = seen[dayOf(o.t)] = seen[dayOf(o.t)] || {}; m[c[1]] = (m[c[1]] || 0) + 1; }
+  for (const d in seen) usual[d] = Number(Object.entries(seen[d]).sort((a, b) => b[1] - a[1])[0][0]);
+  return (o) => {
+    const list = o.c.map((c) => (Array.isArray(c) ? c : [codeName(c), 0]));
+    const p = usual[dayOf(o.t)];
+    if (o.o && p && list.length === 1 && list[0][0] !== 'Paid online' && list[0][1] > p) return [[list[0][0], r2(list[0][1] - p)], ['Paid online', p]];
+    return list;
+  };
 }
 // The app marks its orders with utm_source; its first-order codes start with APP50.
 export function fromApp(o) {
@@ -33,110 +72,215 @@ export function fromApp(o) {
   return (!!src && src.value === 'maxsmile_app') || (o.discountCodes || []).some((c) => /^APP50/i.test(c));
 }
 export function shrink(o) {
-  const tot = amt(o.tot), back = r2(tot - amt(o.cur));
+  const tot = amt(o.tot), back = r2(tot - amt(o.cur)), off = amt(o.off);
   const at = o.cancelledAt || (o.refunds && o.refunds.length ? o.refunds[o.refunds.length - 1].createdAt : null) || o.updatedAt;
+  const names = [...new Set((o.discountCodes || []).map(codeName))];
   return {
     t: Date.parse(o.createdAt), s: tot, g: r2(tot - amt(o.ship) - amt(o.tax)), a: fromApp(o) ? 1 : 0,
+    ...((o.paymentGatewayNames || []).some((g) => !/cash|cod|manual/i.test(g)) ? { o: 1 } : {}),
     ...(back > 0 ? { b: back, bt: Date.parse(at) } : {}),
-    c: [...new Set((o.discountCodes || []).map(codeName))],
-    p: ((o.lineItems && o.lineItems.nodes) || []).filter((l) => l.product).map((l) => [Number(l.product.id.split('/').pop()), l.quantity, l.title.slice(0, 90)]),
+    c: names.map((n) => [n, r2(off / names.length)]),
+    p: ((o.lineItems && o.lineItems.nodes) || []).filter((l) => l.product).slice(0, 6).map((l) => [Number(l.product.id.split('/').pop()), l.quantity, l.title.slice(0, 90)]),
   };
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-async function page(vars) {
+export const pace = { page: 2500, poll: 3000 };
+async function patient(f) {
   for (let i = 0; ; i++) {
-    try { return (await admin(Q, vars)).orders; } catch (e) {
+    try { return await f(); } catch (e) {
       if (i >= 6 || !/throttled/i.test(e.message)) throw e;
-      await wait(2500);
+      await wait(pace.page);
     }
   }
 }
+// Shopify prepares a long read as one file: far fewer calls than page by page. It only reads.
+async function bulk(from, to, keepOp) {
+  let id = keepOp && keepOp.get();
+  if (!id) {
+    const d = await patient(() => admin('mutation($q:String!){ bulkOperationRunQuery(query:$q){ bulkOperation { id } userErrors { message } } }', { q: BULK(`created_at:>='${iso(from)}' AND created_at:<'${iso(to)}'`) }));
+    const r = d.bulkOperationRunQuery;
+    if (!r.bulkOperation) throw new Error('Shopify could not start reading older orders: ' + r.userErrors.map((e) => e.message).join('; '));
+    id = r.bulkOperation.id;
+    if (keepOp) keepOp.set(id);
+  }
+  for (let i = 0; ; i++) {
+    const n = (await patient(() => admin('query($id:ID!){ node(id:$id){ ... on BulkOperation { status errorCode objectCount url } } }', { id }))).node;
+    if (n && n.status === 'COMPLETED') { if (keepOp) keepOp.set(''); return n.url ? lines(n.url) : []; }
+    if (!n || /FAILED|CANCEL|EXPIRED/.test(n.status) || i > 1200) { if (keepOp) keepOp.set(''); throw new Error(`Shopify stopped reading older orders (${(n && (n.errorCode || n.status)) || 'gone'}).`); }
+    await wait(pace.poll);
+  }
+}
+async function lines(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`Shopify's file of older orders did not open (${r.status}).`);
+  const orders = new Map(), items = [];
+  for await (const l of readline.createInterface({ input: Readable.fromWeb(r.body), crlfDelay: Infinity })) {
+    if (!l) continue;
+    const x = JSON.parse(l);
+    if (x.__parentId) items.push(x); else orders.set(x.id, { ...x, lineItems: { nodes: [] } });
+  }
+  for (const i of items) { const o = orders.get(i.__parentId); if (o) o.lineItems.nodes.push(i); }
+  return [...orders.values()].filter((o) => !o.test).map((o) => [o.id.split('/').pop(), shrink(o)]);
+}
 
-let job = null;
-export const state = { error: '' };
-// First run: newest orders first, back to 57 days. Later runs: only what changed since the last one.
+let job = null, oldJob = null, again = 0;
+export const state = { error: '', old: '' };
 export function refresh(now = Date.now(), minAge = 4 * 60e3) {
   if (job) return job;
-  const db = loadOrders();
-  if (db.done && now - db.synced < minAge) return Promise.resolve();
+  const db = loadOrders(), ok = db.v === 2 && db.done;
+  if (ok && now - db.synced < minAge) { older(); return Promise.resolve(); }
   job = (async () => {
-    const start = now, floor = dayStart(now) - (KEEP - 1) * DAY;
-    const iso = (t) => new Date(t).toISOString().slice(0, 19) + 'Z';
-    if (!db.done) {
+    const floor = dayStart(now) - (KEEP - 1) * DAY;
+    if (!ok) { // first run, or the older kind of file
+      const list = await bulk(floor, now + 60e3);
+      saveOrders({ v: 2, orders: Object.fromEntries(list), synced: now, done: true, from: floor });
+      const hist = loadHistory();
+      if (!hist.to) { hist.to = floor; hist.from = floor; saveHistory(hist); }
+    } else { // what was placed, cancelled or returned since the last time
       let after = null;
-      const q = `created_at:>='${iso(floor)}'` + (db.from ? ` AND created_at:<='${iso(db.from)}'` : '');
+      const since = db.synced - 15 * 60e3, base = loadHistory().to || db.from;
       for (;;) {
-        const o = await page({ q, after, s: 'CREATED_AT', rev: true });
-        for (const n of o.nodes) if (!n.test) { const k = n.id.split('/').pop(); db.orders[k] = shrink(n); db.from = Math.min(db.from || Infinity, db.orders[k].t); }
-        if (!db.first) db.first = start;
+        const o = (await patient(() => admin(Q, { q: `updated_at:>='${iso(since)}'`, after }))).orders;
+        for (const n of o.nodes) if (!n.test && Date.parse(n.createdAt) >= base) db.orders[n.id.split('/').pop()] = shrink(n);
         if (!o.pageInfo.hasNextPage) break;
         after = o.pageInfo.endCursor;
-        db.synced = db.synced || start;
-        saveOrders(db);
       }
-      db.done = true; db.from = floor;
+      fold(db, floor);
+      db.from = floor; db.synced = now;
+      saveOrders(db);
     }
-    // What was placed, cancelled or returned meanwhile.
-    let after = null;
-    const since = (db.synced || start) - 15 * 60e3;
-    for (;;) {
-      const o = await page({ q: `updated_at:>='${iso(since)}'`, after, s: 'UPDATED_AT', rev: false });
-      for (const n of o.nodes) if (!n.test && Date.parse(n.createdAt) >= floor) db.orders[n.id.split('/').pop()] = shrink(n);
-      if (!o.pageInfo.hasNextPage) break;
-      after = o.pageInfo.endCursor;
-    }
-    for (const k of Object.keys(db.orders)) if (db.orders[k].t < floor) delete db.orders[k];
-    db.synced = start;
-    saveOrders(db);
     state.error = '';
-  })().catch((e) => { state.error = e.message; }).finally(() => { job = null; });
+  })().catch((e) => { state.error = e.message; }).finally(() => { job = null; if (!state.error) older(); });
   return job;
 }
 export const busy = () => !!job;
 
-const zero = () => ({ orders: 0, sales: 0, goods: 0 });
-function add(x, o, from, to) {
-  if (o.t >= from && o.t < to) { x.orders++; x.sales += o.s; x.goods += o.g; }
-  if (o.b && o.bt >= from && o.bt < to) x.sales -= o.b;
+// Orders that leave the 120 days become part of the totals for their day.
+function fold(db, floor) {
+  const hist = loadHistory();
+  if (!hist.to || floor <= hist.to) return;
+  const go = Object.values(db.orders).filter((o) => o.t < floor);
+  put(hist, go.filter((o) => o.t >= hist.to));
+  hist.to = floor;
+  saveHistory(hist);
+  for (const k of Object.keys(db.orders)) if (db.orders[k].t < floor) delete db.orders[k];
 }
-const tidy = (x) => ({ orders: x.orders, sales: Math.round(x.sales), average: x.orders ? Math.round(x.goods / x.orders) : 0 });
-const top = (m, n) => [...m.values()].sort((a, b) => b.n - a.n || b.sales - a.sales).slice(0, n);
+export function put(hist, list) {
+  const offers = offersOf(list);
+  for (const o of list) {
+    const d = dayOf(o.t), h = Math.floor((o.t - startOf(d)) / HOUR), x = hist.days[d] = hist.days[d] || { h: {}, c: {}, p: {} };
+    const k = h + (o.a ? 'a' : ''), c = x.h[k] = x.h[k] || [0, 0, 0];
+    c[0]++; c[1] = r2(c[1] + o.s); c[2] = r2(c[2] + o.g);
+    if (o.b) { const bk = Math.floor(o.bt / HOUR) + (o.a ? 'a' : ''); hist.backs[bk] = r2((hist.backs[bk] || 0) + o.b); }
+    for (const side of o.a ? ['c', 'ca'] : ['c']) for (const [n, off] of offers(o)) { const e = (x[side] = x[side] || {})[n] = x[side][n] || [0, 0]; e[0]++; e[1] = r2(e[1] + off); }
+    for (const side of o.a ? ['p', 'pa'] : ['p']) for (const [id, q, title] of o.p) { (x[side] = x[side] || {})[id] = (x[side][id] || 0) + q; hist.titles[id] = title; }
+  }
+}
+// Everything before the 120 days, two months at a time, newest first, in the background. Stops at the store's first order.
+export function older() {
+  if (oldJob) return oldJob;
+  const hist = loadHistory();
+  if (!hist.to || hist.done || Date.now() < again) return Promise.resolve();
+  oldJob = (async () => {
+    if (!hist.first) {
+      const n = (await patient(() => admin('{ orders(first:1, sortKey:CREATED_AT){ nodes { createdAt } } }'))).orders.nodes[0];
+      hist.first = n ? dayStart(Date.parse(n.createdAt)) : hist.to;
+      saveHistory(hist);
+    }
+    while (hist.from > hist.first) {
+      const from = Math.max(hist.first, hist.from - STEP * DAY);
+      const list = await bulk(from, hist.from, { get: () => hist.op || '', set: (v) => { hist.op = v; saveHistory(hist); } });
+      put(hist, list.map((x) => x[1]));
+      hist.from = from;
+      saveHistory(hist);
+    }
+    hist.done = true; saveHistory(hist); state.old = '';
+  })().catch((e) => { state.old = e.message; again = Date.now() + 60e3; }).finally(() => { oldJob = null; });
+  return oldJob;
+}
 
-// One range: `days` days up to now, beside the same days (up to the same time of day) just before.
-export function range(all, days, now) {
-  const from = dayStart(now) - (days - 1) * DAY, back = days * DAY;
-  const mk = () => ({ app: zero(), web: zero() });
-  const cur = mk(), prev = mk(), series = Array.from({ length: days }, (_, i) => ({ d: dayOf(from + i * DAY), ...mk() }));
-  const hours = days === 1 ? Array.from({ length: 24 }, (_, i) => ({ h: i, ...mk() })) : null;
+const zero = () => ({ orders: 0, sales: 0, goods: 0 });
+const tidy = (x) => ({ orders: x.orders, sales: Math.round(x.sales), average: x.orders ? Math.round(x.goods / x.orders) : 0 });
+const slim = (x) => ({ orders: x.orders, sales: Math.round(x.sales) });
+const sum = (x) => ({ orders: x.app.orders + x.web.orders, sales: x.app.sales + x.web.sales, goods: x.app.goods + x.web.goods });
+const top = (m, n) => [...m.values()].sort((a, b) => b.n - a.n || b.off - a.off || String(a.id || a.name).localeCompare(String(b.id || b.name))).slice(0, n);
+const EMPTY = { days: {}, backs: {}, titles: {} };
+
+// One range of whole days in India, `first` to `last`. If it reaches today it stops at `now`, and the days
+// before are counted up to the same time of day.
+export function range(all, first, last, now, hist = EMPTY) {
+  const from = startOf(first), days = Math.round((startOf(last) - from) / DAY) + 1, back = days * DAY;
+  const to = Math.min(from + back, now + 1), mk = () => ({ app: zero(), web: zero() });
+  const cur = mk(), prev = mk();
+  const by = days === 1 ? 'hour' : days <= 62 ? 'day' : days <= 190 ? 'week' : 'month';
+  const bars = [], slot = new Map();
+  if (by === 'hour') for (let h = 0; h < 24; h++) bars.push({ h, ...mk() });
+  else for (let i = 0; i < days; i++) {
+    const d = dayOf(from + i * DAY), lastBar = bars[bars.length - 1];
+    if (by === 'day' || !lastBar || (by === 'week' ? i % 7 === 0 : d.slice(0, 7) !== lastBar.d.slice(0, 7))) bars.push({ d, e: d, ...mk() });
+    bars[bars.length - 1].e = d; slot.set(d, bars[bars.length - 1]);
+  }
+  const cell = (t) => (by === 'hour' ? bars[Math.floor((t - from) / HOUR)] : slot.get(dayOf(t)));
+  const plus = (t, w, n, s, g) => {
+    if (t >= from && t < to) for (const x of [cur, cell(t)]) { x[w].orders += n; x[w].sales += s; x[w].goods += g; }
+    else if (t >= from - back && t < to - back) { prev[w].orders += n; prev[w].sales += s; prev[w].goods += g; }
+  };
   const codes = { app: new Map(), all: new Map() }, prods = { app: new Map(), all: new Map() };
+  const code = (s, n, c, off) => { const e = codes[s].get(n) || { name: n, note: NOTES[n] || '', n: 0, off: 0 }; e.n += c; e.off += off; codes[s].set(n, e); };
+  const prod = (s, id, q, title) => { const e = prods[s].get(id) || { id, title, n: 0, off: 0 }; e.n += q; prods[s].set(id, e); };
+  const offers = offersOf(all);
   for (const o of all) {
     const w = o.a ? 'app' : 'web';
-    add(cur[w], o, from, now + 1); add(prev[w], o, from - back, now - back + 1);
-    for (const t of [o.t, o.b ? o.bt : null]) if (t >= from && t <= now) {
-      const d = Math.floor((t - from) / DAY);
-      const cells = [series[d], hours && hours[Math.floor((t - from) / 36e5)]].filter(Boolean);
-      for (const c of cells) if (t === o.t) { c[w].orders++; c[w].sales += o.s; } else c[w].sales -= o.b;
-    }
-    if (o.t < from || o.t > now) continue;
-    for (const s of o.a ? ['app', 'all'] : ['all']) {
-      for (const c of o.c) { const e = codes[s].get(c) || { name: c, n: 0, sales: 0 }; e.n++; e.sales += o.s; codes[s].set(c, e); }
-      for (const [id, q, title] of o.p) { const e = prods[s].get(id) || { id, title, n: 0, sales: 0 }; e.n += q; prods[s].set(id, e); }
+    plus(o.t, w, 1, o.s, o.g);
+    if (o.b) plus(o.bt, w, 0, -o.b, 0);
+    if (o.t < from || o.t >= to) continue;
+    for (const s of o.a ? ['app', 'all'] : ['all']) { for (const [n, off] of offers(o)) code(s, n, 1, off); for (const [id, q, title] of o.p) prod(s, id, q, title); }
+  }
+  for (let t = from - back; t < to; t += DAY) {
+    const x = hist.days[dayOf(t)];
+    if (!x) continue;
+    for (const [k, [n, s, g]] of Object.entries(x.h)) plus(t + parseInt(k, 10) * HOUR, k.endsWith('a') ? 'app' : 'web', n, s, g);
+    if (t < from) continue;
+    for (const [s, c, p] of [['all', x.c, x.p], ['app', x.ca, x.pa]]) {
+      for (const [n, [q, off]] of Object.entries(c || {})) code(s, n, q, off);
+      for (const [id, q] of Object.entries(p || {})) prod(s, Number(id), q, hist.titles[id]);
     }
   }
-  const slim = (x) => ({ orders: x.orders, sales: Math.round(x.sales) });
+  for (const [k, b] of Object.entries(hist.backs)) plus(parseInt(k, 10) * HOUR, k.endsWith('a') ? 'app' : 'web', 0, -b, 0);
+  const offs = (m) => top(m, 6).map((x) => ({ ...x, off: Math.round(x.off) }));
   return {
+    from: first, to: last, days, by,
     now: { app: tidy(cur.app), web: tidy(cur.web), all: tidy(sum(cur)) }, before: { app: tidy(prev.app), web: tidy(prev.web), all: tidy(sum(prev)) },
-    bars: (hours ? hours.map((x) => ({ h: x.h, app: slim(x.app), web: slim(x.web) })) : series.map((x) => ({ d: x.d, app: slim(x.app), web: slim(x.web) }))),
-    codes: { app: top(codes.app, 5), all: top(codes.all, 5) }, products: { app: top(prods.app, 5), all: top(prods.all, 5) },
+    bars: bars.map(({ h, d, e, app, web }) => (d ? { d, ...(e !== d ? { e } : {}), app: slim(app), web: slim(web) } : { h, app: slim(app), web: slim(web) })),
+    codes: { app: offs(codes.app), all: offs(codes.all) }, products: { app: top(prods.app, 5), all: top(prods.all, 5) },
   };
 }
-const sum = (x) => ({ orders: x.app.orders + x.web.orders, sales: x.app.sales + x.web.sales, goods: x.app.goods + x.web.goods });
 
-export function overview(now = Date.now()) {
-  const db = loadOrders(), all = Object.values(db.orders);
-  const need = (days) => dayStart(now) - (2 * days - 1) * DAY;
+export const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && !isNaN(startOf(d)) && dayOf(startOf(d)) === d;
+// The three quick ranges, and any range the calendar asks for.
+export function overview(now = Date.now(), ask = null) {
+  const db = loadOrders(), hist = loadHistory(), all = Object.values(db.orders), today = dayOf(now);
+  const covered = db.done ? (hist.to ? hist.from : db.from) : Infinity;
+  const make = (first, last) => {
+    const from = startOf(first), len = startOf(last) - from + DAY;
+    if (from < covered) return null;
+    const r = range(all, first, last, now, db.v === 2 ? hist : EMPTY);
+    if (from - len < Math.max(covered, hist.first || 0)) r.before = null; // nothing whole to compare with
+    return r;
+  };
   const ranges = {};
-  for (const d of [1, 7, 28]) ranges[d] = db.done || (db.from && db.from <= need(d)) ? range(all, d, now) : null;
-  return { ranges, synced: db.synced || 0, reading: !db.done, error: state.error, appEver: all.some((o) => o.a) };
+  for (const d of [1, 7, 28]) ranges[d] = make(dayOf(dayStart(now) - (d - 1) * DAY), today);
+  const min = hist.first || (isFinite(covered) ? covered : 0);
+  let asked = null;
+  if (ask && isDay(ask.from) && isDay(ask.to)) {
+    let [a, b] = [ask.from, ask.to].sort();
+    if (b > today) b = today;
+    if (min && startOf(a) < min) a = dayOf(min);
+    asked = a <= b ? { from: a, to: b, range: make(a, b) } : { from: ask.from, to: ask.to, range: null, none: true };
+  }
+  return {
+    ranges, asked, today, min: min ? dayOf(min) : '', back: isFinite(covered) ? dayOf(covered) : '', oldDone: !!hist.done, oldError: state.old,
+    synced: db.synced || 0, reading: !db.done, error: state.error, appEver: all.some((o) => o.a),
+  };
 }

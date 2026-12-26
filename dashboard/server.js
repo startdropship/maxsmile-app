@@ -116,11 +116,13 @@ const routes = {
       choices: R.CHOICES,
     };
   },
-  // Sales and orders. The first time, Shopify is read back 57 days in the background; the screen asks again until it is done.
-  async 'GET /api/overview'() {
+  // Sales and orders, for the quick ranges and for ?from=&to= from the calendar. The first time, Shopify is
+  // read back to the store's first order in the background; the screen asks again until it has what it needs.
+  async 'GET /api/overview'(req) {
     await Promise.race([orders.refresh(), sleep(7000)]);
-    const o = orders.overview();
-    const lists = Object.values(o.ranges).filter(Boolean).flatMap((r) => [...r.products.app, ...r.products.all]);
+    const q = new URL(req.url, 'http://x').searchParams;
+    const o = orders.overview(Date.now(), q.has('from') ? { from: q.get('from'), to: q.get('to') || q.get('from') } : null);
+    const lists = [...Object.values(o.ranges), o.asked && o.asked.range].filter(Boolean).flatMap((r) => [...r.products.app, ...r.products.all]);
     const ph = await shop.productPhotos(lists.map((x) => x.id)).catch(() => ({}));
     for (const x of lists) Object.assign(x, ph[x.id] || {});
     return { ...o, busy: orders.busy(), errors: data.appErrors() };
@@ -241,7 +243,7 @@ function route(method, p) {
   return null;
 }
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' };
 
 export async function handle(req, res) {
   const u = new URL(req.url, 'http://x');

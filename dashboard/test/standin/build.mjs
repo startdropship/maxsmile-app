@@ -8,7 +8,7 @@ const here = path.dirname(new URL(import.meta.url).pathname);
 const out = path.resolve(process.argv[2]);
 const real = process.argv.includes('--real');
 fs.mkdirSync(out, { recursive: true });
-for (const f of ['app.css', 'kit.js', 'editor.js', 'overview.js', 'app.js', 'f', 'i']) fs.cpSync(path.join(here, '../../public', f), path.join(out, f), { recursive: true });
+for (const f of ['app.css', 'kit.js', 'editor.js', 'calendar.js', 'overview.js', 'app.js', 'f', 'i']) fs.cpSync(path.join(here, '../../public', f), path.join(out, f), { recursive: true });
 execFileSync(process.execPath, [path.join(here, '../../phone-src/build.mjs'), path.join(out, 'phone'), ...(real ? [] : ['--standin'])]);
 if (real) {
   fs.cpSync(path.join(here, '../../../design/img'), path.join(out, 'phone/img'), { recursive: true });

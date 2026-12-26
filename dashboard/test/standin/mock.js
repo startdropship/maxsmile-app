@@ -51,14 +51,19 @@
     if (m === 'GET /api/me') return R({ signedIn: true, passwordSet: true });
     if (m === 'GET /api/state') return R({ ...db, banners: [...db.banners].sort((a, c) => a.sort_order - c.sort_order).map((x) => ({ ...x, refs: refs(x) })) });
     if (m === 'GET /api/overview') {
-      const app = new URLSearchParams(location.search).has('app'), rnd = (i) => ((i * 7919 + 13) % 97) / 97, D0 = Date.now();
-      const rng = (days) => {
-        const bars = Array.from({ length: days === 1 ? 24 : days }, (_, i) => { const w = days === 1 ? (i < 19 ? Math.round(rnd(i) * 3) : 0) : 38 + Math.round(rnd(i) * 22), a = app ? Math.round(w * 0.2) : 0; return { ...(days === 1 ? { h: i } : { d: new Date(D0 - (days - 1 - i) * 864e5).toISOString().slice(0, 10) }), app: { orders: a, sales: a * 640 }, web: { orders: w, sales: w * 741 } }; });
+      const sp = new URLSearchParams(location.search), app = sp.has('app'), rnd = (i) => ((i * 7919 + 13) % 97) / 97, D0 = Date.now(), DAY = 864e5;
+      const today = new Date(D0 + 5.5 * 36e5).toISOString().slice(0, 10), plus = (d, k) => new Date(Date.parse(d) + k * DAY).toISOString().slice(0, 10);
+      const rng = (from, to) => {
+        const days = Math.round((Date.parse(to) - Date.parse(from)) / DAY) + 1, by = days === 1 ? 'hour' : days <= 62 ? 'day' : days <= 190 ? 'week' : 'month', bars = [];
+        const one = (i) => { const w = by === 'hour' ? (i < 19 || to < today ? Math.round(rnd(i) * 3) : 0) : 38 + Math.round(rnd(i) * 22), a = app ? Math.round(w * 0.2) : 0; return { app: { orders: a, sales: a * 640 }, web: { orders: w, sales: w * 741 } }; };
+        if (by === 'hour') for (let h = 0; h < 24; h++) bars.push({ h, ...one(h) });
+        else for (let i = 0; i < days; i++) { const d = plus(from, i), l = bars[bars.length - 1], x = one(i); if (by === 'day' || !l || (by === 'week' ? i % 7 === 0 : d.slice(0, 7) !== l.d.slice(0, 7))) bars.push({ d, ...x }); else { l.e = d; for (const k of ['app', 'web']) { l[k].orders += x[k].orders; l[k].sales += x[k].sales; } } }
         const t = (k) => bars.reduce((x, b) => ({ orders: x.orders + b[k].orders, sales: x.sales + b[k].sales }), { orders: 0, sales: 0 }), A = { ...t('app'), average: 598 }, W = { ...t('web'), average: 621 }, all = { orders: A.orders + W.orders, sales: A.sales + W.sales, average: 618 };
-        const codes = [['BUY2GET15%OFF', 41], ['FIRSTORDER', 33], ['PrepaidDiscount', 21], ['UPI', 12], ['GSF-SPD one-time codes', 6]].map(([name, n]) => ({ name, n: Math.max(1, Math.round((n * days) / 7)) })), products = prods.slice(0, 5).map((p, i) => ({ id: i, title: p.title, img: p.images[0].url, n: 5 + (5 - i) * days }));
-        return { now: { app: A, web: W, all }, before: { app: A, web: W, all: { ...all, sales: all.sales * (days === 7 ? 0.89 : 1.07) } }, bars, codes: { app: app ? codes.slice(0, 2) : [], all: codes }, products: { app: app ? products.slice(1, 4) : [], all: products } };
+        const codes = [['Paid online', 61, 75, 'The discount for paying online, not cash on delivery'], ['First order offer', 58, 20, 'The discount on a first order'], ['Google Shopping price', 33, 71, 'A lower price Google showed in its ads. The Simprosys app makes a one-hour code for each shopper'], ['UPI code', 17, 35, 'The UPI code at checkout'], ['Buy 2, get 15% off', 9, 212, ''], ['Buy 4, pay for 3', 2, 780, '']].map(([name, n, off, note]) => { const c = Math.max(1, Math.round((n * days) / 7)); return { name, note, n: c, off: c * off }; }), products = prods.slice(0, 5).map((p, i) => ({ id: i, title: p.title, img: p.images[0].url, n: 5 + (5 - i) * days }));
+        return { from, to, days, by, now: { app: A, web: W, all }, before: from < '2023-08-01' ? null : { app: A, web: W, all: { ...all, sales: all.sales * (days === 7 ? 0.89 : 1.07) } }, bars, codes: { app: app ? codes.slice(0, 2) : [], all: codes }, products: { app: app ? products.slice(1, 4) : [], all: products } };
       };
-      return R({ ranges: { 1: rng(1), 7: rng(7), 28: rng(28) }, synced: D0 - 12e4, reading: false, busy: false, error: '', appEver: app, errors: {} });
+      const min = '2023-04-18', late = sp.has('late'), ask = q.get('from') ? { from: q.get('from') < min ? min : q.get('from'), to: q.get('to') } : null;
+      return R({ ranges: { 1: rng(today, today), 7: rng(plus(today, -6), today), 28: rng(plus(today, -27), today) }, asked: ask && { ...ask, range: late ? null : rng(ask.from, ask.to) }, today, min, back: late ? '2025-08-30' : min, oldDone: !late, synced: D0 - 12e4, reading: false, busy: false, error: '', appEver: app, errors: {} });
     }
     if (m === 'GET /api/products') { const hd = q.get('handle'), s = (q.get('q') || '').toLowerCase(); return R({ products: hd ? prods.filter((p) => p.handle === hd) : prods.filter((p) => p.title.toLowerCase().includes(s)) }); }
     if (m === 'POST /api/upload') { const id = `gid://shopify/MediaImage/${n++}`; pics[id] = `data:${b.type};base64,${b.data}`; return R({ id, url: '' }); }
