@@ -227,7 +227,7 @@ function row({ id, name, sub, imgs = [], grip, eye, tag, wide, off }) {
   return h('li', { class: `it${U.sel === id ? ' on' : ''}${off ? ' off' : ''}`, 'data-id': id },
     grip ? h('span', { class: 'grip', title: 'Drag to move' }, icon('grip')) : h('span', { class: 'nogrip' }),
     h('button', { type: 'button', class: 'go', onclick: () => pick(id) },
-      h('span', { class: wide ? 'th wide' : 'th' }, imgs.length ? imgs.slice(0, wide ? 1 : 3).map((s) => pic(s)) : h('span', { class: 'gl' }, GLYPH[id] || icon(id === 's:wide' ? 'truck' : wide ? 'phone' : 'list', 18))),
+      h('span', { class: wide ? 'th wide' : 'th' }, imgs.length ? pic(imgs[0]) : h('span', { class: 'gl' }, GLYPH[id] || icon(id === 's:wide' ? 'truck' : wide ? 'phone' : 'list', 18))),
       h('span', { class: 'nm' }, h('b', {}, name), sub && h('small', {}, sub)), tag && h('em', {}, tag)),
     eye && iconBtn(eye.on ? 'eye' : 'off', eye.on ? `Hide ${name}` : `Show ${name}`, () => { eye.set(!eye.on); touch(true); }, eye.on ? '' : 'dim'));
 }
@@ -254,7 +254,7 @@ function drawList() {
     const auto = D.settings.own_banners_only && D.banners.some((b) => b.live) ? [] : U.blocks.filter((x) => x.bn && !x.own);
     const mine = h('ul', {}, D.banners.map((b) => row({ id: 'b:' + b.id, name: b.f.title || 'Picture banner', sub: bannerState(b), imgs: b.img ? [b.img] : [], wide: true, grip: D.banners.length > 1, off: !b.live, eye: { on: b.live, set: (v) => { b.live = v; } } })));
     sortable(mine, (ids) => { D.banners = ids.map((i) => D.banners.find((b) => 'b:' + b.id === i)); touch(true); });
-    const free = h('ul', {}, D.order.map((x) => { const b = blk('s:' + x.key); return row({ id: 's:' + x.key, name: partName(x.key), sub: !x.show ? 'Hidden' : b && b.empty ? (x.key === 'mega' ? 'Appears during a sale' : 'Not showing right now') : '', imgs: b ? b.imgs : [], grip: true, off: !x.show || (b && b.empty), eye: { on: x.show, set: (v) => { x.show = v; } } }); }));
+    const free = h('ul', {}, D.order.map((x) => { const b = blk('s:' + x.key); return row({ id: 's:' + x.key, name: partName(x.key), sub: !x.show ? 'Hidden' : b && b.empty ? (x.key === 'mega' ? 'Appears during a sale' : (U.theme.n ? `Not on the ${U.theme.n} tab` : 'Not showing right now')) : '', imgs: b ? b.imgs : [], grip: true, off: !x.show || (b && b.empty), eye: { on: x.show, set: (v) => { x.show = v; } } }); }));
     sortable(free, (ids) => { D.order = ids.map((i) => D.order.find((x) => 's:' + x.key === i)); touch(true); });
     const rowsShown = ['row:0', 'row:1'].map(blk);
     box.replaceChildren(...[
@@ -310,6 +310,7 @@ function panel() {
   if (id.startsWith('s:')) return partPanel(id.slice(2));
   return ['What do you want to change?',
     say('Tap a banner, a row or a picture on the phone. Its settings open here.'),
+    U.auto && U.auto !== 'default' && U.theme.t === U.auto && say(`Shoppers now land on the ${U.autoN} tab. For the everyday page, tap “All” on the phone.`),
     say('You see every change on the phone first. Shoppers see it only after you press ', h('b', {}, 'Put live'), '.'),
     h('div', { class: 'quick' },
       btn('Add a banner', addBanner, '', 'plus'),

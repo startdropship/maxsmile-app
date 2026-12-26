@@ -15,6 +15,8 @@
     collections: cols, categories: cats, payNames: [], controlSaved: false,
     choices: { theme_override: ['Auto (follow the calendar)', 'Everyday (plain MaxSmile look)', ...T, ...W], link_theme: [...T, ...W, ...C, 'Mega Deals'], show_on: ['All themes', 'Everyday (plain MaxSmile look)', ...T, ...W, ...C], festival: T, app_icon: ['Same as the theme', 'Plain MaxSmile icon', 'Christmas', 'Diwali'], section: [] },
   };
+  // Buttons that tap the phone, for test tools that cannot reach inside it.
+  addEventListener('load', () => { if (location.search !== '?tap') return; const bar = document.createElement('div'); bar.style.cssText = 'position:fixed;left:330px;bottom:4px;z-index:99;opacity:.02'; for (const [t, q] of [['T banner', '[data-bk="bn:0"]'], ['T all tab', '[data-htab="default"]'], ['T row', '[data-bk="row:0"]'], ['T strip', '[data-bk="strip"]']]) { const b = document.createElement('button'); b.textContent = t; b.onclick = () => document.querySelector('iframe').contentDocument.querySelector(q).click(); bar.append(b); } document.body.append(bar); });
   const pics = {}, log = (window.__saved = []);
   window.fetch = async (u, o = {}) => {
     u = String(u); if (!u.startsWith('/api/')) return F(u, o);
