@@ -184,14 +184,15 @@ function undoAll() { D = draftOf(S); U.sel = ''; U.last = null; U.pop = false; r
 
 // ----- the phone -----
 let frame = null, sendT = 0;
-const tell = (m) => { if (frame && frame.contentWindow && U.ready) frame.contentWindow.postMessage({ ms: 2, ...m }, location.origin); };
+const tell = (m) => { if ('pick' in m) U.sent = m.pick; if (frame && frame.contentWindow && U.ready) frame.contentWindow.postMessage({ ms: 2, ...m }, location.origin); };
 function show(more = {}) { clearTimeout(sendT); sendT = setTimeout(() => tell({ set: forPhone(), ...more }), 40); }
 addEventListener('message', (e) => {
   if (!frame || e.source !== frame.contentWindow || e.origin !== location.origin || !e.data || e.data.ms !== 1) return;
   const d = e.data;
   if (d.k === 'ready') { U.ready = true; U.themes = d.themes || []; $('.stage').classList.add('ok'); tell({ mode: U.mode, set: forPhone(), scr: U.scr, pick: phoneId(U.sel) }); }
   if (d.k === 'theme') { U.theme = d; if (d.auto) { U.auto = d.auto; U.autoN = d.autoN; } const st = $('.stage'); if (st && !d.scr.match(/^(prod|cart)$/)) { st.style.backgroundColor = d.c || ''; } if (U.area === 'look') drawPanel(); }
-  if (d.k === 'blocks') { U.blocks = d.list; drawList(); if (!typing()) drawPanel(); }
+  if (d.k === 'blocks') { U.blocks = d.list; const p = phoneId(U.sel); if (p && p !== U.sent && U.scr === 'home') tell({ pick: p }); drawList(); if (!typing()) drawPanel(); }
+  if (d.k === 'pick') U.sent = d.id;
   if (d.k === 'pick') pick(fromPhone(d.id), true);
 });
 const typing = () => { const a = document.activeElement; return a && a.closest('.panel') && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName); };
@@ -207,7 +208,7 @@ function pick(sel, fromTap) {
   document.body.classList.toggle('open', !!sel);
   drawList(); drawPanel(true);
   if (!fromTap) { if (U.scr !== 'home') { U.scr = 'home'; tell({ scr: 'home' }); drawStage(); } tell({ pick: phoneId(sel) }); }
-  if (!fromTap && sel.startsWith('row:') && !blk(sel)) tell({ tab: 'default', pick: sel });
+  if (!fromTap && sel.startsWith('row:') && !blk(sel)) { tell({ tab: 'default' }); U.sent = ''; }
   if (fromTap) { const el = $('.list .on'); if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
   if (innerWidth < 900 && sel) setTimeout(() => tell({ look: phoneId(sel) }), 120);
 }

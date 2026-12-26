@@ -52,8 +52,9 @@ html = html.replace(/<script>([\s\S]*?)<\/script>/g, (_, js) => {
   return `<script src="${f}?v=${ver(js)}"></script>`;
 });
 const bar = '<div id="sb"><span>9:41</span><i></i><svg viewBox="0 0 62 12" fill="currentColor"><rect y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2.5" width="3" height="9.5" rx="1"/><rect x="15" width="3" height="12" rx="1"/><rect x="26" y=".5" width="22" height="11" rx="3" fill="none" stroke="currentColor"/><rect x="28" y="2.5" width="16" height="7" rx="1.5"/><rect x="49.5" y="4" width="2" height="4" rx="1"/></svg></div>';
-html = html.replace('<head>', () => `<head>${standin ? '' : '<script src="../phone-config.js"></script>'}<script src="${mine('shim.js')}"></script>`)
+html = html.replace('<head>', () => `<head><script src="${standin ? 'standin.js' : '../phone-config.js'}"></script><script src="${mine('shim.js')}"></script>`)
   .replace('</body>', () => `<link rel="stylesheet" href="${mine('harness.css')}">${bar}</body>`);
+if (standin) fs.copyFileSync(path.join(here, '../test/standin/store.js'), path.join(out, 'standin.js'));
 if (standin) fs.cpSync(path.join(here, '../../design/img'), path.join(out, 'img'), { recursive: true });
 for (const f of ['shim.js', 'harness.css']) fs.copyFileSync(path.join(here, f), path.join(out, f));
 fs.writeFileSync(path.join(out, 'index.html'), html);
