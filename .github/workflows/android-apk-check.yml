@@ -7,6 +7,10 @@ on:
       apk:
         description: 'The .apk link (https://expo.dev/artifacts/eas/...apk) or the Expo build id of the release-apk build'
         required: true
+      aab:
+        description: 'Optional: the Play file (.aab link or build id), kept with the APK as a download'
+        required: false
+        default: ''
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -31,6 +35,25 @@ jobs:
           case "$APK" in https://expo.dev/artifacts/eas/*.apk) ;; *) echo "Not an Expo build APK link: $APK"; exit 1;; esac
           echo "APK $APK"
           curl -sfL "$APK" -o /tmp/app.apk && ls -la /tmp/app.apk
+          mkdir -p release && cp /tmp/app.apk release/maxsmile-test.apk
+      - name: Get the Play file
+        if: inputs.aab != ''
+        env:
+          AAB: ${{ inputs.aab }}
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if echo "$AAB" | grep -qE '^[0-9a-f-]{36}$'; then
+            AAB=$(curl -s https://api.expo.dev/graphql -H "authorization: Bearer $EXPO_TOKEN" -H 'content-type: application/json' \
+              --data "{\"query\":\"{ builds { byId(buildId: \\\"$AAB\\\") { artifacts { buildUrl } } } }\"}" \
+              | python3 -c "import json,sys;d=json.load(sys.stdin);b=d['data']['builds']['byId'];print(b['artifacts']['buildUrl'] if b and b.get('artifacts') else '')")
+          fi
+          case "$AAB" in https://expo.dev/artifacts/eas/*.aab) ;; *) echo "Not an Expo .aab link: $AAB"; exit 1;; esac
+          mkdir -p release && curl -sfL "$AAB" -o release/maxsmile-play.aab && ls -la release
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-files
+          path: release/
+          retention-days: 90
       - name: Free disk space
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk /opt/ghc /usr/local/share/boost || true
       - name: Enable KVM

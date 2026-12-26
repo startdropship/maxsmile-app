@@ -1,25 +1,44 @@
 #!/bin/bash
-# Release APK check: install, open, browse, cart, account. No order is placed.
+# Release APK check: install, open, product page, cart, checkout, orders tab (sign-in screen) and
+# account. Uses only the app's public links and taps; places no order and types nothing.
 set -u
 mkdir -p shots
 adb wait-for-device
 adb install -r -g /tmp/app.apk || { echo "install failed"; exit 0; }
-adb logcat -c || true
+adb logcat -G 8M || true; adb logcat -c || true
 PKG=in.maxsmile.app
+HANDLE=electric-usb-rechargeable-citrus-juicer
 cap(){ timeout 40 adb exec-out screencap -p > "$1"; [ -s "$1" ] || { sleep 5; timeout 40 adb exec-out screencap -p > "$1"; }; }
-tapText(){ timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1 || return 1
-  b=$(timeout 20 adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -E "(text|content-desc)=\"$1\"" | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1 | grep -o '[0-9]*')
-  [ -n "$b" ] || return 1; set -- $b; adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 )); echo "tapped $1"; }
-T0=$(date +%s)
-adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-for i in 1 2 3; do sleep 10; cap shots/apk_open_$i.png; done
-echo "opened after $(( $(date +%s) - T0 ))s"
+dump(){ timeout 30 adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; timeout 20 adb shell cat /sdcard/u.xml | tr '>' '\n'; }
+# taps the first element whose text or description contains the words
+tap(){ b=$(dump | grep -iE "(text|content-desc)=\"[^\"]*$1" | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1 | grep -o '[0-9]*')
+  [ -n "$b" ] || { echo "not found: $1"; return 1; }; set -- $b; adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 )); echo "tapped: $1 $2"; }
+link(){ adb shell "am start -a android.intent.action.VIEW -d 'maxsmile://?$1' $PKG" >/dev/null 2>&1 || echo "link failed: $1"; }
+alive(){ adb shell pidof $PKG >/dev/null && echo "app running" || echo "APP NOT RUNNING after $1"; }
 SZ=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${SZ%x*}; H=${SZ#*x}
-adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/4)) 400; sleep 3; cap shots/apk_scroll.png
-adb shell input tap $((W/4)) $((H/2)); sleep 8; cap shots/apk_tap.png
-adb shell input keyevent 4; sleep 4; cap shots/apk_back.png
-tapText "Account" || tapText "Profile" || true; sleep 6; cap shots/apk_account.png
-tapText "Cart" || true; sleep 6; cap shots/apk_cart.png
-echo "== crash check"
-adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime: |ReactNativeJS.*(Error|error)|Unhandled" | head -40
-adb shell pidof $PKG >/dev/null && echo "app still running" || echo "app NOT running"
+
+echo "==OPEN"; T0=$(date +%s)
+adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+for i in $(seq 1 12); do sleep 5; dump | grep -q 'App exclusive\|Search' && break; done
+echo "home after $(( $(date +%s) - T0 ))s"; sleep 4; cap shots/apk_1_home.png; alive open
+
+echo "==PRODUCT"; link "start=home&ph=$HANDLE"; sleep 12; cap shots/apk_2_product.png
+adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/4)) 400; sleep 3; cap shots/apk_2_product_more.png; alive product
+
+echo "==CART"; link "start=cart&add=$HANDLE"; sleep 12; cap shots/apk_3_cart.png; alive cart
+
+echo "==CHECKOUT"; adb logcat -c || true
+tap "Proceed to checkout" || { adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/3)) 300; sleep 2; tap "Proceed to checkout"; }
+for s in 10 25 45; do sleep $(( s == 10 ? 10 : (s == 25 ? 15 : 20) )); cap shots/apk_4_checkout_${s}s.png; done
+timeout 20 adb logcat -d | grep -oE "\[cotime\].*|\[checkout\].*" | head -14; alive checkout
+adb shell input keyevent KEYCODE_BACK; sleep 4; cap shots/apk_5_after_back.png; alive back
+
+echo "==ORDERS"; link "start=home"; sleep 6
+tap "Orders" && { sleep 8; cap shots/apk_6_orders.png; }; alive orders
+echo "==ACCOUNT"; adb shell input keyevent KEYCODE_BACK; sleep 3; link "start=home"; sleep 5
+tap "account" || tap "Account" || tap "Profile"; sleep 6; cap shots/apk_7_account.png; alive account
+
+echo "==CRASH CHECK"
+adb logcat -b crash -d | head -40
+adb logcat -d | grep -E "FATAL EXCEPTION|ReactNativeJS.*(TypeError|ReferenceError|Unhandled)" | head -20
+alive end
