@@ -247,7 +247,7 @@ export async function handle(req, res) {
       }
       const root = phone ? PHONE : PUB;
       const f = path.join(root, phone ? path.normalize(p.slice(7)) : p === '/' ? 'index.html' : path.normalize(p).replace(/^([/\\])+/, ''));
-      if (!f.startsWith(root + path.sep) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return send(res, 404, { error: 'Not found' });
+      if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return send(res, 404, { error: 'Not found' });
       res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', ...(phone ? phoneSec() : SEC), ...(/\.woff2$/.test(f) ? { 'cache-control': 'public, max-age=604800' } : {}) });
       return res.end(fs.readFileSync(f));
     }
