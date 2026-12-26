@@ -291,6 +291,7 @@ export function range(all, first, last, now, hist = EMPTY) {
     plus(o.t, w, 1, o.s, o.g);
     if (o.b) plus(o.bt, w, 0, -o.b, 0, o.b);
     if (o.t < from || o.t >= to) continue;
+    if (o.r == null) payKnown = false; // read before this was kept
     for (const s of [w, 'all']) paid(s, o.o || 0, [1, o.s, o.r, o.d]);
     for (const s of [w, 'all']) { for (const [n, off] of offers(o)) code(s, n, 1, off); for (const [id, q, title, sum] of o.p) prod(s, id, q, title, sum); }
   }

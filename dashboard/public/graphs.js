@@ -37,8 +37,8 @@ function graph({ bars, parts, was, height, lines = 4, cur = '₹', label, name, 
     if (was) kids.push(svg('path', { class: 'gw', d: bars.map((b, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(was(b) || 0).toFixed(1)}`).join('') }));
     if (!plain) {
       const names = bars.map((b, i) => label(b, i, n)), fit = Math.max(1, Math.ceil(n / Math.max(2, Math.min(7, Math.floor(iw / 82)))));
-      const step = bars[0] && bars[0].h != null ? (w < 480 ? 6 : 3) : fit;
-      bars.forEach((b, i) => { if (i % step || (i > n - 1 - step * 0.6 && i !== n - 1)) return; kids.push(svg('text', { class: 'gx', x: X(i), y: H - 5, 'text-anchor': i === 0 && slot < 44 ? 'start' : i === n - 1 && slot < 44 ? 'end' : 'middle' }, names[i])); });
+      const hourly = bars[0] && bars[0].h != null, step = hourly ? (w < 480 ? 6 : 3) : fit;
+      bars.forEach((b, i) => { if (i !== n - 1 ? i % step || i > n - 1 - step * 0.75 : hourly) return; kids.push(svg('text', { class: 'gx', x: X(i), y: H - 5, 'text-anchor': i === 0 && slot < 44 ? 'start' : i === n - 1 && slot < 44 ? 'end' : 'middle' }, names[i])); });
     }
     const pic = svg('svg', { width: w, height: H, 'aria-hidden': 'true' }, kids), old = box.querySelector('svg');
     if (old) old.replaceWith(pic); else box.prepend(pic);
