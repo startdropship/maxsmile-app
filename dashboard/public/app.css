@@ -267,5 +267,5 @@ details summary{font-weight:700;cursor:pointer;padding:4px 0}details[open]{displ
 @media(max-width:899px){
  .views{gap:6px}.bigb{font-size:0;gap:0;padding:7px 9px}
  .bigview #top,.bigview #nav,.bigview .mtabs{display:none}.bigview #main{position:fixed;inset:0;padding:0;z-index:50}.bigview .stage{padding:0;justify-content:flex-start;gap:0}.bigview .device{padding:0;border-radius:0}.bigview .device iframe{border-radius:0}
- .bigview .views{position:absolute;right:10px;bottom:84px;z-index:3}.bigview .views>*{display:none}.bigview .views .bigb{display:inline-flex;font-size:14px;gap:7px;padding:10px 14px;background:var(--ink);border-color:#fff;color:#fff;border-radius:99px;box-shadow:0 6px 20px rgba(0,0,0,.35)}.bigview.open .views{bottom:calc(56% + 12px)}
+ .bigview .views{position:absolute;right:10px;bottom:142px;z-index:3}.bigview .views>*{display:none}.bigview .views .bigb{display:inline-flex;font-size:14px;gap:7px;padding:10px 14px;background:var(--ink);border-color:#fff;color:#fff;border-radius:99px;box-shadow:0 6px 20px rgba(0,0,0,.35)}.bigview.open .views{bottom:calc(56% + 12px)}
 }

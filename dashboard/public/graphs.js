@@ -7,7 +7,7 @@ const svg = (tag, attrs = {}, ...kids) => {
   return e;
 };
 // ₹4K, ₹2.5L, ₹1.2Cr: short amounts for the side of a graph.
-const kilo = (n, cur = '₹') => { const [d, u] = n >= 1e7 ? [1e7, 'Cr'] : n >= 1e5 ? [1e5, 'L'] : n >= 1000 ? [1000, 'K'] : [1, '']; return `${cur}${+(n / d).toFixed(2)}${u}`; };
+const kilo = (n, cur = '₹') => { const [d, u] = n >= 1e7 ? [1e7, 'Cr'] : n >= 1e5 ? [1e5, 'L'] : n >= 1000 ? [1000, 'K'] : [1, '']; return `${cur}${+(n / d).toFixed(n / d >= 10 ? 1 : 2)}${u}`; };
 // A round top for the scale, with whole steps.
 function scale(max, lines) {
   if (max <= 0) return [0, 1];
@@ -36,16 +36,18 @@ function graph({ bars, parts, was, height, lines = 4, cur = '₹', label, name, 
     const kids = [];
     if (!plain) for (const t of ticks) kids.push(svg('line', { class: t ? 'gl' : 'gl base', x1: L, x2: w, y1: Y(t), y2: Y(t) }), svg('text', { class: 'gy', x: 0, y: Y(t) + 4 }, kilo(t, cur)));
     if (was) { kids.push(svg('path', { class: 'gw', d: path(bars, was) })); lone(bars, was, 'gwo'); }
-    let under = () => 0;
+    let under = () => 0; const over = []; // the lowest line is drawn last, so an empty layer above never covers it
     parts.forEach((p) => {
       const low = under, high = (b) => (p.of(b) == null ? null : low(b) + Math.max(0, p.of(b))); under = high;
       if (!past.some((b) => p.of(b) > 0)) return;
       const back = past.map((b, i) => [i, b]).reverse().map(([i, b]) => `L${X(i).toFixed(1)} ${Y(low(b)).toFixed(1)}`).join('');
-      if (past.length > 1) kids.push(p.cls !== 'one' && svg('path', { class: 'ga ' + p.cls, d: path(past, high) + back + 'Z' }), svg('path', { class: 'gln ' + p.cls, d: path(past, high) }));
-      lone(past, high, 'gdo ' + p.cls);
+      if (past.length > 1 && p.cls !== 'one') kids.push(svg('path', { class: 'ga ' + p.cls, d: path(past, high) + back + 'Z' }));
       let i = past.length - 1; while (i > 0 && high(past[i]) == null) i--;
-      kids.push(svg('circle', { class: 'gd ' + p.cls, cx: X(i), cy: Y(high(past[i])), r: past.length > 1 ? 3.5 : 5 }));
+      const mine = [past.length > 1 && svg('path', { class: 'gln ' + p.cls, d: path(past, high) }), svg('circle', { class: 'gd ' + p.cls, cx: X(i), cy: Y(high(past[i])), r: past.length > 1 ? 3.5 : 5 })];
+      const keep = kids.length; lone(past, high, 'gdo ' + p.cls); mine.push(...kids.splice(keep));
+      over.unshift(...mine);
     });
+    kids.push(...over);
     if (!plain) {
       const names = bars.map((b, i) => label(b, i, n)), fit = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 74))));
       const step = bars[0] && bars[0].h != null ? (w < 480 ? 6 : 3) : fit;
