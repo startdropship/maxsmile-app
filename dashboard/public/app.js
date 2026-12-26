@@ -154,7 +154,7 @@ const pages = {
         return h('div', { class: 'item' },
           h('div', { class: 'grow' }, name, h('div', { class: 'muted small' }, `Default place ${(i + 1) * 10}`)),
           checkbox('Show', st.show, (v) => { st.show = v; }),
-          h('input', { type: 'number', min: 0, max: 9999, placeholder: 'Place', value: st.sort_order, style: 'width:90px', oninput: (e) => { st.sort_order = e.target.value; } }),
+          h('input', { type: 'number', min: 0, max: 9999, placeholder: 'Place', value: st.sort_order, class: 'narrow', oninput: (e) => { st.sort_order = e.target.value; } }),
           saver('Save', () => api('PUT', '/api/sections', st)),
           cur ? h('button', { type: 'button', onclick: async () => { await api('DELETE', '/api/sections/' + encodeURIComponent(cur.id)); await load(); } }, 'Reset') : null);
       })),

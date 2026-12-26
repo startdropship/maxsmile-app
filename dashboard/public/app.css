@@ -1,3 +1,4 @@
+[hidden]{display:none!important}
 *{box-sizing:border-box}
 body{margin:0;font:15px/1.45 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1c1a19;background:#f5f4f2}
 h1{font-size:22px;margin:0 0 4px}h2{font-size:18px;margin:0 0 12px}h3{font-size:15px;margin:16px 0 8px}
@@ -32,3 +33,4 @@ button:disabled{opacity:.5;cursor:default}
 .item img{width:72px;height:36px;object-fit:cover;border-radius:6px;background:#eee}
 .check{display:flex;gap:10px;padding:10px 0;border-top:1px solid #eee}.check:first-child{border-top:0}
 @media(max-width:760px){.layout{flex-direction:column}.side{width:auto;height:auto;position:static;flex-direction:row;flex-wrap:wrap}.side .link{margin:0}.row,.row3{grid-template-columns:1fr}main{padding:14px}}
+.narrow{width:90px}

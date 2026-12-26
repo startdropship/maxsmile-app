@@ -273,7 +273,8 @@ export async function handle(req, res) {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url).pathname) {
+// Hostinger starts the app through its own loader (global LsNode), so argv is not this file there.
+if (globalThis.LsNode || (process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url).pathname)) {
   http.createServer(handle).listen(cfg.port, () => console.log(`MaxSmile dashboard on port ${cfg.port}`));
   // The dashboard checks itself every 6 hours, so a problem is found even if nobody opens it.
   setInterval(() => runHealth().catch(() => {}), 6 * 3600e3).unref();
