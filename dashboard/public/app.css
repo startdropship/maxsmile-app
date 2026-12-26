@@ -235,7 +235,7 @@ details summary{font-weight:700;cursor:pointer;padding:4px 0}details[open]{displ
  .over{display:block}.over .left{padding:16px 16px 26px}
  .bar1{flex-wrap:wrap;gap:8px;margin-bottom:18px}.rng{width:100%}
  .nums{gap:30px}.big{font-size:42px}.hero{gap:16px}.hero dl{gap:28px}.hero dd{font-size:20px}
- .chart{padding-left:0}.grid{height:200px}.grid div{margin-left:0}.grid span{left:0;top:2px;font-size:11px;background:#fff;padding-right:4px}.cols28{height:200px}
+ .legend{gap:14px;white-space:nowrap}.chart{padding-left:42px}.grid{height:200px}.grid div{margin-left:42px}.grid span{left:-42px}.cols28{height:200px}
  .tiles{grid-template-columns:1fr 1fr}.tile:nth-child(3){border-left:0;padding-left:0}.tile:nth-child(n+3){border-top:1px solid var(--line)}
  .duo{grid-template-columns:1fr;gap:30px}
  .over aside{position:static;height:auto;border:0;border-top:1px solid var(--line)}.over .stage{height:560px;flex:none;padding:12px 0}

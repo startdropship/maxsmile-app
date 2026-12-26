@@ -43,7 +43,7 @@ function chart(r) {
   };
   const hide = () => { tip.hidden = true; };
   return h('div', { class: 'chart' },
-    h('div', { class: 'grid', 'aria-hidden': 'true' }, [...ticks].reverse().map((t) => h('div', {}, h('span', {}, t ? inr(t) : '₹0')))),
+    h('div', { class: 'grid', 'aria-hidden': 'true' }, [...ticks].reverse().map((t) => h('div', {}, h('span', {}, innerWidth < 900 && t >= 1000 ? `₹${t / 1000}k` : inr(t))))),
     h('div', { class: 'cols28' + (r.bars.length > 7 ? ' many' : ''), onpointerleave: hide },
       r.bars.map((b) => h('button', { type: 'button', class: 'col', 'aria-label': `${name(b)}: ${inr(b.app.sales + b.web.sales)}, ${many(b.app.orders + b.web.orders, 'order', 'orders')}`, onpointerenter: (e) => showTip(e, b), onfocus: (e) => showTip(e, b), onclick: (e) => showTip(e, b), onblur: hide },
         b.app.sales > 0 && h('i', { class: 'app', css: `height:${(b.app.sales / top) * 100}%` }), b.web.sales > 0 && h('i', { class: 'web' + (b.app.sales > 0 ? '' : ' tip0'), css: `height:${(b.web.sales / top) * 100}%` }))), tip),
@@ -75,7 +75,7 @@ function numbers() {
       h('div', { class: 'hero' }, h('div', {}, h('h2', {}, 'Sales, app and website'), h('p', { class: 'big' }, inr(all.sales)), change(all.sales, was.sales)),
         h('dl', {}, h('div', {}, h('dt', {}, 'Orders'), h('dd', {}, n0(all.orders))), h('div', {}, h('dt', {}, 'Average order'), h('dd', {}, inr(all.average))))),
       h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'k app' }), 'App ', h('b', {}, inr(r.now.app.sales))), h('span', {}, h('i', { class: 'k web' }), 'Website ', h('b', {}, inr(r.now.web.sales))),
-        h('button', { type: 'button', class: 'txt', 'aria-pressed': String(O.table), onclick: () => { O.table = !O.table; drawOverview(); } }, O.table ? 'Show the chart' : 'Show as a table')),
+        h('button', { type: 'button', class: 'txt', 'aria-pressed': String(O.table), onclick: () => { O.table = !O.table; drawOverview(); } }, O.table ? 'Chart' : 'Table')),
       O.table ? table(r) : chart(r)),
     h('section', { 'aria-label': 'The app' }, h('h2', {}, 'The app'),
       h('div', { class: 'tiles' },
