@@ -1,13 +1,19 @@
 // A stand-in copy of the dashboard to look at every screen: the real screens and the real phone, with
-// a pretend store in the page. No server, no Shopify, nothing to save. node test/standin/build.mjs <outDir>
+// a pretend store in the page. No server, no Shopify, nothing to save. node test/standin/build.mjs <outDir> [--real]
+// --real lets the phone read the store's public products (read only); saving stays pretend.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 const here = path.dirname(new URL(import.meta.url).pathname);
 const out = path.resolve(process.argv[2]);
+const real = process.argv.includes('--real');
 fs.mkdirSync(out, { recursive: true });
 for (const f of ['app.css', 'kit.js', 'editor.js', 'app.js', 'f', 'i']) fs.cpSync(path.join(here, '../../public', f), path.join(out, f), { recursive: true });
-execFileSync(process.execPath, [path.join(here, '../../phone-src/build.mjs'), path.join(out, 'phone'), '--standin']);
+execFileSync(process.execPath, [path.join(here, '../../phone-src/build.mjs'), path.join(out, 'phone'), ...(real ? [] : ['--standin'])]);
+if (real) {
+  const { cfg } = await import('../../lib/config.js');
+  fs.writeFileSync(path.join(out, 'phone-config.js'), 'window.__MSD=' + JSON.stringify({ shop: cfg.shop, token: cfg.storefrontToken, version: cfg.apiVersion }));
+}
 // The page inside the phone is long; hiding it from the accessibility tree keeps test snapshots short.
 const ph = path.join(out, 'phone/index.html');
 fs.writeFileSync(ph, fs.readFileSync(ph, 'utf8').replace('<body', '<body aria-hidden="true"'));

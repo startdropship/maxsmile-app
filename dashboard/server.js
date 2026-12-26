@@ -12,6 +12,7 @@ import * as data from './lib/data.js';
 import { runHealth } from './lib/health.js';
 
 const PUB = new URL('./public/', import.meta.url).pathname;
+const PHONE = new URL('./phone/', import.meta.url).pathname;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const timing = { tries: 8, wait: (i) => (i < 3 ? 700 : 1500) };
 
@@ -21,7 +22,7 @@ const SEC = {
   'referrer-policy': 'no-referrer',
   'cache-control': 'no-store',
 };
-// The live phone (public/phone/) is the app's own page. It may read products from the store and
+// The live phone (phone/, made by phone-src/build.mjs; outside public/ so a host can't hand it out without a sign-in) is the app's own page. It may read products from the store and
 // nothing else: it cannot call this dashboard's own API.
 const phoneSec = () => ({ ...SEC, 'content-security-policy': `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://cdn.shopify.com https://maxsmile.in https://i.ytimg.com data:; font-src 'self' data:; media-src https://cdn.shopify.com; frame-src https://www.youtube-nocookie.com; connect-src https://${cfg.shop}; frame-ancestors 'self'; base-uri 'none'; form-action 'none'` });
 const send = (res, status, body, headers = {}) => {
@@ -244,8 +245,9 @@ export async function handle(req, res) {
         res.writeHead(200, { 'content-type': TYPES['.js'], ...phoneSec() });
         return res.end(`window.__MSD=${JSON.stringify({ shop: cfg.shop, version: cfg.apiVersion, token: cfg.storefrontToken })};`);
       }
-      const f = path.join(PUB, p === '/' ? 'index.html' : path.normalize(p).replace(/^([/\\])+/, ''));
-      if (!f.startsWith(PUB) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return send(res, 404, { error: 'Not found' });
+      const root = phone ? PHONE : PUB;
+      const f = path.join(root, phone ? path.normalize(p.slice(7)) : p === '/' ? 'index.html' : path.normalize(p).replace(/^([/\\])+/, ''));
+      if (!f.startsWith(root + path.sep) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return send(res, 404, { error: 'Not found' });
       res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream', ...(phone ? phoneSec() : SEC), ...(/\.woff2$/.test(f) ? { 'cache-control': 'public, max-age=604800' } : {}) });
       return res.end(fs.readFileSync(f));
     }

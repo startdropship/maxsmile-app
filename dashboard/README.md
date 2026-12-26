@@ -19,7 +19,7 @@ working with no dashboard and no AI connected. The dashboard is only the screen 
 ## The live phone (Edit app)
 
 The middle of the Edit app screen is the app's own shop page in a frame, so it shows what shoppers
-see. `node phone-src/build.mjs` makes `public/phone/` from `../src/web/appHtml.ts`; it is not in git.
+see. `node phone-src/build.mjs` makes `phone/` from `../src/web/appHtml.ts`; it is not in git.
 **Run it before every deploy, and after every change to the app page.** The phone reads products from
 the store with the app's public token and can write nothing; changes reach shoppers only through Put
 live (`public/editor.js`), which saves and reads back each part.

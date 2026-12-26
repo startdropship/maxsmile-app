@@ -1,4 +1,4 @@
-// Makes public/phone/ (the live phone in the dashboard) from the app's own shop page,
+// Makes phone/ (the live phone in the dashboard) from the app's own shop page,
 // src/web/appHtml.ts, so the phone always shows what the app shows. Run it after the app page changes:
 //   node dashboard/phone-src/build.mjs [outDir] [--standin]
 // --standin is for tests: pictures come from design/img and nothing is read from the store.
@@ -10,7 +10,7 @@ const here = path.dirname(new URL(import.meta.url).pathname);
 const args = process.argv.slice(2);
 const si = args.indexOf('--standin');
 const standin = si >= 0 && !!args.splice(si, 1);
-const out = args[0] || path.join(here, '../public/phone');
+const out = args[0] || path.join(here, '../phone');
 const src = fs.readFileSync(path.join(here, '../../src/web/appHtml.ts'), 'utf8');
 const part = (name) => {
   const lines = src.split('\n');

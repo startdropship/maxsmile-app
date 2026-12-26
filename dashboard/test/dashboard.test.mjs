@@ -269,6 +269,10 @@ test('the live phone needs a sign-in, may only read the store, and cannot be fra
   const get = (p, cookie) => fetch(base + p, { headers: cookie ? { cookie } : {} });
   assert.equal((await get('/phone-config.js')).status, 401);
   assert.equal((await get('/phone/index.html')).status, 401);
+  // The phone's files stay outside public/, where the host would hand them out without a sign-in.
+  assert.equal(fs.existsSync(new URL('../public/phone', import.meta.url)), false);
+  if (fs.existsSync(new URL('../phone/index.html', import.meta.url))) assert.equal((await get('/phone/index.html', jar.c)).status, 200);
+  assert.equal((await get('/phone/..%2fserver.js', jar.c)).status, 404);
   const c = await get('/phone-config.js', jar.c);
   assert.equal(c.status, 200);
   const js = await c.text();
