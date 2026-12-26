@@ -32,6 +32,7 @@
     for (const st of steps) {
       const k = st.slice(0, 2), v = st.slice(2);
       if (k === 'w:') { await wait(+v); continue; }
+      if (st === 'upload') { const i = document.querySelector('.hand input[type=file]'), t = new DataTransfer(); t.items.add(new File(['# Example\n\n## Change log\n\n- one entry\n'.repeat(9)], 'HANDOVER.md')); i.files = t.files; i.dispatchEvent(new Event('change')); await wait(900); continue; }
       if (st === 'log') { const e = document.createElement('pre'); e.style.cssText = 'position:fixed;inset:60px 0 0 0;background:#fff;font:12px/1.4 monospace;padding:12px;z-index:999;overflow:auto;white-space:pre-wrap;margin:0'; e.textContent = log.map((x) => x[0] + ' ' + JSON.stringify(x[1])).join('\n'); document.body.append(e); continue; }
       const [q, val] = /^[td]:/.test(st) ? [v.slice(0, v.lastIndexOf('=')), v.slice(v.lastIndexOf('=') + 1)] : [v];
       const root = k === 'p:' ? document.querySelector('iframe').contentDocument : document;
