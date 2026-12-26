@@ -68,11 +68,17 @@ jobs:
           arch: x86_64
           profile: pixel_3a
           ram-size: 3072M
+          heap-size: 512M
           cores: 2
           disk-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -noaudio -no-boot-anim -no-snapshot -no-metrics
           script: bash tools/emu/apk.sh
+      - name: Host memory and emulator notes
+        if: always()
+        run: |
+          free -m || true
+          sudo dmesg | grep -iE 'oom|killed process|qemu|emulator' | tail -20 || true
       - name: Print small copies
         if: always()
         run: |

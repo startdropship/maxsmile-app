@@ -19,16 +19,23 @@ SZ=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${SZ%x*}; H=${SZ#
 
 echo "==OPEN"; T0=$(date +%s)
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-for i in $(seq 1 12); do sleep 5; dump | grep -q 'App exclusive\|Search' && break; done
-echo "home after $(( $(date +%s) - T0 ))s"; sleep 4; cap shots/apk_1_home.png; alive open
+sleep 45; cap shots/apk_1_home.png; alive open
 
-echo "==PRODUCT"; link "start=home&ph=$HANDLE"; sleep 12; cap shots/apk_2_product.png
-adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/4)) 400; sleep 3; cap shots/apk_2_product_more.png; alive product
+echo "==PRODUCT (link while the app is open)"; adb logcat -c || true
+link "start=home&ph=$HANDLE"; sleep 12; cap shots/apk_2_product.png
+timeout 20 adb logcat -d | grep -E "ActivityTaskManager|ActivityManager: (Start|Kill|Process)|AndroidRuntime|ReactNativeJS|$PKG" | grep -v uiautomator | tail -20
+adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | head -2
+echo "==PRODUCT (link while the app is in the background)"; adb shell input keyevent KEYCODE_HOME; sleep 3; adb logcat -c || true
+link "start=home&ph=$HANDLE"; sleep 12; cap shots/apk_2_product_bg.png
+timeout 20 adb logcat -d | grep -E "ActivityTaskManager|ActivityManager: (Start|Kill|Process)|AndroidRuntime|ReactNativeJS|$PKG" | grep -v uiautomator | tail -12
+adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | head -2
+alive product
 
 echo "==CART"; link "start=cart&add=$HANDLE"; sleep 12; cap shots/apk_3_cart.png; alive cart
 
 echo "==CHECKOUT"; adb logcat -c || true
 tap "Proceed to checkout" || { adb shell input swipe $((W/2)) $((H*3/4)) $((W/2)) $((H/3)) 300; sleep 2; tap "Proceed to checkout"; }
+echo "==HOST MEMORY"; free -m | head -2
 for s in 10 25 45; do sleep $(( s == 10 ? 10 : (s == 25 ? 15 : 20) )); cap shots/apk_4_checkout_${s}s.png; done
 timeout 20 adb logcat -d | grep -oE "\[cotime\].*|\[checkout\].*" | head -14; alive checkout
 adb shell input keyevent KEYCODE_BACK; sleep 4; cap shots/apk_5_after_back.png; alive back
