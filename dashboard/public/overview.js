@@ -1,6 +1,6 @@
 'use strict';
 // The first screen: how the app is doing, and the app itself beside it.
-const O = { days: '7', from: '', to: '', cal: false, data: null, err: '', health: null, table: false, ch: 'all', cmp: false, by: '', more: false };
+const O = { days: '7', from: '', to: '', cal: false, data: null, err: '', health: null, table: false, ch: 'all', cmp: false, by: '', more: false, src: '' };
 const RANGES = [['1', 'Today'], ['7', '7 days'], ['28', '28 days']];
 const n0 = (n) => Number(n || 0).toLocaleString('en-IN');
 const inr = (n) => (n < 0 ? '-₹' : '₹') + n0(Math.abs(Math.round(n)));
@@ -95,6 +95,22 @@ function productPart(r) {
       !known && h('p', { class: 'fine' }, 'The amounts for these older days are still being read from Shopify. They fill in by themselves.'),
       l.length > 8 && h('div', { class: 'links' }, lnk(O.more ? 'Show fewer' : l.length < 50 ? `Show all ${l.length} products` : 'Show the top 50 products', () => { O.more = !O.more; drawOverview(); }))]);
 }
+const SRC = { google: 's1', meta: 's2', whatsapp: 's3', email: 's4', app: 'app', chatgpt: 's5', direct: 'o0', none: 's6' };
+function sourcePart(r) {
+  const title = 'Where orders came from';
+  if (!r.sources) return h('section', { class: 'sec s-src', 'aria-label': title }, head(title), h('p', { class: 'say' }, 'Where these older orders came from is still being read from Shopify. It fills in by itself.'));
+  const l = r.sources.filter((x) => O.ch === 'all' || (O.ch === 'app') === (x.id === 'app')), n = l.reduce((s, x) => s + x.n, 0), cls = (x) => SRC[x.id] || 's7';
+  const camp = (c) => h('li', {}, h('span', { class: 'pn' }, c.name || (c.num ? `Google campaign ${c.num}` : 'No campaign on the link'), h('small', {}, c.name && c.raw && c.name !== c.raw ? c.raw : '', c.num && [c.name ? '. ' : '', lnk(c.name ? 'Change the name' : 'Give it a name', () => nameIt(c))])), h('small', {}, many(c.n, 'order', 'orders')), num(inr(c.sum)));
+  const nameIt = async (c) => { const v = prompt(`A name for Google campaign ${c.num}, as you know it in Google Ads:`, c.name); if (v == null) return; try { await api('PUT', '/api/campaign-name', { id: c.num, name: v }); await loadOverview(); toast('Name saved'); } catch (e) { toast(e.message, true); } };
+  return h('section', { class: 'sec s-src', 'aria-label': title }, head(title),
+    !l.length ? h('p', { class: 'say' }, 'No orders in these days.') : [
+      h('div', { class: 'pie top' }, ring(l.map((x) => ({ cls: cls(x), value: x.n })), n0(n), n === 1 ? 'order' : 'orders', `Orders by source: ${l.map((x) => `${x.name} ${x.n}`).join(', ')}`),
+        h('ul', { class: 'rows srcs' }, l.map((x) => { const open = O.src === x.id, can = x.camps.length > 0; return h('li', { class: open ? 'open' : '' },
+          h(can ? 'button' : 'div', { ...(can ? { type: 'button', 'aria-expanded': String(open), onclick: () => { O.src = open ? '' : x.id; drawOverview(); } } : {}), class: 'srow' }, h('i', { class: 'k ' + cls(x) }), h('span', { class: 'pn' }, x.name, can && icon(open ? 'up' : 'down', 15)), h('small', {}, `${many(x.n, 'order', 'orders')}, ${share(x.n, n)}`), num(inr(x.sum))),
+          open && h('ol', { class: 'camps' }, x.camps.map(camp))); }))),
+      O.ch !== 'app' && !l.some((x) => x.id === 'email') && h('p', { class: 'fine' }, 'No order came from an email link with a tag.'),
+      h('p', { class: 'fine' }, 'This is the link that brought the visit which ended in the order. Google and Facebook count in their own way, so their numbers differ.')]);
+}
 const lnk = (t, act, on) => h('button', { type: 'button', class: 'lnk' + (on ? ' on' : ''), 'aria-pressed': on == null ? null : String(!!on), onclick: act }, t);
 function table(r) {
   const cell = (x) => h('td', {}, x);
@@ -125,7 +141,7 @@ function numbers() {
         h('div', { class: 'links' }, lnk(O.table ? 'Show the graph' : 'Show as a table', () => { O.table = !O.table; drawOverview(); }), was && !O.table && lnk(O.cmp ? `Hide ${before(r).toLowerCase()}` : `Compare with ${before(r).toLowerCase()}`, () => { O.cmp = !O.cmp; drawOverview(); }))),
       h('section', { class: 'sec s-sum', 'aria-label': 'Total sales breakdown' }, head('Total sales breakdown'),
         h('ul', { class: 'rows' }, rw('Orders', inr(x.placed)), rw('Cancelled and returned', x.back ? inr(-x.back) : '₹0'), rw('Total sales', inr(x.sales), 'sum'))),
-      productPart(r),
+      sourcePart(r), productPart(r),
       h('div', { class: 'two' },
         h('section', { class: 'sec', 'aria-label': 'Orders' }, head('Orders'), h('p', { class: 'big' }, n0(x.orders)), vs('orders'), smallGraph(r, 'Orders over these days', (b) => total(b, 'orders'), '', (v) => many(v, 'order', 'orders'))),
         h('section', { class: 'sec', 'aria-label': 'Average order' }, head('Average order'), h('p', { class: 'big' }, inr(x.average)), vs('average'), smallGraph(r, 'Average order over these days', avgOf, '₹', (v) => (v ? inr(v) : 'No orders'))))),

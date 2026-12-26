@@ -52,6 +52,15 @@ export function addAppError(kind, now = Date.now()) {
 }
 export const appErrors = () => readJson(path.join(dir(), 'app-errors.json'), {});
 
+// ----- names the owner gave to ad campaigns that arrive as a number -----
+let names = null;
+export const campaignNames = () => names || (names = readJson(path.join(dir(), 'campaign-names.json'), {}));
+export function nameCampaign(id, name) {
+  const all = { ...campaignNames() };
+  if (name) all[id] = name; else delete all[id];
+  writeJson(path.join(dir(), 'campaign-names.json'), all); names = all;
+}
+
 // ----- last health check and alert time -----
 export const lastHealth = () => readJson(path.join(dir(), 'health.json'), null);
 export const saveHealth = (h) => writeJson(path.join(dir(), 'health.json'), h);

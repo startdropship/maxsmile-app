@@ -10,7 +10,8 @@
 import { Readable } from 'node:stream';
 import readline from 'node:readline';
 import { admin } from './shop.js';
-import { loadOrders, saveOrders, loadHistory, saveHistory } from './data.js';
+import { loadOrders, saveOrders, loadHistory, saveHistory, campaignNames } from './data.js';
+import { sources } from './sources.js';
 
 const IST = 5.5 * 3600e3, HOUR = 36e5, DAY = 864e5, KEEP = 120, STEP = 14;
 export const dayOf = (t) => new Date(+new Date(t) + IST).toISOString().slice(0, 10);
@@ -195,6 +196,7 @@ export function refresh(now = Date.now(), minAge = 4 * 60e3) {
   return job;
 }
 export const busy = () => !!job;
+export const reading = () => !!(job || oldJob);
 
 // Orders that leave the 120 days become part of the totals for their day.
 function fold(db, floor) {
@@ -285,12 +287,14 @@ export function range(all, first, last, now, hist = EMPTY) {
   const prod = (s, id, q, title, sum) => { if (sum == null) sums = false; const e = prods[s].get(id) || { id, title, n: 0, off: 0 }; e.n += q; e.off += sum || 0; prods[s].set(id, e); };
   const offers = offersOf(all), pay = { app: [], web: [], all: [] }; let payKnown = true;
   for (const s in pay) for (let k = 0; k < 3; k++) pay[s].push([0, 0, 0, 0]);
+  const srcs = {}, src = (u, n, s) => { const e = srcs[u] = srcs[u] || [0, 0]; e[0] += n; e[1] += s; };
   const paid = (s, k, y, m = 1) => { for (let i = 0; i < 4; i++) pay[s][k][i] += m * (y[i] || 0); };
   for (const o of all) {
     const w = o.a ? 'app' : 'web';
     plus(o.t, w, 1, o.s, o.g);
     if (o.b) plus(o.bt, w, 0, -o.b, 0, o.b);
     if (o.t < from || o.t >= to) continue;
+    if (o.u != null) src(o.u, 1, o.s);
     if (o.r == null) payKnown = false; // read before this was kept
     for (const s of [w, 'all']) paid(s, o.o || 0, [1, o.s, o.r, o.d]);
     for (const s of [w, 'all']) { for (const [n, off] of offers(o)) code(s, n, 1, off); for (const [id, q, title, sum] of o.p) prod(s, id, q, title, sum); }
@@ -301,6 +305,7 @@ export function range(all, first, last, now, hist = EMPTY) {
     for (const [k, [n, s, g]] of Object.entries(x.h)) plus(t + parseInt(k, 10) * HOUR, k.endsWith('a') ? 'app' : 'web', n, s, g);
     if (t < from) continue;
     if (!x.y) payKnown = false;
+    for (const [u, [n, s]] of Object.entries(x.u || {})) src(u, n, s);
     for (const [s, y, m] of [['all', x.y, 1], ['web', x.y, 1], ['app', x.ya, 1], ['web', x.ya, -1]]) for (const k in y || {}) paid(s, k, y[k], m);
     for (const [s, c, p, m] of [['all', x.c, x.p, 1], ['web', x.c, x.p, 1], ['app', x.ca, x.pa, 1], ['web', x.ca, x.pa, -1]]) {
       for (const [n, [q, off]] of Object.entries(c || {})) code(s, n, m * q, m * off);
@@ -316,6 +321,7 @@ export function range(all, first, last, now, hist = EMPTY) {
   const paidAs = (p) => ({ online: some(p[1]), cod: { ...some(p[0], p[2]), part: Math.round(p[2][0]) } });
   return {
     from: first, to: last, days, by,
+    sources: payKnown ? sources(srcs, campaignNames()) : null,
     pay: payKnown ? { app: paidAs(pay.app), web: paidAs(pay.web), all: paidAs(pay.all) } : null,
     now: { app: tidy(cur.app), web: tidy(cur.web), all: tidy(sum(cur)) }, before: { app: tidy(prev.app), web: tidy(prev.web), all: tidy(sum(prev)) },
     // `later` marks hours and days that have not come yet, so a graph can leave them empty instead of drawing zero.

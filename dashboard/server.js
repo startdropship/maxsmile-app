@@ -127,6 +127,12 @@ const routes = {
     for (const x of lists) Object.assign(x, ph[x.id] || {});
     return { ...o, busy: orders.busy(), errors: data.appErrors() };
   },
+  async 'PUT /api/campaign-name'(req) {
+    const b = await body(req, 2000), id = String(b.id || ''), name = String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    if (!/^\d{4,20}$/.test(id)) throw new R.Bad('That campaign number does not look right.');
+    data.nameCampaign(id, name);
+    return { saved: true };
+  },
   async 'PUT /api/control'(req) {
     const c = R.cleanControl(await body(req, 50000));
     await checkCodes(c);
@@ -299,6 +305,7 @@ export async function handle(req, res) {
     if (p === '/api/logout' && req.method === 'POST') return send(res, 200, { ok: true }, { 'set-cookie': auth.setCookie('', secure(req)) });
 
     if (!signedIn) return send(res, 401, { error: 'Sign in first.' });
+    if (/^[a-z0-9.-]+$/i.test(req.headers.host || '') && secure(req)) here = req.headers.host;
     if (req.method !== 'GET' && req.headers['x-msd'] !== '1') return send(res, 403, { error: 'Refused.' });
     if (p === '/api/handover' && req.method === 'GET') {
       const h = data.handover();
@@ -316,6 +323,11 @@ export async function handle(req, res) {
   }
 }
 
+// Hostinger stops an app that nobody has asked for anything in 5 minutes. While older orders are still being
+// read, the dashboard asks itself for a small page so the reading is not cut off half way.
+let here = '';
+const awake = () => { if (here && orders.reading()) fetch(`https://${here}/api/me`, { signal: AbortSignal.timeout(8000) }).catch(() => {}); };
+
 // Hostinger starts the app through its own loader (global LsNode), so argv is not this file there.
 if (globalThis.LsNode || (process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url).pathname)) {
   http.createServer(handle).listen(cfg.port, () => console.log(`MaxSmile dashboard on port ${cfg.port}`));
@@ -323,6 +335,7 @@ if (globalThis.LsNode || (process.argv[1] && path.resolve(process.argv[1]) === n
   setInterval(() => runHealth().catch(() => {}), 6 * 3600e3).unref();
   setTimeout(() => runHealth().catch(() => {}), 30e3).unref();
   // Order totals are kept fresh, so the Overview opens at once.
+  setInterval(awake, 2 * 60e3).unref();
   setTimeout(() => orders.refresh(), 5e3).unref();
   setInterval(() => orders.refresh(), 3600e3).unref();
 }

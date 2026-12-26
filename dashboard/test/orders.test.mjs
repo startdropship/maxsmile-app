@@ -138,3 +138,12 @@ test('only the source and campaign of the visit are kept from an order', () => {
   assert.equal(O.cameFrom(order('2026-12-26T05:00:00Z', 1)), '|||x');
   assert.doesNotMatch(JSON.stringify([url('gclid=SECRET1'), url('fbclid=SECRET2')].map(O.shrink)), /SECRET|1\.2\.3|landing/);
 });
+
+test('orders are placed by source and campaign, in plain names', async () => {
+  const { sources, placeOf } = await import('../lib/sources.js');
+  const p = { '||#24049862802|g': 'google', 'g-ad-ac-4270|shopping-sales|x|': 'google', 'sr_facebook|a|b|g': 'meta', 'engage_360|whatsapp_campaign|Checkout-1|g': 'whatsapp', 'engage_ai|chatbot|r|g': 'google', 'engage_ai|chatbot|r|': 'chat', '|||': 'direct', '|||x': 'none', '|||f': 'meta', 'app|||': 'app', 'chatgpt.com|||': 'chatgpt', 'newsletter|email|dec|': 'email', 'igshopping|social||f': 'meta' };
+  for (const k in p) assert.equal(placeOf(k), p[k], k);
+  const s = sources({ '||#24049862802|g': [3, 900], 'g-ad-ac-4270|shopping-sales|standard-shopping|g': [2, 500], '|||': [4, 10.4] }, { 24049862802: 'Juicer' });
+  assert.deepEqual(s.map((x) => [x.name, x.n, x.sum, x.camps.length]), [['Google Ads', 5, 1400, 2], ['No tag on the link', 4, 10, 0]]);
+  assert.deepEqual([s[0].camps[0].name, s[0].camps[0].num, s[0].camps[1].raw], ['Juicer', '24049862802', 'standard-shopping (Google Ads account ending 4270)']);
+});
