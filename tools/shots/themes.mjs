@@ -33,7 +33,7 @@ if (process.env.MODE === 'banner') {
   .dots i{width:5px;height:5px;border-radius:5px;background:#D9D4CC}.dots i.on{width:16px;background:#3a2417}
   </style></head><body><div class="strip" id="strip">
   <div class="bn" id="bn"><img class="ph" id="ph" src="${IMG}" crossorigin="anonymous"><div class="fade"></div>
-   <div class="tx"><h1>Cosy winter<br>nights</h1><div class="sub">Rechargeable hot water bag. No water, no boiling.</div>
+   <div class="tx"><h1>Warm relief<br>from pain</h1><div class="sub">For cramps, back and neck. Charge, no boiling.</div>
    <div class="pr"><span class="p">₹1,177<s>₹1,647</s></span><span class="cta">Shop now</span></div></div></div>
   <div class="nx"><img src="${NEXT}"></div>
   <div class="dots"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div></div></body></html>`, { waitUntil: 'networkidle' });
@@ -48,8 +48,14 @@ if (process.env.MODE === 'banner') {
   });
   console.log('plate:', plate);
   await pg.waitForTimeout(800);
-  console.log(`==SHOT banner_strip.png ${(await pg.locator('#strip').screenshot()).toString('base64')}`);
-  console.log(`==SHOT banner_only.png ${(await pg.locator('#bn').screenshot()).toString('base64')}`);
+  for (const [k, u] of [['a', '428'], ['b', '160'], ['c', '338']]) {
+    await pg.evaluate(async (u) => { const im = document.getElementById('ph'); im.src = 'https://cdn.shopify.com/s/files/1/0744/9070/8285/files/electric-rechargeable-hot-water-bag-health-beauty-' + u + '.webp?v=1776201225'; await im.decode().catch(() => {});
+      const c = document.createElement('canvas'); c.width = 40; c.height = 200; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 40, im.naturalHeight, 0, 0, 40, 200); const d = x.getImageData(0, 0, 40, 200).data;
+      let r = 0, g = 0, bl = 0, n = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; bl += d[i + 2]; n++; }
+      document.getElementById('bn').style.setProperty('--plate', `rgb(${Math.round(r / n * 0.45)},${Math.round(g / n * 0.4)},${Math.round(bl / n * 0.38)})`); }, u);
+    await pg.waitForTimeout(600);
+    console.log(`==SHOT banner_${k}.png ${(await pg.locator('#strip').screenshot()).toString('base64')}`);
+  }
   await b.close();
   process.exit(0);
 }
