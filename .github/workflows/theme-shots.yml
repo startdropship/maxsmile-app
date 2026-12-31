@@ -18,6 +18,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Cut-outs (banner art modes only)
+        if: ${{ inputs.mode == 'warm' }}
+        run: |
+          pip install -q "rembg[cpu]==2.0.59" scipy pillow numpy
+          mkdir -p /tmp/art && python3 tools/art/cutouts.py
       - name: Playwright
         run: |
           mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1.49.1 >/dev/null
