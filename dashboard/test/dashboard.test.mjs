@@ -54,6 +54,7 @@ const mock = http.createServer((req, res) => {
       const s = store.discounts[v.c];
       return out({ data: { codeDiscountNodeByCode: s ? { codeDiscount: { __typename: 'DiscountCodeBasic', title: v.c, status: s } } : null } });
     }
+    if (q.includes('productByIdentifier')) return out({ data: { productByIdentifier: v.h === 'moon-lamp' ? { id: 'gid://shopify/Product/9', title: 'Moon lamp', handle: 'moon-lamp', status: 'ACTIVE', media: { nodes: [{ preview: { image: { url: 'https://cdn.shopify.com/a.jpg', width: 900 } } }, {}] } } : null } });
     if (q.includes('collectionByIdentifier')) return out({ data: { collectionByIdentifier: store.collections.includes(v.h) ? { id: 'gid://shopify/Collection/1', title: v.h } : null } });
     if (q.includes('collections(')) return out({ data: { collections: { nodes: store.collections.map((h, i) => ({ id: `gid://shopify/Collection/${i + 1}`, handle: h, title: h, productsCount: { count: 3 } })) } } });
     if (q.includes('shop { name }')) return out({ data: { shop: { name: 'Test' } } });
@@ -236,6 +237,19 @@ test('handover: preview shows what changes, keys are refused, older copies are k
   const info = await call('GET', '/api/handover/info');
   assert.equal(info.j.older.length, 1);
   assert.match((await call('GET', '/api/handover')).t, /## Next/);
+  assert.match((await call('GET', '/api/handover/older/' + info.j.older[0])).t, /What is built/);
+  assert.equal((await call('GET', '/api/handover/older/..%2fHANDOVER.md')).status, 404);
+  // an entry goes on top of the log and nothing older moves
+  const log = two + '\n## Change log\n\n- 24 Dec: first\n  second line\n- 13 Dec: start\n';
+  await call('POST', '/api/handover', { text: log, confirm: true });
+  assert.equal((await call('POST', '/api/handover/entry', { who: 'Ravi', what: '' })).status, 400);
+  assert.equal((await call('POST', '/api/handover/entry', { who: 'Ravi', what: 'key shpat_abc' })).status, 400);
+  assert.equal((await call('POST', '/api/handover/entry', { who: 'Ravi', what: 'Fixed the cart.', checked: 'phone' })).status, 200);
+  const now = (await call('GET', '/api/handover')).t;
+  assert.match(now, /## Change log\n\n- .*by Ravi: Fixed the cart\. Checked: phone\n\n- 24 Dec: first\n  second line\n- 13 Dec: start\n$/);
+  const cut = await call('POST', '/api/handover/preview', { text: now.replace(/- 24 Dec: first\n  second line\n/, '') });
+  assert.deepEqual(cut.j.diff.lostEntries, ['- 24 Dec: first second line']);
+  assert.deepEqual((await call('POST', '/api/handover/preview', { text: now })).j.diff.lostEntries, []);
 });
 
 test('five wrong passwords from one address lock it out', async () => {
@@ -244,4 +258,42 @@ test('five wrong passwords from one address lock it out', async () => {
   for (let i = 0; i < 4; i++) await call('POST', '/api/login', { password: 'wrong' });
   assert.equal((await call('POST', '/api/login', { password: 'correct horse battery' })).status, 429);
   jar.c = save;
+});
+
+test('the order of the home page is saved in one go and checked against the app', async () => {
+  const sections = [{ section: 'Lightning deals', show: true, sort_order: 30 }, { section: 'Recently viewed', show: false, sort_order: 40 }];
+  const r = await call('PUT', '/api/layout', { sections });
+  assert.equal(r.status, 200, r.t);
+  assert.equal(r.j.live, true);
+  assert.equal(store.objects.get('app_home_section/recently-viewed').fields.show, 'false');
+  assert.equal(store.objects.get('app_home_section/lightning-deals').fields.sort_order, '30');
+  assert.equal((await call('PUT', '/api/layout', { sections: [sections[0], sections[0]] })).status, 400);
+  assert.equal((await call('PUT', '/api/layout', { sections: [{ section: 'Nope', show: true }] })).status, 400);
+  assert.equal((await call('PUT', '/api/layout', {})).status, 400);
+});
+
+test('a product is found by its handle, with its photos', async () => {
+  const r = await call('GET', '/api/products?handle=moon-lamp');
+  assert.deepEqual(r.j.products[0].images, [{ url: 'https://cdn.shopify.com/a.jpg', w: 900 }]);
+  assert.deepEqual((await call('GET', '/api/products?handle=gone')).j.products, []);
+});
+
+test('the live phone needs a sign-in, may only read the store, and cannot be framed elsewhere', async () => {
+  const get = (p, cookie) => fetch(base + p, { headers: cookie ? { cookie } : {} });
+  assert.equal((await get('/phone-config.js')).status, 401);
+  assert.equal((await get('/phone/index.html')).status, 401);
+  // The phone's files stay outside public/, where the host would hand them out without a sign-in.
+  assert.equal(fs.existsSync(new URL('../public/phone', import.meta.url)), false);
+  if (fs.existsSync(new URL('../phone/index.html', import.meta.url))) assert.equal((await get('/phone/index.html', jar.c)).status, 200);
+  assert.equal((await get('/phone/..%2fserver.js', jar.c)).status, 404);
+  const c = await get('/phone-config.js', jar.c);
+  assert.equal(c.status, 200);
+  const js = await c.text();
+  assert.match(js, /^window\.__MSD=\{"shop":/);
+  assert.doesNotMatch(js, /shpat_|secret|horse/);
+  const csp = c.headers.get('content-security-policy');
+  assert.match(csp, /frame-ancestors 'self'/);
+  assert.match(csp, /connect-src https:\/\/[a-z.]+myshopify\.com;/);
+  assert.doesNotMatch(csp, /script-src[^;]*unsafe/);
+  assert.match((await get('/')).headers.get('content-security-policy'), /frame-ancestors 'none'/);
 });
