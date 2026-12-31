@@ -27,7 +27,7 @@ jobs:
     steps:
       - env:
           MODE: ${{ inputs.mode || 'auto' }}
-          SERVER: https://maxsmile-app-server.vercel.app/api/stock-sync
+          SERVER: https://maxsmile-app-server.vercel.app/api/health
         run: |
           set -euo pipefail
           case "$MODE" in dry|auto) ;; *) echo "mode must be dry or auto"; exit 1;; esac

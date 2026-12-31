@@ -1,4 +1,4 @@
-// POST /api/stock-sync -> daily stock update from the supplier's newest inventory file into Shopify.
+// POST /api/health with ?job=stock-sync -> daily stock update from the supplier's newest inventory file into Shopify.
 // Called only by .github/workflows/stock-sync.yml on main: the caller must send a GitHub Actions
 // OIDC token for that workflow (no shared password to keep). Two steps:
 //   { stage: "start" }                -> starts a Shopify bulk read of all products, returns its id
@@ -8,12 +8,11 @@
 // The settings (supplier folder, allowed vendors, locations, live switch, limits) are kept in the
 // shop metafield stock_sync.config, not in this public repo and not in the request.
 import crypto from 'node:crypto';
-import { json } from '../lib/util.js';
-import { admin } from '../lib/shopify.js';
-import { listFolder, download } from '../lib/drivepub.js';
-import { pickNewest, readSheet, readBulk, plan, indiaDay } from '../lib/stocksync.js';
+import { json } from './util.js';
+import { admin } from './shopify.js';
+import { listFolder, download } from './drivepub.js';
+import { pickNewest, readSheet, readBulk, plan, indiaDay } from './stocksync.js';
 
-export const maxDuration = 300;
 
 const REPO = 'startdropship/maxsmile-app';
 const WORKFLOW = `${REPO}/.github/workflows/stock-sync.yml@refs/heads/main`;
@@ -155,7 +154,7 @@ async function finish(b, now) {
   return { status: 'done', ...summary, report_errors: reportErrors };
 }
 
-export async function POST(req) {
+export async function stockSync(req) {
   const why = await checkCaller(req).catch(() => 'check failed');
   if (why) return json({ error: 'not allowed', why }, 403);
   let b;

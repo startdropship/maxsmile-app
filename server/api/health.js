@@ -2,6 +2,7 @@ import { env, ipOf, tooMany } from '../lib/util.js';
 import { storeCheck, admin } from '../lib/shopify.js';
 import { ORDERS_QUERY } from './orders.js';
 import { mailCheck } from '../lib/ses.js';
+import { stockSync } from '../lib/stocksyncapi.js';
 // GET -> which settings are filled in (never their values), to check the setup.
 // GET ?check=store -> also tries the store: 'ok', or why the store refused (no keys shown).
 const NAMES = ['SHOPIFY_SHOP', 'SHOPIFY_CLIENT_ID', 'SHOPIFY_CLIENT_SECRET', 'SESSION_SECRET', 'WA_TOKEN', 'WA_PHONE_ID', 'WA_TEMPLATE', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'SHOPIFY_WEBHOOK_SECRET', 'SES_ACCESS_KEY_ID', 'SES_SECRET_ACCESS_KEY', 'SES_REGION', 'MAIL_FROM', 'POINTS_SPEND'];
@@ -41,4 +42,11 @@ export async function GET(req) {
     } catch (e) { out.signin = String((e && e.message) || e).replace(/shpat_\w+/g, '').replace(/gid:\/\/\S+/g, '').slice(0, 220); }
   }
   return new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+}
+
+// POST -> the daily stock update (lib/stocksyncapi.js). It lives here because the free Vercel plan
+// allows 12 functions and api/ already has 12. Only the stock-sync workflow on main may call it.
+export const maxDuration = 60;
+export async function POST(req) {
+  return stockSync(req);
 }

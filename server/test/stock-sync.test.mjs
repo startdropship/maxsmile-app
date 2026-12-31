@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { dateInName, pickNewest, readSheet, readBulk, plan, parseCsv } from '../lib/stocksync.js';
 import { parseFolderPage } from '../lib/drivepub.js';
-import { checkCaller } from '../api/stock-sync.js';
+import { checkCaller } from '../lib/stocksyncapi.js';
 
 const NOW = Date.parse('2026-12-31T10:00:00Z');
 
