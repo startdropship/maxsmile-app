@@ -14,7 +14,7 @@ if (process.env.MODE === 'warm') {
   const du = (f, t) => `data:${t};base64,` + fs.readFileSync('/tmp/art/' + f).toString('base64');
   const A = { belt: du('belt.png', 'image/png'), ebag: du('ebag.png', 'image/png'), duck: du('duck.png', 'image/png') };
   const banner = (bg, pos) => `<div class="wb" style="position:relative;width:336px;height:196px;border-radius:16px;overflow:hidden;background:#F3E7DA;font-family:'Plus Jakarta Sans',sans-serif">
-    <img src="${bg}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:${pos};filter:saturate(1.05) brightness(1.04) sepia(.12)">
+    <img src="${bg}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:${pos};filter:blur(5px) saturate(1.05) brightness(1.06);transform:scale(1.08)">
     <div style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(250,241,230,.96) 0%,rgba(250,241,230,.88) 36%,rgba(250,241,230,.0) 62%)"></div>
     <img src="${A.belt}" style="position:absolute;right:30px;top:30px;width:150px;filter:drop-shadow(0 10px 10px rgba(70,40,20,.28));transform:rotate(-6deg)">
     <img src="${A.ebag}" style="position:absolute;right:74px;bottom:10px;width:98px;filter:drop-shadow(0 10px 10px rgba(70,40,20,.3));transform:rotate(4deg)">
@@ -25,7 +25,7 @@ if (process.env.MODE === 'warm') {
       <span style="margin-top:auto;align-self:flex-start;background:#3B2416;color:#FFF6EC;font:700 11.5px 'Plus Jakarta Sans';border-radius:999px;padding:7px 16px">Explore</span></div></div>`;
   const pg = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 });
   const head = `<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=block" rel="stylesheet">`;
-  for (const [k, bg, pos] of [['A', 'bgA.jpg', '50% 60%'], ['B', 'bgB.jpg', '30% 70%']]) {
+  for (const [k, bg, pos] of [['A', 'bgA.jpg', '50% 30%'], ['B', 'bgB.jpg', '40% 30%']]) {
     await pg.setContent(`<html><head>${head}</head><body style="margin:0;background:#fff;padding:12px">${banner(du(bg, 'image/jpeg'), pos)}</body></html>`, { waitUntil: 'networkidle' });
     await pg.evaluate(() => document.fonts.ready); await pg.waitForTimeout(500);
     console.log(`==SHOT warm_${k}.png ${(await pg.locator('.wb').screenshot()).toString('base64')}`);
@@ -35,7 +35,7 @@ if (process.env.MODE === 'warm') {
   await pg.waitForTimeout(8000);
   await pg.evaluate(() => { S.theme = 'default'; S.scr = 'home'; S.htab = null; render(true); });
   await pg.waitForTimeout(4000);
-  for (const [k, bg, pos] of [['A', 'bgA.jpg', '50% 60%'], ['B', 'bgB.jpg', '30% 70%']]) {
+  for (const [k, bg, pos] of [['A', 'bgA.jpg', '50% 30%'], ['B', 'bgB.jpg', '40% 30%']]) {
     const html = `<div id="wstrip" style="position:relative;height:226px;overflow:hidden;background:#fff"><div style="position:absolute;left:16px;top:10px">${banner(du(bg, 'image/jpeg'), pos)}</div>
       <div style="position:absolute;left:362px;top:10px;width:336px;height:196px;border-radius:16px;background:#E8F1F6"></div>
       <div style="position:absolute;left:0;right:0;top:214px;display:flex;justify-content:center;gap:5px"><i style="width:16px;height:5px;border-radius:5px;background:#3B2416"></i>${'<i style="width:5px;height:5px;border-radius:5px;background:#D9D4CC"></i>'.repeat(5)}</div></div>`;

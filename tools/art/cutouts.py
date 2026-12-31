@@ -9,8 +9,8 @@ P = {
   'ebag': C + 'electric-rechargeable-hot-water-bag-health-beauty-722.webp',
   'duck': C + 'yellow-duck-hot-water-bag-with-cover-health-personal-care-192.webp',
 }
-BG = {'bgA': 'https://unsplash.com/photos/F42o5XAMOnI/download?force=true&w=1800',
-      'bgB': 'https://unsplash.com/photos/VSRjzIj0148/download?force=true&w=1800'}
+BG = {'bgA': C + 'rechargeable-menstrual-heating-belt-electronics-305.webp',
+      'bgB': C + 'electric-rechargeable-hot-water-bag-health-beauty-613.webp'}
 def get(u):
     r = urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'Mozilla/5.0'}), timeout=60)
     return Image.open(io.BytesIO(r.read())).convert('RGB')
