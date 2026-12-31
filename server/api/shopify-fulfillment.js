@@ -1,9 +1,29 @@
 // Shopify webhook "fulfillments/create": tells the buyer's phone that the order has shipped.
 // Only messages Shopify signed (SHOPIFY_WEBHOOK_SECRET) are read. Until PUSH_LIVE is "1",
 // pushes go only to the test customers listed in PUSH_TEST_CUSTOMERS (customer ids).
+// GET         -> is it on, for everyone or only for the test customers? (never the ids)
+// GET ?sync=1 -> makes Shopify's shipping notice match the settings: on when either is set, removed when neither is
 import crypto from 'node:crypto';
-import { env, json } from '../lib/util.js';
+import { env, ipOf, json, tooMany } from '../lib/util.js';
 import { admin } from '../lib/shopify.js';
+import { sync } from './shopify-order-ga.js';
+
+// The only fields Shopify is asked to send here: no customer, no address.
+export const FIELDS = ['id', 'order_id', 'status'];
+
+export async function GET(req, _ctx, run = admin) {
+  const live = env('PUSH_LIVE', false) === '1';
+  const test = !live && !!env('PUSH_TEST_CUSTOMERS', false);
+  const out = { ok: true, live, test };
+  if (new URL(req.url).searchParams.get('sync') === '1') {
+    if (tooMany('ful:' + ipOf(req), 10, 36e5)) return json({ ...out, note: 'try later' });
+    // Fixed to this server's own public name, so nobody can point the store at another address.
+    const host = env('VERCEL_PROJECT_PRODUCTION_URL', false) || env('PUBLIC_HOST', false);
+    if (!host) out.shopify = 'no public host name';
+    else try { out.shopify = await sync(`https://${host}/api/shopify-fulfillment`, live || test, run, 'FULFILLMENTS_CREATE', FIELDS); } catch (e) { out.shopify = String((e && e.message) || e).replace(/shpat_\w+/g, '').slice(0, 200); }
+  }
+  return json(out);
+}
 
 export async function POST(req) {
   const raw = await req.text();
