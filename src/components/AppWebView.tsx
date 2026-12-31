@@ -1,5 +1,6 @@
 import { BrandSplash } from './BrandSplash';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { createURL } from 'expo-linking';
 import { StatusBar, type StatusBarStyle } from 'expo-status-bar';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, Linking, Platform, Share, StyleSheet, View } from 'react-native';
@@ -25,10 +26,19 @@ const BASE_URL = `https://${store.domain}/`;
 
 // In Expo Go (the preview you test with) a small theme switcher shows, so every
 // festival and season theme can be checked. Shoppers never see it.
+// Audit Dec 31: the store build reported expoGoConfig too, so the Theme button and the
+// test-only links (sample orders, sample account) showed in the release APK. Expo Go is now
+// told apart by the link scheme it hands out (exp://); the store build uses maxsmile://.
 const PREVIEW =
   Constants.executionEnvironment === ExecutionEnvironment.StoreClient ||
   Constants.appOwnership === 'expo' ||
-  !!(Constants as unknown as { expoGoConfig?: unknown }).expoGoConfig;
+  (() => {
+    try {
+      return /^exps?:\/\//.test(createURL('/'));
+    } catch {
+      return false;
+    }
+  })();
 
 // Pages that may load inside the app: the screens themselves and the
 // inline video players. Everything else opens outside (WhatsApp, the browser).
