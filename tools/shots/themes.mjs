@@ -9,6 +9,50 @@ new Function(ts.replace(/const APP_HTML: string =/, 'const APP_HTML =').replace(
 fs.writeFileSync('app.html', globalThis.__H);
 
 const b = await chromium.launch();
+if (process.env.MODE === 'banner') {
+  // One banner sample for review (BANNER-SPEC.md). Picture only, not app code.
+  const pg = await b.newPage({ viewport: { width: 390, height: 260 }, deviceScaleFactor: 3 });
+  const IMG = 'https://cdn.shopify.com/s/files/1/0744/9070/8285/files/electric-rechargeable-hot-water-bag-health-beauty-613.webp?v=1776201225';
+  const NEXT = 'https://cdn.shopify.com/s/files/1/0744/9070/8285/files/2-in-1-lemon-squeezer-home-kitchen-415.webp?v=1776233244';
+  await pg.setContent(`<!DOCTYPE html><html><head><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=block" rel="stylesheet"><style>
+  *{box-sizing:border-box;margin:0}body{background:#fff;font-family:'Plus Jakarta Sans',sans-serif;width:390px}
+  .strip{position:relative;height:232px;overflow:hidden;padding-top:12px}
+  .bn{position:absolute;left:16px;top:12px;width:336px;height:196px;border-radius:16px;overflow:hidden;background:var(--plate,#3a2417)}
+  .ph{position:absolute;right:0;top:0;width:232px;height:196px;object-fit:cover;object-position:52% 58%}
+  .fade{position:absolute;left:96px;top:0;width:96px;height:196px;background:linear-gradient(90deg,var(--plate,#3a2417) 8%,rgba(0,0,0,0))}
+  .tx{position:absolute;left:16px;top:16px;bottom:16px;width:156px;display:flex;flex-direction:column;color:#FFF3E3}
+  .tag{font:700 9.5px 'Plus Jakarta Sans';letter-spacing:.12em;color:#F6B26B}
+  h1{font:800 22px/1.04 'Plus Jakarta Sans';letter-spacing:-.02em;margin-top:6px}
+  .sub{font:500 11.5px/1.35 'Plus Jakarta Sans';opacity:.85;margin-top:7px}
+  .pr{margin-top:auto;display:flex;align-items:center;gap:8px}
+  .cta{background:#FFF3E3;color:#3a2417;font:700 11.5px 'Plus Jakarta Sans';border-radius:999px;padding:7px 14px}
+  .p{font:800 13px 'Plus Jakarta Sans'}.p s{font:500 10.5px 'Plus Jakarta Sans';opacity:.7;margin-left:4px}
+  .nx{position:absolute;left:362px;top:12px;width:336px;height:196px;border-radius:16px;overflow:hidden;background:#F4EFE6}
+  .nx img{position:absolute;right:0;top:0;width:196px;height:196px;object-fit:cover}
+  .dots{position:absolute;left:0;right:0;top:216px;display:flex;justify-content:center;gap:5px}
+  .dots i{width:5px;height:5px;border-radius:5px;background:#D9D4CC}.dots i.on{width:16px;background:#3a2417}
+  </style></head><body><div class="strip" id="strip">
+  <div class="bn" id="bn"><img class="ph" id="ph" src="${IMG}" crossorigin="anonymous"><div class="fade"></div>
+   <div class="tx"><div class="tag">WINTER WARMERS</div><h1>Cosy winter<br>nights</h1><div class="sub">Rechargeable hot water bag. No water, no boiling.</div>
+   <div class="pr"><span class="cta">Shop now</span><span class="p">₹1,177<s>₹1,647</s></span></div></div></div>
+  <div class="nx"><img src="${NEXT}"></div>
+  <div class="dots"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div></div></body></html>`, { waitUntil: 'networkidle' });
+  await pg.evaluate(() => document.fonts.ready);
+  const plate = await pg.evaluate(async () => {
+    const im = document.getElementById('ph'); await im.decode().catch(() => {});
+    try { const c = document.createElement('canvas'); c.width = 40; c.height = 200; const x = c.getContext('2d');
+      x.drawImage(im, 0, 0, 40, im.naturalHeight, 0, 0, 40, 200); const d = x.getImageData(0, 0, 40, 200).data;
+      let r = 0, g = 0, bl = 0, n = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; bl += d[i + 2]; n++; }
+      r = Math.round(r / n * 0.45); g = Math.round(g / n * 0.4); bl = Math.round(bl / n * 0.36);
+      const v = `rgb(${r},${g},${bl})`; document.getElementById('bn').style.setProperty('--plate', v); return v; } catch (e) { return 'fallback ' + e.message; }
+  });
+  console.log('plate:', plate);
+  await pg.waitForTimeout(800);
+  console.log(`==SHOT banner_strip.png ${(await pg.locator('#strip').screenshot()).toString('base64')}`);
+  console.log(`==SHOT banner_only.png ${(await pg.locator('#bn').screenshot()).toString('base64')}`);
+  await b.close();
+  process.exit(0);
+}
 if (process.env.MODE === 'offers') {
   // Design sample drawn over the real app page (its header, fonts and bottom bar stay). Picture only, not app code.
   const pg = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
