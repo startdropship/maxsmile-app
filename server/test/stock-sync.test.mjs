@@ -120,3 +120,14 @@ test('only the stock-sync workflow on main may call', async () => {
   const t = make(good); const bad = t.headers.get('authorization').slice(0, -4) + 'AAAA';
   assert.equal(await checkCaller({ headers: new Headers({ authorization: bad }) }, NOW, fetchFn), 'bad signature');
 });
+
+import { keyOk } from '../lib/stocksyncapi.js';
+import nodeCrypto from 'node:crypto';
+test('timer key: only the key whose sha256 is stored passes', () => {
+  const h = nodeCrypto.createHash('sha256').update('k-123').digest('hex');
+  assert.equal(keyOk('k-123', h), true);
+  assert.equal(keyOk('k-124', h), false);
+  assert.equal(keyOk('', h), false);
+  assert.equal(keyOk('k-123', ''), false);
+  assert.equal(keyOk('k-123', 'zz'), false);
+});

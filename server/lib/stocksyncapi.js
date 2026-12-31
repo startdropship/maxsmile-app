@@ -172,13 +172,32 @@ async function saveStop(c, now, status, reason, extra = {}) {
   return summary;
 }
 
+// One run at a time: a lock in the shop metafield stock_sync.lock, taken with compareDigest so two
+// callers starting together cannot both get it. A lock older than 15 minutes counts as left over.
+async function takeLock(c, now) {
+  const d = await admin('{shop{metafield(namespace:"stock_sync",key:"lock"){value compareDigest}}}');
+  const m = d.shop.metafield;
+  const held = m ? JSON.parse(m.value || '{}') : {};
+  if (held.at && now - held.at < 15 * 6e4) return false;
+  const r = await admin('mutation($m:[MetafieldsSetInput!]!){metafieldsSet(metafields:$m){userErrors{code message}}}', {
+    m: [{ ownerId: c.shop, namespace: 'stock_sync', key: 'lock', type: 'json', value: JSON.stringify({ at: now }), compareDigest: m ? m.compareDigest : null }],
+  });
+  return !r.metafieldsSet.userErrors.length;
+}
+async function dropLock(c) {
+  await admin('mutation($m:[MetafieldsSetInput!]!){metafieldsSet(metafields:$m){userErrors{message}}}', {
+    m: [{ ownerId: c.shop, namespace: 'stock_sync', key: 'lock', type: 'json', value: JSON.stringify({ at: 0 }) }],
+  }).catch(() => {});
+}
+
 async function finish(b, now) {
   const c = await settings();
+  if (!(await takeLock(c, now))) return { status: 'skipped', reason: 'another run is going' };
   try { return await finishWith(c, b, now); } catch (e) {
     const reason = String(e.message || e).replace(/shpat_\w+/g, '').slice(0, 200);
     await saveStop(c, now, 'error', reason);
     throw e;
-  }
+  } finally { await dropLock(c); }
 }
 
 async function finishWith(c, b, now) {
@@ -217,11 +236,23 @@ async function finishWith(c, b, now) {
   };
   const reportErrors = await saveReport(c.shop, summary, p).catch((e) => [String(e.message || e).slice(0, 200)]);
   console.log('stock-sync', JSON.stringify(summary));
-  return { ...summary, status: 'done', report_errors: reportErrors };
+  return { ...summary, report_errors: reportErrors };
+}
+
+// A second caller: the timer on the web hosting sends x-stock-key; the store setting keeps only its
+// sha256 (keyHash), so the key itself is in neither this repo nor Shopify.
+export function keyOk(key, hash) {
+  if (!key || !/^[0-9a-f]{64}$/.test(String(hash || ''))) return false;
+  const a = crypto.createHash('sha256').update(String(key)).digest();
+  return crypto.timingSafeEqual(a, Buffer.from(hash, 'hex'));
 }
 
 export async function stockSync(req) {
-  const why = await checkCaller(req).catch(() => 'check failed');
+  let why = await checkCaller(req).catch(() => 'check failed');
+  if (why && req.headers.get('x-stock-key')) {
+    const c = await settings().catch(() => null);
+    if (c && keyOk(req.headers.get('x-stock-key'), c.keyHash)) why = '';
+  }
   if (why) return json({ error: 'not allowed', why }, 403);
   let b;
   try { b = await req.json(); } catch { return json({ error: 'bad body' }, 400); }
