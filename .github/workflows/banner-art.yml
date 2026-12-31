@@ -1,0 +1,37 @@
+name: Banner art mock-up
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: render mode in tools/shots/themes.mjs
+        required: false
+        default: 'warm'
+jobs:
+  art:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Cut-outs
+        run: |
+          pip install -q "rembg[cpu]==2.0.59" scipy pillow numpy
+          mkdir -p /tmp/art && python tools/art/cutouts.py
+      - name: Playwright
+        run: |
+          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1.49.1 >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+      - name: Render
+        env:
+          MODE: ${{ inputs.mode }}
+          NODE_PATH: /tmp/pw/node_modules
+        run: |
+          cp tools/shots/themes.mjs /tmp/pw/themes.mjs
+          cd /tmp/pw && ln -sf $GITHUB_WORKSPACE/src src
+          python3 -m http.server 8080 >/dev/null 2>&1 &
+          sleep 1
+          node themes.mjs
