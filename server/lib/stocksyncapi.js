@@ -11,7 +11,7 @@ import crypto from 'node:crypto';
 import { json } from './util.js';
 import { admin } from './shopify.js';
 import { listFolder, download } from './drivepub.js';
-import { pickNewest, readSheet, plan, indiaDay } from './stocksync.js';
+import { pickNewest, readSheet, plan, indiaDay, normSku } from './stocksync.js';
 
 
 const REPO = 'startdropship/maxsmile-app';
@@ -239,6 +239,72 @@ async function finishWith(c, b, now) {
   return { ...summary, report_errors: reportErrors };
 }
 
+
+// { stage: "clear", mode: "dry"|"live", since, limit } -> removes the stock that sits at the locked
+// location for the SKUs the owner agreed to (list in shop metafield stock_sync.clear_list), only where:
+// the product is an allowed vendor and active, the newest supplier sheet shows 0, and no order with
+// that SKU was placed since `since`. The old numbers are saved to stock_sync.cleared before any change.
+export function pickClear({ list, variants, sheet, vendors, ordered }) {
+  const allow = new Set(vendors.map((v) => v.trim().toLowerCase()));
+  const want = new Set(list.map(normSku));
+  const out = { rows: [], otherVendor: 0, notActive: 0, sheetNot0: 0, ordered: 0, noLockedStock: 0 };
+  for (const v of variants) {
+    const k = normSku(v.sku);
+    if (!want.has(k)) continue;
+    if (!allow.has(String(v.vendor || '').trim().toLowerCase())) { out.otherVendor++; continue; }
+    if (v.status !== 'ACTIVE') { out.notActive++; continue; }
+    if (sheet.get(k) !== 0) { out.sheetNot0++; continue; }
+    if (ordered.has(k)) { out.ordered++; continue; }
+    if (!v.level || !(v.locked > 0)) { out.noLockedStock++; continue; }
+    out.rows.push(v);
+  }
+  return out;
+}
+
+async function clearLocked(b, now) {
+  const c = await settings();
+  const d0 = await admin('{shop{metafield(namespace:"stock_sync",key:"clear_list"){value}}}');
+  const list = JSON.parse((d0.shop.metafield && d0.shop.metafield.value) || '[]');
+  if (!Array.isArray(list) || !list.length) return { status: 'skipped', reason: 'clear_list is empty' };
+  const since = String(b.since || '');
+  if (!/^\d{4}-\d\d-\d\dT/.test(since)) return { status: 'error', reason: 'since is required (ISO time)' };
+  const f = pickNewest(await listFolder(String(c.folder)), now);
+  if (!f) return { status: 'skipped', reason: 'no supplier file' };
+  const sheet = readSheet(await download(f.id)).stock;
+  const locked = gid('Location', c.locked), editable = gid('Location', c.editable);
+  const variants = [], ordered = new Set();
+  for (let i = 0; i < list.length; i += 40) {
+    const q = list.slice(i, i + 40).map((x) => `sku:${x}`).join(' OR ');
+    const vs = await pages(`query($after:String,$q:String!){productVariants(first:100,after:$after,query:$q){pageInfo{hasNextPage endCursor} nodes{sku product{vendor status} inventoryItem{id lk: inventoryLevel(locationId:"${locked}"){id quantities(names:["available"]){quantity}} ed: inventoryLevel(locationId:"${editable}"){quantities(names:["available"]){quantity}}}}}}`, { q }, (d) => d.productVariants);
+    for (const v of vs) variants.push({ sku: v.sku, vendor: v.product.vendor, status: v.product.status, item: v.inventoryItem.id,
+      level: v.inventoryItem.lk && v.inventoryItem.lk.id, locked: v.inventoryItem.lk ? v.inventoryItem.lk.quantities[0].quantity : null,
+      delhi: v.inventoryItem.ed ? v.inventoryItem.ed.quantities[0].quantity : null });
+    const os = await pages(`query($after:String,$q:String!){orders(first:100,after:$after,query:$q){pageInfo{hasNextPage endCursor} nodes{lineItems(first:50){nodes{sku}}}}}`, { q: `created_at:>=${since} AND (${q})` }, (d) => d.orders);
+    for (const o of os) for (const li of o.lineItems.nodes) if (li.sku) ordered.add(normSku(li.sku));
+  }
+  const p = pickClear({ list, variants, sheet, vendors: c.vendors, ordered });
+  const backup = p.rows.map((r) => `${r.sku} ${r.item.replace(/\D/g, '')} locked ${r.locked} delhi ${r.delhi ?? '-'}`);
+  const key = `cleared_${indiaDay(now).replace(/-/g, '')}`;
+  const saved = await admin('mutation($m:[MetafieldsSetInput!]!){metafieldsSet(metafields:$m){userErrors{message}}}', {
+    m: [{ ownerId: c.shop, namespace: 'stock_sync', key, type: 'json', value: JSON.stringify({ at: new Date(now).toISOString(), file: f.name, rows: backup }) }],
+  });
+  if (saved.metafieldsSet.userErrors.length) return { status: 'error', reason: 'backup not saved: ' + saved.metafieldsSet.userErrors[0].message };
+  const todo = b.mode === 'live' ? p.rows.slice(0, Math.max(0, Number(b.limit) || p.rows.length)) : [];
+  let cleared = 0; const failed = [];
+  for (let i = 0; i < todo.length; i += 25) {
+    const part = todo.slice(i, i + 25);
+    const body = part.map((r, j) => `d${j}: inventoryDeactivate(inventoryLevelId: "${r.level}") { userErrors { message } }`).join('\n');
+    try {
+      const d = await admin(`mutation {\n${body}\n}`);
+      part.forEach((r, j) => { const ue = d[`d${j}`].userErrors; if (ue.length) failed.push(`${r.sku}: ${ue[0].message}`); else cleared++; });
+    } catch (e) { part.forEach((r) => failed.push(`${r.sku}: ${String(e.message || e).slice(0, 80)}`)); }
+  }
+  return { status: failed.length ? 'error' : 'done', mode: b.mode === 'live' ? 'live' : 'dry run', file: f.name, backup_key: key,
+    listed: list.length, variants_found: variants.length, other_vendor: p.otherVendor, not_active: p.notActive, sheet_not_0: p.sheetNot0,
+    ordered_since: p.ordered, no_locked_stock: p.noLockedStock, to_clear: p.rows.length, locked_units: p.rows.reduce((a, r) => a + r.locked, 0),
+    cleared, failed: failed.slice(0, 30), sample: backup.slice(0, 5) };
+}
+
 // A second caller: the timer on the web hosting sends x-stock-key; the store setting keeps only its
 // sha256 (keyHash), so the key itself is in neither this repo nor Shopify.
 export function keyOk(key, hash) {
@@ -259,6 +325,7 @@ export async function stockSync(req) {
   try {
     if (b.stage === 'file') return json(await fileCheck(Date.now()));
     if (b.stage === 'run') return json(await finish(b, Date.now()));
+    if (b.stage === 'clear') return json(await clearLocked(b, Date.now()));
     return json({ error: 'stage must be run or file' }, 400);
   } catch (e) {
     return json({ status: 'error', error: String(e.message || e).replace(/shpat_\w+/g, '').slice(0, 300) }, 500);

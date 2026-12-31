@@ -131,3 +131,20 @@ test('timer key: only the key whose sha256 is stored passes', () => {
   assert.equal(keyOk('k-123', ''), false);
   assert.equal(keyOk('k-123', 'zz'), false);
 });
+
+import { pickClear } from '../lib/stocksyncapi.js';
+test('clear picks only allowed, active, sheet-0, unordered SKUs with locked stock', () => {
+  const sheet = new Map([['a', 0], ['b', 0], ['c', 5], ['d', 0], ['e', 0], ['f', 0]]);
+  const variants = [
+    { sku: 'A', vendor: 'Wukusy', status: 'ACTIVE', level: 'L1', locked: 9 },
+    { sku: 'b', vendor: 'MaxSmile', status: 'ACTIVE', level: 'L2', locked: 9 },
+    { sku: 'c', vendor: 'Wukusy', status: 'ACTIVE', level: 'L3', locked: 9 },
+    { sku: 'd', vendor: 'Wukusy', status: 'ACTIVE', level: 'L4', locked: 9 },
+    { sku: 'e', vendor: 'Wukusy', status: 'DRAFT', level: 'L5', locked: 9 },
+    { sku: 'f', vendor: 'wukusy', status: 'ACTIVE', level: 'L6', locked: 0 },
+    { sku: 'z', vendor: 'Wukusy', status: 'ACTIVE', level: 'L7', locked: 9 },
+  ];
+  const r = pickClear({ list: ['a', 'b', 'c', 'd', 'e', 'f'], variants, sheet, vendors: ['Wukusy'], ordered: new Set(['d']) });
+  assert.deepEqual(r.rows.map((x) => x.level), ['L1']);
+  assert.equal(r.otherVendor, 1); assert.equal(r.sheetNot0, 1); assert.equal(r.ordered, 1); assert.equal(r.notActive, 1); assert.equal(r.noLockedStock, 1);
+});

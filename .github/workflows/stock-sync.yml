@@ -12,6 +12,12 @@ on:
       mode:
         description: 'dry (never writes), auto (writes only if the store setting says live) or file (reads the supplier file only)'
         default: dry
+      since:
+        description: 'clear modes only: skip SKUs ordered at or after this ISO time'
+        default: ''
+      limit:
+        description: 'clear-live only: most SKUs to clear in this run (0 = all)'
+        default: '0'
 permissions:
   contents: read
   id-token: write
@@ -26,13 +32,16 @@ jobs:
     steps:
       - env:
           MODE: ${{ inputs.mode || 'auto' }}
+          SINCE: ${{ inputs.since }}
+          LIMIT: ${{ inputs.limit }}
           SERVER: https://maxsmile-app-server.vercel.app/api/health
         run: |
           set -euo pipefail
-          case "$MODE" in dry|auto|file) ;; *) echo "mode must be dry, auto or file"; exit 1;; esac
+          case "$MODE" in dry|auto|file|clear-dry|clear-live) ;; *) echo "mode must be dry, auto, file, clear-dry or clear-live"; exit 1;; esac
           token() { curl -sf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=maxsmile-stock-sync" | jq -r .value; }
           call() { curl -s --max-time 320 -X POST "$SERVER" -H "Authorization: Bearer $(token)" -H 'content-type: application/json' -d "$1"; }
           echo "Mode: $MODE"
+          case "$MODE" in clear-*) out=$(call "$(jq -nc --arg m "${MODE#clear-}" --arg s "$SINCE" --arg l "${LIMIT:-0}" '{stage:"clear",mode:$m,since:$s,limit:($l|tonumber)}')"); echo "$out" | jq 'del(.sample)' || echo "$out"; [ "$(echo "$out" | jq -r .status)" = done ]; exit;; esac
           if [ "$MODE" = file ]; then out=$(call '{"stage":"file"}'); echo "$out" | jq .; [ "$(echo "$out" | jq -r .status)" = done ]; exit; fi
           out=$(call "$(jq -nc --arg mode "$MODE" '{stage:"run",mode:$mode}')")
           echo "$out" | jq . || echo "$out"
