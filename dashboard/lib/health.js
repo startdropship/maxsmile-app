@@ -66,9 +66,10 @@ export async function runHealth(now = Date.now()) {
 
 // The daily stock update (supplier file -> Shopify) saves its last run in the shop metafield
 // stock_sync.last_run. Red when a planned run did not come, or when it stopped, held changes or hit errors.
-// Planned runs (.github/workflows/stock-sync.yml): 1:30 PM and 7:30 PM IST. GitHub can start late, so a
-// run counts as missed 3 hours after its time. The 18 hours from evening to noon are normal.
-const RUNS = [8, 14], LATE = 3 * 36e5;
+// Planned runs (.github/workflows/stock-sync.yml): 1:30 PM and 7:30 PM IST. GitHub starts this
+// repository's timed runs 7 to 8.5 hours late (seen 27 to 31 Dec 2026), so a run counts as missed only 10 hours
+// after its time.
+const RUNS = [8, 14], LATE = 10 * 36e5;
 export function lastPlannedRun(now) {
   const day = Math.floor((now - LATE) / 864e5) * 864e5;
   return [-864e5, 0].flatMap((d) => RUNS.map((h) => day + d + h * 36e5)).filter((t) => t + LATE <= now).pop();
