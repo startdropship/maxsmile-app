@@ -3,6 +3,15 @@
 Goal: banners that make MaxSmile look premium, trustworthy and sure of itself. A banner is a strategy, not decoration:
 what the product is, what season or moment it belongs to, what the buyer feels, why they tap now, and what it opens.
 
+## Order of work (Akshay's rule, Dec 31): read, plan, then design
+1. Read the product: title, description, tags, what it is really bought for, who buys it, the pain it solves. Never design from the photo alone (the hot water bag is bought mainly for pain relief: cramps, back and neck, not only winter).
+2. Write a one-line strategy: buyer, reason to tap now, season or category theme, the page it opens.
+3. Only then design. Show the step 1 and 2 notes beside every preview.
+4. Before banners: group in-stock products into themed sets and bundles, decide what goes where, make set mock-ups, then banners.
+
+## No prices on banners (Akshay's rule, Dec 31)
+No price or MRP is baked into banner art, because prices change. Deal banners show the offer itself (Buy 2 Get 2, Any 3 for one price name only on the offer page). Live prices come from Shopify on product and offer pages only.
+
 ## Rule 1 (Akshay's rule)
 Every banner's look comes from the product and its moment. A winter product gets a winter scene, light and colour;
 a summer product feels bright and cool; a party item feels like a party; a car product looks like a car. The background
