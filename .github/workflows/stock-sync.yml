@@ -32,20 +32,11 @@ jobs:
           set -euo pipefail
           case "$MODE" in dry|auto|file) ;; *) echo "mode must be dry, auto or file"; exit 1;; esac
           token() { curl -sf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=maxsmile-stock-sync" | jq -r .value; }
-          call() { curl -s --max-time 290 -X POST "$SERVER" -H "Authorization: Bearer $(token)" -H 'content-type: application/json' -d "$1"; }
+          call() { curl -s --max-time 320 -X POST "$SERVER" -H "Authorization: Bearer $(token)" -H 'content-type: application/json' -d "$1"; }
           echo "Mode: $MODE"
           if [ "$MODE" = file ]; then out=$(call '{"stage":"file"}'); echo "$out" | jq .; [ "$(echo "$out" | jq -r .status)" = done ]; exit; fi
-          out=$(call '{"stage":"start"}'); echo "$out"
-          bulk=$(echo "$out" | jq -r '.bulk // empty'); [ -n "$bulk" ] || exit 1
-          body=$(jq -nc --arg bulk "$bulk" --arg mode "$MODE" '{stage:"finish",bulk:$bulk,mode:$mode}')
-          for i in $(seq 1 40); do
-            sleep 20
-            out=$(call "$body")
-            st=$(echo "$out" | jq -r '.status // "error"')
-            [ "$st" = running ] && { echo "Shopify read still running ($i)"; continue; }
-            echo "$out" | jq .
-            [ "$st" = done ] || [ "$st" = skipped ] || exit 1
-            [ "$(echo "$out" | jq '.errors | length // 0')" = 0 ] || exit 1
-            exit 0
-          done
-          echo "Shopify read did not finish in time"; exit 1
+          out=$(call "$(jq -nc --arg mode "$MODE" '{stage:"run",mode:$mode}')")
+          echo "$out" | jq . || echo "$out"
+          st=$(echo "$out" | jq -r '.status // "error"' 2>/dev/null || echo error)
+          [ "$st" = done ] || [ "$st" = skipped ] || exit 1
+          [ "$(echo "$out" | jq '.errors | length // 0')" = 0 ]

@@ -46,7 +46,7 @@ export async function GET(req) {
 
 // POST -> the daily stock update (lib/stocksyncapi.js). It lives here because the free Vercel plan
 // allows 12 functions and api/ already has 12. Only the stock-sync workflow on main may call it.
-export const maxDuration = 60;
+export const maxDuration = 300;
 export async function POST(req) {
   return stockSync(req);
 }

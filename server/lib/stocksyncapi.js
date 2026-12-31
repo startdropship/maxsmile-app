@@ -2,8 +2,7 @@
 // Called only by .github/workflows/stock-sync.yml on main: the caller must send a GitHub Actions
 // OIDC token for that workflow (no shared password to keep). Two steps:
 //   { stage: "file" }                 -> reads only the supplier file and returns counts (a check)
-//   { stage: "start" }                -> starts a Shopify bulk read of all products, returns its id
-//   { stage: "finish", bulk, mode }   -> when the read is done: reads the newest file, plans, writes
+//   { stage: "run", mode }            -> reads the newest file and the store, plans, writes
 //      stock only when the store's own setting says live and mode is not "dry" and no safety limit
 //      trips, saves the full report in the shop metafields stock_sync.*, and returns counts only.
 // The settings (supplier folder, allowed vendors, locations, live switch, limits) are kept in the
@@ -12,7 +11,7 @@ import crypto from 'node:crypto';
 import { json } from './util.js';
 import { admin } from './shopify.js';
 import { listFolder, download } from './drivepub.js';
-import { pickNewest, readSheet, readBulk, plan, indiaDay } from './stocksync.js';
+import { pickNewest, readSheet, plan, indiaDay } from './stocksync.js';
 
 
 const REPO = 'startdropship/maxsmile-app';
@@ -44,17 +43,49 @@ export async function checkCaller(req, now = Date.now(), fetchFn = fetch) {
 
 const gid = (kind, id) => (String(id).startsWith('gid://') ? String(id) : `gid://shopify/${kind}/${String(id).replace(/\D/g, '')}`);
 
-// One bulk read of every product: vendor, variant SKU and the two locations' available stock.
-// The two locations are asked for by id, so the app needs no permission to list locations.
+// Reads the store page by page (bulk reads are refused for this app). Allowed-vendor products come
+// with their stock at the two locations, asked for by id; the other products only with vendor and SKU,
+// to list sheet SKUs that sit on other vendors' products (never changed).
 const level = (alias, loc) => `${alias}: inventoryLevel(locationId: "${loc}") { quantities(names: ["available"]) { name quantity } }`;
-const bulkQuery = (c) => `{ products { edges { node { id title vendor status variants { edges { node { id sku inventoryItem { id tracked ${level('ed', gid('Location', c.editable))} ${level('lk', gid('Location', c.locked))} } } } } } } } }`;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function pages(query, variables, pick) {
+  const out = [];
+  let after = null;
+  for (let n = 0; n < 1000; n++) {
+    let d;
+    for (let t = 0; ; t++) {
+      try { d = await admin(query, { ...variables, after }); break; } catch (e) {
+        if (t < 6 && /THROTTLED|429|5\d\d/.test(String(e.message))) { await sleep(2000 * (t + 1)); continue; }
+        throw e;
+      }
+    }
+    const conn = pick(d);
+    out.push(...conn.nodes);
+    if (!conn.pageInfo.hasNextPage) break;
+    after = conn.pageInfo.endCursor;
+  }
+  return out;
+}
 
-async function start() {
-  const c = await settings();
-  const d = await admin('mutation($q:String!){bulkOperationRunQuery(query:$q){bulkOperation{id status} userErrors{field message}}}', { q: bulkQuery(c) });
-  const r = d.bulkOperationRunQuery;
-  if (r.userErrors.length) throw new Error(r.userErrors.map((e) => e.message).join('; '));
-  return { status: 'started', bulk: r.bulkOperation.id };
+async function readStore(c, editable, locked) {
+  const vq = c.vendors.map((v) => `vendor:"${String(v).replace(/"/g, '')}"`).join(' OR ');
+  const ours = await pages(`query($after:String,$q:String!){products(first:20,after:$after,query:$q){pageInfo{hasNextPage endCursor} nodes{id title vendor status variants(first:10){pageInfo{hasNextPage} nodes{id sku inventoryItem{id tracked ${level('ed', editable)} ${level('lk', locked)}}}}}}}`, { q: `(${vq})` }, (d) => d.products);
+  const others = await pages('query($after:String,$q:String!){products(first:90,after:$after,query:$q){pageInfo{hasNextPage endCursor} nodes{title vendor variants(first:10){nodes{sku}}}}}', { q: `NOT (${vq})` }, (d) => d.products);
+  const qty = (lv) => (lv ? Object.fromEntries((lv.quantities || []).map((x) => [x.name, x.quantity])).available ?? 0 : undefined);
+  const variants = [];
+  let cut = 0;
+  for (const p of ours) {
+    if (p.variants.pageInfo.hasNextPage) cut++;
+    for (const v of p.variants.nodes) {
+      const it = v.inventoryItem || {};
+      const levels = {};
+      if (it.ed) levels[editable] = qty(it.ed);
+      if (it.lk) levels[locked] = qty(it.lk);
+      variants.push({ id: v.id, sku: v.sku || '', item: it.id, tracked: !!it.tracked, levels, vendor: p.vendor, status: p.status, title: p.title });
+    }
+  }
+  for (const p of others) for (const v of p.variants.nodes) variants.push({ sku: v.sku || '', vendor: p.vendor, title: p.title, levels: {} });
+  return { variants, ourProducts: ours.length, otherProducts: others.length, cut };
 }
 
 async function writeStock(p, editable, day) {
@@ -134,11 +165,6 @@ async function fileCheck(now) {
 
 async function finish(b, now) {
   const c = await settings();
-  const op = (await admin('query($id:ID!){node(id:$id){... on BulkOperation{id status errorCode url objectCount}}}', { id: b.bulk })).node;
-  if (!op) throw new Error('bulk read not found');
-  if (op.status === 'CREATED' || op.status === 'RUNNING') return { status: 'running', objects: op.objectCount };
-  if (op.status !== 'COMPLETED' || !op.url) throw new Error(`bulk read ${op.status} ${op.errorCode || ''}`.trim());
-
   const files = await listFolder(String(c.folder));
   const f = pickNewest(files, now);
   if (!f) return { status: 'skipped', reason: 'no dated inventory file in the folder' };
@@ -146,9 +172,9 @@ async function finish(b, now) {
   if (age > 1) return { status: 'skipped', reason: `newest file is from ${f.day}, older than yesterday`, file: f.name };
   const sheet = readSheet(await download(f.id));
 
-  const jsonl = await (await fetch(op.url, { signal: AbortSignal.timeout(120e3) })).text();
   const editable = gid('Location', c.editable), locked = gid('Location', c.locked);
-  const variants = readBulk(jsonl.split('\n'), { editable, locked });
+  const store = await readStore(c, editable, locked);
+  const variants = store.variants;
   const p = plan({ variants, stock: sheet.stock, editable, locked, vendors: c.vendors, limits: c.limits });
 
   const live = c.live === true && b.mode !== 'dry';
@@ -158,7 +184,7 @@ async function finish(b, now) {
   const summary = {
     at: new Date(now).toISOString(), mode: live ? (p.hold ? 'held' : 'live') : 'dry run', file: f.name, file_day: f.day,
     file_skus: sheet.stock.size, file_bad_rows: sheet.bad, file_sku_clashes: sheet.clash.length,
-    store_variants: variants.length, matched: p.matched, statuses: p.statuses,
+    vendor_products: store.ourProducts, other_products: store.otherProducts, products_with_over_10_variants: store.cut, matched: p.matched, statuses: p.statuses,
     to_change: p.set.length, to_add_at_location: p.activate.length, already_right: p.same,
     going_to_zero: p.goingToZero, in_stock_before: p.inStockBefore, units_before: p.unitsBefore, units_after: p.unitsAfter,
     not_in_file: p.notInSheet.length, untracked: p.untracked.length, locked_over_file: p.lockedOver.length,
@@ -176,10 +202,9 @@ export async function stockSync(req) {
   let b;
   try { b = await req.json(); } catch { return json({ error: 'bad body' }, 400); }
   try {
-    if (b.stage === 'start') return json(await start());
     if (b.stage === 'file') return json(await fileCheck(Date.now()));
-    if (b.stage === 'finish') return json(await finish(b, Date.now()));
-    return json({ error: 'stage must be start or finish' }, 400);
+    if (b.stage === 'run') return json(await finish(b, Date.now()));
+    return json({ error: 'stage must be run or file' }, 400);
   } catch (e) {
     return json({ status: 'error', error: String(e.message || e).replace(/shpat_\w+/g, '').slice(0, 300) }, 500);
   }
