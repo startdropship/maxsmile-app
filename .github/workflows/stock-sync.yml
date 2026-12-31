@@ -1,0 +1,50 @@
+# Daily stock update: the supplier's newest inventory file -> Shopify stock for the allowed vendor.
+# The server checks this workflow's GitHub OIDC token, so no password is stored anywhere.
+# Stock is written only when the store's own setting (shop metafield stock_sync.config) says live
+# and the run is not a dry run. The full report goes to the shop's stock_sync metafields, and this
+# log shows counts only (the repository is public).
+name: Daily stock update
+on:
+  schedule:
+    - cron: '0 8 * * *'   # 1:30 PM IST, after the supplier's morning file
+    - cron: '0 14 * * *'  # 7:30 PM IST, in case the file came late
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'dry (never writes) or auto (writes only if the store setting says live)'
+        default: dry
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: stock-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - env:
+          MODE: ${{ inputs.mode || 'auto' }}
+          SERVER: https://maxsmile-app-server.vercel.app/api/stock-sync
+        run: |
+          set -euo pipefail
+          case "$MODE" in dry|auto) ;; *) echo "mode must be dry or auto"; exit 1;; esac
+          token() { curl -sf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=maxsmile-stock-sync" | jq -r .value; }
+          call() { curl -s --max-time 290 -X POST "$SERVER" -H "Authorization: Bearer $(token)" -H 'content-type: application/json' -d "$1"; }
+          echo "Mode: $MODE"
+          out=$(call '{"stage":"start"}'); echo "$out"
+          bulk=$(echo "$out" | jq -r '.bulk // empty'); [ -n "$bulk" ] || exit 1
+          body=$(jq -nc --arg bulk "$bulk" --arg mode "$MODE" '{stage:"finish",bulk:$bulk,mode:$mode}')
+          for i in $(seq 1 40); do
+            sleep 20
+            out=$(call "$body")
+            st=$(echo "$out" | jq -r '.status // "error"')
+            [ "$st" = running ] && { echo "Shopify read still running ($i)"; continue; }
+            echo "$out" | jq .
+            [ "$st" = done ] || [ "$st" = skipped ] || exit 1
+            [ "$(echo "$out" | jq '.errors | length // 0')" = 0 ] || exit 1
+            exit 0
+          done
+          echo "Shopify read did not finish in time"; exit 1

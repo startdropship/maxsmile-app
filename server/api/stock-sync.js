@@ -1,0 +1,170 @@
+// POST /api/stock-sync -> daily stock update from the supplier's newest inventory file into Shopify.
+// Called only by .github/workflows/stock-sync.yml on main: the caller must send a GitHub Actions
+// OIDC token for that workflow (no shared password to keep). Two steps:
+//   { stage: "start" }                -> starts a Shopify bulk read of all products, returns its id
+//   { stage: "finish", bulk, mode }   -> when the read is done: reads the newest file, plans, writes
+//      stock only when the store's own setting says live and mode is not "dry" and no safety limit
+//      trips, saves the full report in the shop metafields stock_sync.*, and returns counts only.
+// The settings (supplier folder, allowed vendors, locations, live switch, limits) are kept in the
+// shop metafield stock_sync.config, not in this public repo and not in the request.
+import crypto from 'node:crypto';
+import { json } from '../lib/util.js';
+import { admin } from '../lib/shopify.js';
+import { listFolder, download } from '../lib/drivepub.js';
+import { pickNewest, readSheet, readBulk, plan, indiaDay } from '../lib/stocksync.js';
+
+export const maxDuration = 300;
+
+const REPO = 'startdropship/maxsmile-app';
+const WORKFLOW = `${REPO}/.github/workflows/stock-sync.yml@refs/heads/main`;
+const AUD = 'maxsmile-stock-sync';
+let jwks = { keys: [], at: 0 };
+
+const b64 = (s) => Buffer.from(s, 'base64url');
+export async function checkCaller(req, now = Date.now(), fetchFn = fetch) {
+  const m = /^Bearer\s+([\w-]+)\.([\w-]+)\.([\w-]+)$/.exec(req.headers.get('authorization') || '');
+  if (!m) return 'no token';
+  let head, claims;
+  try { head = JSON.parse(b64(m[1])); claims = JSON.parse(b64(m[2])); } catch { return 'bad token'; }
+  if (head.alg !== 'RS256') return 'bad token';
+  if (!jwks.keys.some((k) => k.kid === head.kid) || now - jwks.at > 36e5) {
+    const r = await fetchFn('https://token.actions.githubusercontent.com/.well-known/jwks', { signal: AbortSignal.timeout(15e3) });
+    if (!r.ok) return 'keys unavailable';
+    jwks = { ...(await r.json()), at: now };
+  }
+  const jwk = jwks.keys.find((k) => k.kid === head.kid);
+  if (!jwk) return 'unknown key';
+  const ok = crypto.verify('RSA-SHA256', Buffer.from(`${m[1]}.${m[2]}`), crypto.createPublicKey({ key: jwk, format: 'jwk' }), b64(m[3]));
+  if (!ok) return 'bad signature';
+  if (claims.iss !== 'https://token.actions.githubusercontent.com' || claims.aud !== AUD) return 'wrong issuer';
+  if (!(claims.exp * 1000 > now) || claims.nbf * 1000 > now + 60e3) return 'expired';
+  if (claims.repository !== REPO || claims.ref !== 'refs/heads/main' || claims.workflow_ref !== WORKFLOW) return 'wrong workflow';
+  return '';
+}
+
+const BULK = `{ products { edges { node { id title vendor status variants { edges { node { id sku inventoryItem { id tracked inventoryLevels { edges { node { location { id } quantities(names: ["available"]) { name quantity } } } } } } } } } } } }`;
+
+async function start() {
+  const d = await admin('mutation($q:String!){bulkOperationRunQuery(query:$q){bulkOperation{id status} userErrors{field message}}}', { q: BULK });
+  const r = d.bulkOperationRunQuery;
+  if (r.userErrors.length) throw new Error(r.userErrors.map((e) => e.message).join('; '));
+  return { status: 'started', bulk: r.bulkOperation.id };
+}
+
+const gid = (kind, id) => (String(id).startsWith('gid://') ? String(id) : `gid://shopify/${kind}/${String(id).replace(/\D/g, '')}`);
+
+async function writeStock(p, editable, day) {
+  const errors = [];
+  let written = 0, activated = 0;
+  for (let i = 0; i < p.set.length; i += 250) {
+    const part = p.set.slice(i, i + 250);
+    const key = crypto.randomUUID();
+    try {
+      const d = await admin(`mutation($in:InventorySetQuantitiesInput!){inventorySetQuantities(input:$in) @idempotent(key:"${key}"){inventoryAdjustmentGroup{id} userErrors{field message code}}}`, {
+        in: { name: 'available', reason: 'correction', referenceDocumentUri: `gid://maxsmile/StockSync/${day}`, quantities: part.map((x) => ({ inventoryItemId: x.item, locationId: editable, quantity: x.to, changeFromQuantity: x.from })) },
+      });
+      const ue = d.inventorySetQuantities.userErrors;
+      if (ue.length) errors.push(...ue.slice(0, 5).map((e) => `${e.code || ''} ${e.message}`.trim()));
+      else written += part.length;
+    } catch (e) { errors.push(String(e.message || e).slice(0, 200)); }
+  }
+  for (let i = 0; i < p.activate.length; i += 20) {
+    const part = p.activate.slice(i, i + 20);
+    const body = part.map((x, j) => `a${j}: inventoryActivate(inventoryItemId: "${x.item}", locationId: "${editable}", available: ${x.to}) @idempotent(key:"${crypto.randomUUID()}") { inventoryLevel { id } userErrors { message } }`).join('\n');
+    try {
+      const d = await admin(`mutation {\n${body}\n}`);
+      for (const k of Object.keys(d)) { if (d[k].userErrors.length) errors.push(d[k].userErrors[0].message); else activated++; }
+    } catch (e) { errors.push(String(e.message || e).slice(0, 200)); }
+  }
+  return { written, activated, errors: errors.slice(0, 20) };
+}
+
+// Report rows kept short: "sku from>to".
+const line = (x) => `${x.sku} ${x.from ?? '-'}>${x.to}`;
+function chunks(list, size = 45000) {
+  const out = [];
+  let cur = [], n = 0;
+  for (const s of list) { if (n + s.length > size && cur.length) { out.push(cur); cur = []; n = 0; } cur.push(s); n += s.length + 3; }
+  if (cur.length) out.push(cur);
+  return out;
+}
+
+async function saveReport(shopId, summary, p) {
+  const changes = [...p.set.map(line), ...p.activate.map((x) => `${line(x)} (new at location)`)];
+  const lists = {
+    zero: p.set.concat(p.activate).filter((x) => x.to === 0 && x.locked === 0).map(line),
+    not_in_file: p.notInSheet.map((x) => x.sku || `(no SKU) ${x.title}`.slice(0, 80)),
+    other_vendor_matches: p.otherVendorMatches.map((x) => `${x.sku} | ${x.vendor}`),
+    locked_over_file: p.lockedOver.map((x) => `${x.sku} locked ${x.locked} file ${x.sheet}`),
+    untracked: p.untracked.map((x) => x.sku),
+  };
+  const mf = [{ key: 'last_run', value: summary }];
+  chunks(changes).slice(0, 8).forEach((c, i) => mf.push({ key: `changes_${i + 1}`, value: c }));
+  for (const [k, v] of Object.entries(lists)) mf.push({ key: k, value: chunks(v)[0] || [] });
+  const metafields = mf.map((x) => ({ ownerId: shopId, namespace: 'stock_sync', key: x.key, type: 'json', value: JSON.stringify(x.value) }));
+  const errs = [];
+  for (let i = 0; i < metafields.length; i += 20) {
+    const d = await admin('mutation($m:[MetafieldsSetInput!]!){metafieldsSet(metafields:$m){userErrors{message}}}', { m: metafields.slice(i, i + 20) });
+    errs.push(...d.metafieldsSet.userErrors.map((e) => e.message));
+  }
+  return errs;
+}
+
+async function settings() {
+  const d = await admin('{shop{id metafield(namespace:"stock_sync",key:"config"){value}}}');
+  const c = JSON.parse((d.shop.metafield && d.shop.metafield.value) || 'null');
+  if (!c || !c.folder || !Array.isArray(c.vendors) || !c.vendors.length || !c.editable || !c.locked) throw new Error('stock_sync.config is missing or incomplete');
+  return { ...c, shop: d.shop.id };
+}
+
+async function finish(b, now) {
+  const c = await settings();
+  const op = (await admin('query($id:ID!){node(id:$id){... on BulkOperation{id status errorCode url objectCount}}}', { id: b.bulk })).node;
+  if (!op) throw new Error('bulk read not found');
+  if (op.status === 'CREATED' || op.status === 'RUNNING') return { status: 'running', objects: op.objectCount };
+  if (op.status !== 'COMPLETED' || !op.url) throw new Error(`bulk read ${op.status} ${op.errorCode || ''}`.trim());
+
+  const files = await listFolder(String(c.folder));
+  const f = pickNewest(files, now);
+  if (!f) return { status: 'skipped', reason: 'no dated inventory file in the folder' };
+  const age = (Date.parse(indiaDay(now)) - Date.parse(f.day)) / 864e5;
+  if (age > 1) return { status: 'skipped', reason: `newest file is from ${f.day}, older than yesterday`, file: f.name };
+  const sheet = readSheet(await download(f.id));
+
+  const jsonl = await (await fetch(op.url, { signal: AbortSignal.timeout(120e3) })).text();
+  const variants = readBulk(jsonl.split('\n'));
+  const editable = gid('Location', c.editable), locked = gid('Location', c.locked);
+  const p = plan({ variants, stock: sheet.stock, editable, locked, vendors: c.vendors, limits: c.limits });
+
+  const live = c.live === true && b.mode !== 'dry';
+  let result = { written: 0, activated: 0, errors: [] };
+  if (live && !p.hold) result = await writeStock(p, editable, f.day);
+
+  const summary = {
+    at: new Date(now).toISOString(), mode: live ? (p.hold ? 'held' : 'live') : 'dry run', file: f.name, file_day: f.day,
+    file_skus: sheet.stock.size, file_bad_rows: sheet.bad, file_sku_clashes: sheet.clash.length,
+    store_variants: variants.length, matched: p.matched, statuses: p.statuses,
+    to_change: p.set.length, to_add_at_location: p.activate.length, already_right: p.same,
+    going_to_zero: p.goingToZero, in_stock_before: p.inStockBefore, units_before: p.unitsBefore, units_after: p.unitsAfter,
+    not_in_file: p.notInSheet.length, untracked: p.untracked.length, locked_over_file: p.lockedOver.length,
+    duplicate_skus: p.duplicateSkus.length, other_vendor_matches: p.otherVendorMatches.length,
+    hold: p.hold, ...result,
+  };
+  const reportErrors = await saveReport(c.shop, summary, p).catch((e) => [String(e.message || e).slice(0, 200)]);
+  console.log('stock-sync', JSON.stringify(summary));
+  return { status: 'done', ...summary, report_errors: reportErrors };
+}
+
+export async function POST(req) {
+  const why = await checkCaller(req).catch(() => 'check failed');
+  if (why) return json({ error: 'not allowed', why }, 403);
+  let b;
+  try { b = await req.json(); } catch { return json({ error: 'bad body' }, 400); }
+  try {
+    if (b.stage === 'start') return json(await start());
+    if (b.stage === 'finish') return json(await finish(b, Date.now()));
+    return json({ error: 'stage must be start or finish' }, 400);
+  } catch (e) {
+    return json({ status: 'error', error: String(e.message || e).replace(/shpat_\w+/g, '').slice(0, 300) }, 500);
+  }
+}
