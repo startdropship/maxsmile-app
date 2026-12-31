@@ -24,14 +24,14 @@ if (process.env.MODE === 'offers') {
     const ks = Object.keys(P).filter((k) => P[k] && !P[k].oos && P[k].p > 0);
     const cheap = ks.filter((k) => P[k].p <= 299);
     const pick = (arr, n, off) => arr.slice(off || 0, (off || 0) + n);
-    const B = OF.b1g1.map((x) => x[2]);
+    const B = OF.b1g1.map((x) => x[2]); const H = OF.hk;
     const T = [
-      ['Buy 1', 'Get 1 free', '#FF3D7F', '#fff', [B[2], B[2]]],
-      ['Buy 2', 'Get 2 free', '#7C3AED', '#fff', [B[6], B[6]]],
-      ['Buy 1', 'Get a matching item free', '#00A36C', '#fff', [OF.free[0][2], OF.free[0][1]]],
-      ['Any 3', 'at ₹499', '#FFC107', '#111', [B[4], B[7], B[8]]],
-      ['Any 5', 'at ₹999', '#FF6A00', '#fff', [B[3], B[5], B[1]]],
-      ['Any 6', 'at ₹1,499', '#E50914', '#fff', [B[9], B[0], B[3]]],
+      ['Buy 1', 'Get 1 free', '#FF3D7F', '#fff', [B[0], B[0]]],
+      ['Buy 2', 'Get 2 free', '#7C3AED', '#fff', [H[0], H[1]]],
+      ['Buy 1', 'Get a matching item free', '#00A36C', '#fff', [OF.free[0][1], OF.free[0][2]]],
+      ['Any 3', 'at ₹599', '#FFC107', '#111', [B[3], B[2], B[6]]],
+      ['Any 5', 'at ₹899', '#FF6A00', '#fff', [H[2], B[1], H[3]]],
+      ['Any 8', 'at ₹1,299', '#E50914', '#fff', [B[7], B[5], B[4]]],
     ];
     const tile = ([a, b2, bg, ink, kk]) => `<button style="position:relative;overflow:hidden;border:0;border-radius:20px;background:${bg};color:${ink};height:150px;padding:12px;text-align:left;font-family:'Plus Jakarta Sans'"><div style="font:800 22px/1 'Plus Jakarta Sans';letter-spacing:-.02em">${a}</div><div style="font:800 13.5px/1.15 'Plus Jakarta Sans';margin-top:3px;max-width:95px">${b2}</div><div style="position:absolute;right:-6px;bottom:-6px;width:96px;height:84px">${kk.map((k, i) => `<img src="${im(k)}" style="position:absolute;width:${62 - i * 6}px;height:${62 - i * 6}px;object-fit:cover;border-radius:14px;border:3px solid #fff;box-shadow:0 6px 14px rgba(0,0,0,.22);right:${i * 22}px;bottom:${i * 12}px;transform:rotate(${(i % 2 ? -1 : 1) * 6}deg)">`).join('')}</div></button>`;
     const sec = document.createElement('div');
@@ -58,7 +58,7 @@ if (process.env.MODE === 'offers') {
       <div style="display:flex;align-items:center;gap:10px;font:700 15px 'Plus Jakarta Sans'"><span style="font-size:26px;line-height:1">‹</span>Offer zone</div>
       <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px">
         <div><div style="font:800 40px/0.95 'Plus Jakarta Sans';letter-spacing:-.03em">Buy 1<br>Get 1 free</div><div style="font:600 13px 'Plus Jakarta Sans';margin-top:8px;max-width:190px">Add one, the second one is on us. Same item, no code needed.</div></div>
-        <div style="position:relative;width:126px;height:116px;flex:none"><img src="${L[2][2]}" style="position:absolute;width:84px;height:84px;object-fit:cover;border-radius:18px;border:3px solid #fff;right:30px;top:0;transform:rotate(-7deg);box-shadow:0 8px 16px rgba(0,0,0,.2)"><img src="${L[2][2]}" style="position:absolute;width:72px;height:72px;object-fit:cover;border-radius:16px;border:3px solid #fff;right:0;top:40px;transform:rotate(8deg);box-shadow:0 8px 16px rgba(0,0,0,.2)"><span style="position:absolute;left:-4px;bottom:0;background:#FFE14D;color:#111;font:800 13px 'Plus Jakarta Sans';padding:5px 10px;border-radius:999px;transform:rotate(-6deg)">FREE</span></div>
+        <div style="position:relative;width:126px;height:116px;flex:none"><img src="${L[0][2]}" style="position:absolute;width:84px;height:84px;object-fit:cover;border-radius:18px;border:3px solid #fff;right:30px;top:0;transform:rotate(-7deg);box-shadow:0 8px 16px rgba(0,0,0,.2)"><img src="${L[0][2]}" style="position:absolute;width:72px;height:72px;object-fit:cover;border-radius:16px;border:3px solid #fff;right:0;top:40px;transform:rotate(8deg);box-shadow:0 8px 16px rgba(0,0,0,.2)"><span style="position:absolute;left:-4px;bottom:0;background:#FFE14D;color:#111;font:800 13px 'Plus Jakarta Sans';padding:5px 10px;border-radius:999px;transform:rotate(-6deg)">FREE</span></div>
       </div>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 12px 150px">${L.map((x, i) => `<div style="background:#fff;border-radius:16px;padding:7px;box-shadow:0 2px 10px rgba(0,0,0,.06);position:relative"><span style="position:absolute;left:10px;top:10px;z-index:2;background:#FF3D7F;color:#fff;font:800 10.5px 'Plus Jakarta Sans';padding:3px 7px;border-radius:7px">2 for ${rs(x[1])}</span><img src="${x[2]}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block"><div style="font:600 12.5px/1.3 'Plus Jakarta Sans';color:#1c1b1f;margin-top:6px;height:33px;overflow:hidden">${x[0]}</div><div style="display:flex;align-items:center;justify-content:space-between;margin-top:4px"><div><div style="font:800 14px 'Plus Jakarta Sans';color:#1c1b1f">${rs(x[1])}</div><div style="font:700 11px 'Plus Jakarta Sans';color:#D61F69">+1 free</div></div><button style="border:1.5px solid #FF3D7F;background:${i === 0 ? '#FF3D7F' : '#fff'};color:${i === 0 ? '#fff' : '#FF3D7F'};font:800 12.5px 'Plus Jakarta Sans';border-radius:10px;padding:6px 12px">${i === 0 ? '1 + 1 ✓' : 'ADD'}</button></div></div>`).join('')}</div>
