@@ -284,7 +284,7 @@ async function clearLocked(b, now) {
   }
   const p = pickClear({ list, variants, sheet, vendors: c.vendors, ordered });
   const backup = p.rows.map((r) => `${r.sku} ${r.item.replace(/\D/g, '')} locked ${r.locked} delhi ${r.delhi ?? '-'}`);
-  const key = `cleared_${indiaDay(now).replace(/-/g, '')}`;
+  const key = `cleared_${new Date(now + 5.5 * 36e5).toISOString().slice(0, 16).replace(/\D/g, '')}`; // one backup per run, never overwritten
   const saved = await admin('mutation($m:[MetafieldsSetInput!]!){metafieldsSet(metafields:$m){userErrors{message}}}', {
     m: [{ ownerId: c.shop, namespace: 'stock_sync', key, type: 'json', value: JSON.stringify({ at: new Date(now).toISOString(), file: f.name, rows: backup }) }],
   });
