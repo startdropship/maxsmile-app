@@ -102,6 +102,34 @@ export default function Account({ view, go, bottom = 0, onBuyAgain, openId, supp
       },
     });
   }, [go]);
+  // Google Play asks every app with sign-in for a way to delete the account from inside the app.
+  // The request goes to the support inbox through the same ticket form (no server change), and
+  // the shopper is signed out here. Orders stay with the store, as GST records must be kept.
+  const deleteAcct = useCallback(() => {
+    setAsk({
+      title: 'Delete your account?',
+      body: 'We will delete your account, saved addresses and points within 7 days and email you when it is done. Your past orders stay with us only as the tax law asks.',
+      yes: 'Delete account',
+      danger: true,
+      onYes: async () => {
+        const r = await MS.sendTicket({
+          issue: 'other',
+          details: 'ACCOUNT DELETION REQUEST from the app: please delete my account and personal data (name, phone, email, saved addresses, points) and confirm by email. Keep order records only as required by law.',
+        });
+        if (!r.ok) {
+          setAsk({ title: "Couldn't send the request", body: r.reason === 'offline' ? 'Check your internet and try again.' : 'Please try again in a minute, or write to support@maxsmile.in.', yes: 'OK', onYes: () => {} });
+          return;
+        }
+        await MS.signOut();
+        demoState.data = null;
+        await shopifySignOut().catch(() => {});
+        setAccount({ signedIn: false, name: '', points: 0, pending: 0, history: [], orders: null });
+        setMe(null);
+        setPhase('signedOut');
+        setAsk({ title: 'Request received', body: `Your request number is ${r.ticket}. We will confirm by email once your account is deleted.`, yes: 'OK', onYes: () => go('home') });
+      },
+    });
+  }, [go]);
 
   if (view === 'orders') return <MyOrders bottom={bottom} onBuyAgain={onBuyAgain} openId={openId} onHelp={(id) => go('support', id)} inAccount />;
 
@@ -225,9 +253,12 @@ export default function Account({ view, go, bottom = 0, onBuyAgain, openId, supp
           <IconLogout color={RED} />
           <Text style={s.logoutT}>Log out</Text>
         </Pressable>
+        <Pressable style={s.delAcct} onPress={deleteAcct} accessibilityRole="button">
+          <Text style={s.delAcctT}>Delete my account</Text>
+        </Pressable>
         <View style={s.safe}>
           <IconShield />
-          <Text style={s.safeT}>Your details are kept with {store.name || 'MaxSmile'} and never shared.</Text>
+          <Text style={s.safeT}>Your details are used only for your orders and are never sold.</Text>
         </View>
       </ScrollView>
       <ConfirmSheet ask={ask} onClose={() => setAsk(null)} />
@@ -578,6 +609,8 @@ function Field({ label, prefix, style, ...rest }: React.ComponentProps<typeof Te
 }
 
 const s = StyleSheet.create({
+  delAcct: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 16, marginTop: 2 },
+  delAcctT: { fontSize: 13, color: '#8a828f', textDecorationLine: 'underline' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28 },
   h: { fontSize: 18, fontWeight: '700', color: INK, textAlign: 'center', marginBottom: 6 },
   p: { fontSize: 14.5, color: SUB, textAlign: 'center', lineHeight: 21, marginBottom: 18 },
