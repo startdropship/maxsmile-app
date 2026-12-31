@@ -9,6 +9,65 @@ new Function(ts.replace(/const APP_HTML: string =/, 'const APP_HTML =').replace(
 fs.writeFileSync('app.html', globalThis.__H);
 
 const b = await chromium.launch();
+if (process.env.MODE === 'offers') {
+  // Design sample on the real app page: an offer zone on home and one offer screen. Picture only, not app code.
+  const pg = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  await pg.goto('http://localhost:8080/app.html', { waitUntil: 'load' });
+  await pg.waitForTimeout(8000);
+  await pg.evaluate(() => { S.theme = 'default'; S.scr = 'home'; S.htab = null; render(true); });
+  await pg.waitForTimeout(5000);
+  const info = await pg.evaluate(() => {
+    const im = (k) => (typeof __R === 'function' ? __R('img/' + k + '.jpg') : '');
+    const rs = (n) => '₹' + Number(n).toLocaleString('en-IN');
+    const ks = Object.keys(P).filter((k) => P[k] && !P[k].oos && P[k].p > 0);
+    const cheap = ks.filter((k) => P[k].p <= 299);
+    const pick = (arr, n, off) => arr.slice(off || 0, (off || 0) + n);
+    const T = [
+      ['Buy 1', 'Get 1 free', '#FF3D7F', '#fff', pick(ks, 2, 0)],
+      ['Buy 2', 'Get 2 free', '#7C3AED', '#fff', pick(ks, 2, 4)],
+      ['Buy 1', 'Get any item free', '#00A36C', '#fff', pick(ks, 2, 8)],
+      ['Any 3', 'at ₹499', '#FFC107', '#111', pick(cheap, 3, 0)],
+      ['Any 5', 'at ₹999', '#FF6A00', '#fff', pick(cheap, 3, 3)],
+      ['Any 6', 'at ₹1,499', '#E50914', '#fff', pick(cheap, 3, 6)],
+    ];
+    const tile = ([a, b2, bg, ink, kk]) => `<button style="position:relative;overflow:hidden;border:0;border-radius:20px;background:${bg};color:${ink};height:150px;padding:12px;text-align:left;font-family:'Plus Jakarta Sans'"><div style="font:800 22px/1 'Plus Jakarta Sans';letter-spacing:-.02em">${a}</div><div style="font:800 13.5px/1.15 'Plus Jakarta Sans';margin-top:3px;max-width:95px">${b2}</div><div style="position:absolute;right:-6px;bottom:-6px;width:96px;height:84px">${kk.map((k, i) => `<img src="${im(k)}" style="position:absolute;width:${62 - i * 6}px;height:${62 - i * 6}px;object-fit:cover;border-radius:14px;border:3px solid #fff;box-shadow:0 6px 14px rgba(0,0,0,.22);right:${i * 22}px;bottom:${i * 12}px;transform:rotate(${(i % 2 ? -1 : 1) * 6}deg)">`).join('')}</div></button>`;
+    const sec = document.createElement('div');
+    sec.style.cssText = 'margin:14px 12px 6px;border-radius:26px;padding:16px 12px 14px;background:#FFF3D6;border:2px solid #FFD36B';
+    sec.innerHTML = `<div style="display:flex;align-items:baseline;justify-content:space-between;margin:0 4px 12px"><div><div style="font:800 24px/1 'Plus Jakarta Sans';color:#1c1b1f;letter-spacing:-.02em">Offer zone</div><div style="font:600 12.5px 'Plus Jakarta Sans';color:#5f5866;margin-top:4px">Free items and bundle prices, all in one place</div></div><span style="font:800 12.5px 'Plus Jakarta Sans';color:#C8102E">See all</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${T.map(tile).join('')}</div>`;
+    const anchor = document.querySelector('.cats,.crCats');
+    (anchor ? anchor : document.querySelector('.screen .body').firstElementChild).after(sec);
+    window.__offerSec = sec;
+    window.__cheap = cheap;
+    return 'cheap ' + cheap.length + ' all ' + ks.length;
+  });
+  console.log('offers:', info);
+  await pg.waitForTimeout(4000);
+  await pg.evaluate(() => { window.__offerSec.scrollIntoView({ block: 'start' }); const b = document.querySelector('.screen .body'); if (b) b.scrollTop -= 70; });
+  await pg.waitForTimeout(2500);
+  console.log(`==SHOT offers_home.jpg ${(await pg.screenshot({ type: 'jpeg', quality: 88 })).toString('base64')}`);
+  // the "Any 3 at ₹499" screen
+  await pg.evaluate(() => {
+    const im = (k) => (typeof __R === 'function' ? __R('img/' + k + '.jpg') : '');
+    const rs = (n) => '₹' + Number(n).toLocaleString('en-IN');
+    const ks = window.__cheap.slice(0, 10);
+    const body = document.querySelector('.screen .body');
+    body.scrollTop = 0;
+    body.innerHTML = `<div style="background:#FFC107;padding:12px 16px 18px;border-radius:0 0 28px 28px">
+      <div style="display:flex;align-items:center;gap:10px;font:700 15px 'Plus Jakarta Sans';color:#111"><span style="font-size:26px;line-height:1">‹</span>Offer zone</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px">
+        <div><div style="font:800 40px/0.95 'Plus Jakarta Sans';color:#111;letter-spacing:-.03em">Any 3<br>at ₹499</div><div style="font:600 13px 'Plus Jakarta Sans';color:#3a2c00;margin-top:8px">Pick any 3 from this list. The price drops in your cart.</div></div>
+        <div style="position:relative;width:120px;height:110px;flex:none">${ks.slice(0, 3).map((k, i) => `<img src="${im(k)}" style="position:absolute;width:${76 - i * 8}px;height:${76 - i * 8}px;object-fit:cover;border-radius:16px;border:3px solid #fff;box-shadow:0 8px 16px rgba(0,0,0,.2);right:${i * 26}px;top:${i * 14}px;transform:rotate(${(i % 2 ? -1 : 1) * 7}deg)">`).join('')}</div>
+      </div>
+      <div style="margin-top:14px;background:#fff;border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:10px"><div style="flex:1"><div style="font:800 13.5px 'Plus Jakarta Sans';color:#111">1 of 3 added</div><div style="height:8px;border-radius:9px;background:#f1ebd9;margin-top:6px;overflow:hidden"><i style="display:block;height:100%;width:33%;background:#00A36C;border-radius:9px"></i></div></div><div style="font:700 12px 'Plus Jakarta Sans';color:#5f5866">Add 2 more</div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 12px 140px">${ks.map((k, i) => `<div style="background:#fff;border-radius:16px;padding:7px;box-shadow:0 2px 10px rgba(0,0,0,.06);position:relative"><img src="${im(k)}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block"><div style="font:600 12.5px/1.3 'Plus Jakarta Sans';color:#1c1b1f;margin-top:6px;height:33px;overflow:hidden">${P[k].n}</div><div style="display:flex;align-items:center;justify-content:space-between;margin-top:4px"><div><s style="font:500 11px 'Plus Jakarta Sans';color:#8b8490">${rs(P[k].p)}</s><div style="font:800 12.5px 'Plus Jakarta Sans';color:#00804f">In the ₹499 bundle</div></div><button style="border:1.5px solid #00A36C;background:${i === 0 ? '#00A36C' : '#fff'};color:${i === 0 ? '#fff' : '#00A36C'};font:800 12.5px 'Plus Jakarta Sans';border-radius:10px;padding:6px 12px">${i === 0 ? '✓ 1' : 'ADD'}</button></div></div>`).join('')}</div>
+    <div style="position:fixed;left:10px;right:10px;bottom:84px;background:#111;color:#fff;border-radius:16px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;font-family:'Plus Jakarta Sans';z-index:50"><div><div style="font:800 14px 'Plus Jakarta Sans'">Add 2 more items</div><div style="font:600 12px 'Plus Jakarta Sans';opacity:.8">then pay ₹499 for all 3</div></div><span style="background:#FFC107;color:#111;font:800 13px 'Plus Jakarta Sans';padding:8px 14px;border-radius:12px">View cart</span></div>`;
+  });
+  await pg.waitForTimeout(6000);
+  console.log(`==SHOT offers_screen.jpg ${(await pg.screenshot({ type: 'jpeg', quality: 88 })).toString('base64')}`);
+  await b.close();
+  process.exit(0);
+}
 if (process.env.MODE === 'scene') {
   // A design still made on the real app page: the app's own header, fonts, icons and bottom bar,
   // with a festive scene put in for the picture only. Nothing here is app code.
