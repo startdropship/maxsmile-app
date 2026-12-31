@@ -85,6 +85,16 @@ test('bulk lines become variants with levels', () => {
   assert.deepEqual(x.levels, { [E]: 7, [L]: 2 });
 });
 
+test('bulk lines with the two locations asked by id', () => {
+  const lines = [
+    { id: 'gid://shopify/Product/1', title: 'Mop', vendor: 'Wukusy', status: 'ACTIVE' },
+    { id: 'gid://shopify/ProductVariant/11', sku: 'M1', __parentId: 'gid://shopify/Product/1',
+      inventoryItem: { id: 'gid://shopify/InventoryItem/111', tracked: true, ed: { quantities: [{ name: 'available', quantity: 5 }] }, lk: null } },
+  ].map((x) => JSON.stringify(x));
+  const [x] = readBulk(lines, { editable: E, locked: L });
+  assert.deepEqual(x.levels, { [E]: 5 });
+});
+
 test('folder page parsing', () => {
   const html = '<div class="flip-entry"><a href="https://drive.google.com/file/d/1a8UoDXz_-9/view?usp=drive_web" target="_blank"><div class="flip-entry-info"><div class="flip-entry-title">Inventory file 31-12-2026.csv</div></div></a></div>';
   assert.deepEqual(parseFolderPage(html), [{ id: '1a8UoDXz_-9', name: 'Inventory file 31-12-2026.csv' }]);

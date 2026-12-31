@@ -42,16 +42,20 @@ export async function checkCaller(req, now = Date.now(), fetchFn = fetch) {
   return '';
 }
 
-const BULK = `{ products { edges { node { id title vendor status variants { edges { node { id sku inventoryItem { id tracked inventoryLevels { edges { node { location { id } quantities(names: ["available"]) { name quantity } } } } } } } } } } } }`;
+const gid = (kind, id) => (String(id).startsWith('gid://') ? String(id) : `gid://shopify/${kind}/${String(id).replace(/\D/g, '')}`);
+
+// One bulk read of every product: vendor, variant SKU and the two locations' available stock.
+// The two locations are asked for by id, so the app needs no permission to list locations.
+const level = (alias, loc) => `${alias}: inventoryLevel(locationId: "${loc}") { quantities(names: ["available"]) { name quantity } }`;
+const bulkQuery = (c) => `{ products { edges { node { id title vendor status variants { edges { node { id sku inventoryItem { id tracked ${level('ed', gid('Location', c.editable))} ${level('lk', gid('Location', c.locked))} } } } } } } } }`;
 
 async function start() {
-  const d = await admin('mutation($q:String!){bulkOperationRunQuery(query:$q){bulkOperation{id status} userErrors{field message}}}', { q: BULK });
+  const c = await settings();
+  const d = await admin('mutation($q:String!){bulkOperationRunQuery(query:$q){bulkOperation{id status} userErrors{field message}}}', { q: bulkQuery(c) });
   const r = d.bulkOperationRunQuery;
   if (r.userErrors.length) throw new Error(r.userErrors.map((e) => e.message).join('; '));
   return { status: 'started', bulk: r.bulkOperation.id };
 }
-
-const gid = (kind, id) => (String(id).startsWith('gid://') ? String(id) : `gid://shopify/${kind}/${String(id).replace(/\D/g, '')}`);
 
 async function writeStock(p, editable, day) {
   const errors = [];
@@ -143,8 +147,8 @@ async function finish(b, now) {
   const sheet = readSheet(await download(f.id));
 
   const jsonl = await (await fetch(op.url, { signal: AbortSignal.timeout(120e3) })).text();
-  const variants = readBulk(jsonl.split('\n'));
   const editable = gid('Location', c.editable), locked = gid('Location', c.locked);
+  const variants = readBulk(jsonl.split('\n'), { editable, locked });
   const p = plan({ variants, stock: sheet.stock, editable, locked, vendors: c.vendors, limits: c.limits });
 
   const live = c.live === true && b.mode !== 'dry';

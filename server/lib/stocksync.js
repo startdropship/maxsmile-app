@@ -84,7 +84,7 @@ export function readSheet(text, { minRows = 3000 } = {}) {
 }
 
 // Turns Shopify bulk-query lines (products > variants > inventory levels) into one list of variants.
-export function readBulk(lines) {
+export function readBulk(lines, { editable, locked } = {}) {
   const products = new Map(), variants = new Map(), byItem = new Map();
   for (const line of lines) {
     if (!line.trim()) continue;
@@ -93,6 +93,10 @@ export function readBulk(lines) {
     if (id.includes('/Product/')) products.set(id, { vendor: o.vendor || '', status: o.status || '', title: o.title || '' });
     else if (id.includes('/ProductVariant/')) {
       const v = { id, product: o.__parentId, sku: o.sku || '', item: o.inventoryItem && o.inventoryItem.id, tracked: !!(o.inventoryItem && o.inventoryItem.tracked), levels: {} };
+      const qty = (lv) => (lv ? Object.fromEntries((lv.quantities || []).map((x) => [x.name, x.quantity])).available ?? 0 : undefined);
+      const it = o.inventoryItem || {};
+      if (editable && it.ed !== undefined && it.ed !== null) v.levels[editable] = qty(it.ed);
+      if (locked && it.lk !== undefined && it.lk !== null) v.levels[locked] = qty(it.lk);
       variants.set(id, v);
       if (v.item) byItem.set(v.item, v);
     } else if (o.location && o.location.id) {
