@@ -4,9 +4,12 @@
 # and the run is not a dry run. The full report goes to the shop's stock_sync metafields, and this
 # log shows counts only (the repository is public).
 name: Daily stock update
-# The daily times (1:30 PM and 7:30 PM IST) come from a timer on the web hosting, because GitHub's
-# own schedule started hours late. This workflow is for runs by hand.
+# GitHub's schedule can start hours late, so it stays only as a backup until the timer on the web
+# hosting is in place; the server's one-run lock stops two runs from writing at once.
 on:
+  schedule:
+    - cron: '0 8 * * *'   # 1:30 PM IST
+    - cron: '0 14 * * *'  # 7:30 PM IST
   workflow_dispatch:
     inputs:
       mode:
