@@ -32,7 +32,13 @@ const BASE_URL = `https://${store.domain}/`;
 const PREVIEW =
   Constants.executionEnvironment === ExecutionEnvironment.StoreClient ||
   Constants.appOwnership === 'expo' ||
-  /^exps?:\/\//.test(createURL('/'));
+  (() => {
+    try {
+      return /^exps?:\/\//.test(createURL('/'));
+    } catch {
+      return false;
+    }
+  })();
 
 // Pages that may load inside the app: the screens themselves and the
 // inline video players. Everything else opens outside (WhatsApp, the browser).
