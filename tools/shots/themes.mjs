@@ -15,7 +15,7 @@ if (process.env.MODE === 'warm') {
   const A = { belt: du('belt.png', 'image/png'), ebag: du('ebag.png', 'image/png'), duck: du('duck.png', 'image/png') };
   const sh = (r, bt, w) => `<div style="position:absolute;right:${r}px;bottom:${bt}px;width:${w}px;height:${Math.round(w * 0.22)}px;border-radius:50%;background:radial-gradient(closest-side,rgba(60,35,20,.38),rgba(60,35,20,0))"></div>`;
   const banner = (bg, pos) => `<div class="wb" style="position:relative;width:336px;height:196px;border-radius:16px;overflow:hidden;background:#EFE3D4;font-family:'Plus Jakarta Sans',sans-serif">
-    <img src="${bg}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:${pos};transform:scale(2.3);transform-origin:96% 100%;filter:brightness(1.05) saturate(1.02)">
+    <img src="${bg}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:${pos};transform:scale(2.7);transform-origin:100% 100%;filter:brightness(1.05) saturate(1.02)">
     <div style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(248,239,228,.97) 0%,rgba(248,239,228,.92) 40%,rgba(248,239,228,0) 64%)"></div>
     ${sh(36, 86, 132)}<img src="${A.belt}" style="position:absolute;right:22px;top:20px;width:138px;filter:drop-shadow(0 4px 4px rgba(60,35,20,.25));transform:rotate(-5deg)">
     ${sh(84, 6, 96)}<img src="${A.ebag}" style="position:absolute;right:86px;bottom:12px;width:88px;filter:drop-shadow(0 4px 4px rgba(60,35,20,.28));transform:rotate(5deg)">
