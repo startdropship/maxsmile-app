@@ -128,9 +128,9 @@ async function saveReport(shopId, summary, p) {
   const changes = [...p.set.map(line), ...p.activate.map((x) => `${line(x)} (new at location)`)];
   const lists = {
     zero: p.set.concat(p.activate).filter((x) => x.to === 0 && x.locked === 0).map(line),
-    not_in_file: p.notInSheet.map((x) => x.sku || `(no SKU) ${x.title}`.slice(0, 80)),
+    not_in_file: p.notInSheet.filter((x) => x.status === 'ACTIVE' && x.total > 0).map((x) => `${x.sku || '(no SKU) ' + x.title.slice(0, 60)} ${x.total}`),
     other_vendor_matches: p.otherVendorMatches.map((x) => `${x.sku} | ${x.vendor}`),
-    locked_over_file: p.lockedOver.map((x) => `${x.sku} locked ${x.locked} file ${x.sheet}`),
+    locked_over_file: p.lockedOver.map((x) => `${x.sku} locked ${x.locked} file ${x.sheet} ${x.status}`),
     untracked: p.untracked.map((x) => x.sku),
   };
   const mf = [{ key: 'last_run', value: summary }];
@@ -205,7 +205,14 @@ async function finishWith(c, b, now) {
     to_change: p.set.length, to_add_at_location: p.activate.length, already_right: p.same,
     going_to_zero: p.goingToZero, in_stock_before: p.inStockBefore, units_before: p.unitsBefore, units_after: p.unitsAfter,
     not_in_file: p.notInSheet.length, untracked: p.untracked.length, locked_over_file: p.lockedOver.length,
-    duplicate_skus: p.duplicateSkus.length, other_vendor_matches: p.otherVendorMatches.length,
+    duplicate_skus: p.duplicateSkus.length,
+    locked_levels: p.lockedLevels, locked_levels_above_0: p.lockedNonZero,
+    locked_over_active: p.lockedOver.filter((x) => x.status === 'ACTIVE').length,
+    locked_over_sheet_0: p.lockedOver.filter((x) => x.sheet === 0).length,
+    locked_over_sheet_0_active: p.lockedOver.filter((x) => x.sheet === 0 && x.status === 'ACTIVE').length,
+    not_in_file_active: p.notInSheet.filter((x) => x.status === 'ACTIVE').length,
+    not_in_file_active_in_stock: p.notInSheet.filter((x) => x.status === 'ACTIVE' && x.total > 0).length,
+    not_in_file_active_units: p.notInSheet.filter((x) => x.status === 'ACTIVE').reduce((a, x) => a + x.total, 0), other_vendor_matches: p.otherVendorMatches.length,
     hold: p.hold, ...result,
   };
   const reportErrors = await saveReport(c.shop, summary, p).catch((e) => [String(e.message || e).slice(0, 200)]);

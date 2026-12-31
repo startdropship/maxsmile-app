@@ -115,7 +115,7 @@ export function readBulk(lines, { editable, locked } = {}) {
 export function plan({ variants, stock, editable, locked, vendors, limits = {} }) {
   const allow = new Set((vendors || []).map((v) => v.trim().toLowerCase()));
   const L = { maxZeroShare: 0.4, minMatched: 500, ...limits };
-  const out = { set: [], activate: [], same: 0, untracked: [], notInSheet: [], lockedOver: [], otherVendorMatches: [], matched: 0, statuses: {} };
+  const out = { set: [], activate: [], same: 0, untracked: [], notInSheet: [], lockedOver: [], otherVendorMatches: [], matched: 0, statuses: {}, lockedLevels: 0, lockedNonZero: 0 };
   const seen = new Map();
   let inStockBefore = 0, goingToZero = 0, unitsBefore = 0, unitsAfter = 0;
   for (const v of variants) {
@@ -125,7 +125,12 @@ export function plan({ variants, stock, editable, locked, vendors, limits = {} }
       if (sku && stock.has(sku)) out.otherVendorMatches.push({ sku: v.sku, vendor: v.vendor, title: v.title });
       continue;
     }
-    if (!sku || !stock.has(sku)) { out.notInSheet.push({ sku: v.sku, title: v.title, status: v.status }); continue; }
+    if (v.levels[locked] !== undefined) { out.lockedLevels++; if (v.levels[locked] > 0) out.lockedNonZero++; }
+    if (!sku || !stock.has(sku)) {
+      const total = Object.values(v.levels).reduce((a, b) => a + Math.max(0, b || 0), 0);
+      out.notInSheet.push({ sku: v.sku, title: v.title, status: v.status, total });
+      continue;
+    }
     if (!v.tracked) { out.untracked.push({ sku: v.sku, title: v.title }); continue; }
     out.matched++;
     out.statuses[v.status] = (out.statuses[v.status] || 0) + 1;
@@ -134,7 +139,7 @@ export function plan({ variants, stock, editable, locked, vendors, limits = {} }
     const lockedQty = Math.max(0, v.levels[locked] ?? 0);
     const cur = v.levels[editable];
     const target = Math.max(0, sheet - lockedQty);
-    if (lockedQty > sheet) out.lockedOver.push({ sku: v.sku, title: v.title, locked: lockedQty, sheet });
+    if (lockedQty > sheet) out.lockedOver.push({ sku: v.sku, title: v.title, locked: lockedQty, sheet, status: v.status });
     const before = Math.max(0, cur ?? 0) + lockedQty;
     unitsBefore += before; unitsAfter += target + lockedQty;
     if (before > 0) { inStockBefore++; if (target + lockedQty === 0) goingToZero++; }
