@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'dry (never writes) or auto (writes only if the store setting says live)'
+        description: 'dry (never writes), auto (writes only if the store setting says live) or file (reads the supplier file only)'
         default: dry
 permissions:
   contents: read
@@ -30,10 +30,11 @@ jobs:
           SERVER: https://maxsmile-app-server.vercel.app/api/health
         run: |
           set -euo pipefail
-          case "$MODE" in dry|auto) ;; *) echo "mode must be dry or auto"; exit 1;; esac
+          case "$MODE" in dry|auto|file) ;; *) echo "mode must be dry, auto or file"; exit 1;; esac
           token() { curl -sf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=maxsmile-stock-sync" | jq -r .value; }
           call() { curl -s --max-time 290 -X POST "$SERVER" -H "Authorization: Bearer $(token)" -H 'content-type: application/json' -d "$1"; }
           echo "Mode: $MODE"
+          if [ "$MODE" = file ]; then out=$(call '{"stage":"file"}'); echo "$out" | jq .; [ "$(echo "$out" | jq -r .status)" = done ]; exit; fi
           out=$(call '{"stage":"start"}'); echo "$out"
           bulk=$(echo "$out" | jq -r '.bulk // empty'); [ -n "$bulk" ] || exit 1
           body=$(jq -nc --arg bulk "$bulk" --arg mode "$MODE" '{stage:"finish",bulk:$bulk,mode:$mode}')

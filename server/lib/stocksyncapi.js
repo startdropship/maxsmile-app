@@ -1,6 +1,7 @@
 // POST /api/health with ?job=stock-sync -> daily stock update from the supplier's newest inventory file into Shopify.
 // Called only by .github/workflows/stock-sync.yml on main: the caller must send a GitHub Actions
 // OIDC token for that workflow (no shared password to keep). Two steps:
+//   { stage: "file" }                 -> reads only the supplier file and returns counts (a check)
 //   { stage: "start" }                -> starts a Shopify bulk read of all products, returns its id
 //   { stage: "finish", bulk, mode }   -> when the read is done: reads the newest file, plans, writes
 //      stock only when the store's own setting says live and mode is not "dry" and no safety limit
@@ -116,6 +117,17 @@ async function settings() {
   return { ...c, shop: d.shop.id };
 }
 
+// Reads only the supplier file (no Shopify stock): which file is newest and how many SKUs it holds.
+async function fileCheck(now) {
+  const c = await settings();
+  const files = await listFolder(String(c.folder));
+  const f = pickNewest(files, now);
+  if (!f) return { status: 'skipped', reason: 'no dated inventory file in the folder', files_seen: files.length };
+  const sheet = readSheet(await download(f.id));
+  return { status: 'done', file: f.name, file_day: f.day, files_seen: files.length, file_skus: sheet.stock.size,
+    in_stock: [...sheet.stock.values()].filter((n) => n > 0).length, bad_rows: sheet.bad };
+}
+
 async function finish(b, now) {
   const c = await settings();
   const op = (await admin('query($id:ID!){node(id:$id){... on BulkOperation{id status errorCode url objectCount}}}', { id: b.bulk })).node;
@@ -161,6 +173,7 @@ export async function stockSync(req) {
   try { b = await req.json(); } catch { return json({ error: 'bad body' }, 400); }
   try {
     if (b.stage === 'start') return json(await start());
+    if (b.stage === 'file') return json(await fileCheck(Date.now()));
     if (b.stage === 'finish') return json(await finish(b, Date.now()));
     return json({ error: 'stage must be start or finish' }, 400);
   } catch (e) {
