@@ -17,7 +17,7 @@ import AccountSheet from './AccountSheet';
 import CheckoutSheet, { type CheckoutLine } from './CheckoutSheet';
 import { STOREFRONT_API_VERSION, STOREFRONT_TOKEN } from '../lib/config';
 import { PAGE_EVENTS, rememberCheckout, track } from '../lib/analytics';
-import { afterSignIn } from '../lib/push';
+import { afterSignIn, onPushTap } from '../lib/push';
 
 // The page runs inside a WebView loaded from a string. The base URL is the
 // store's own domain so embedded YouTube players get a proper referrer.
@@ -346,7 +346,12 @@ export default function AppWebView() {
     Linking.getInitialURL().then(handle).catch(() => {});
     // a link that arrives while the app is already open (the phone check opens many in a row)
     const sub = Linking.addEventListener('url', (e) => handle(e.url));
-    return () => sub.remove();
+    // a tapped order notification opens the Orders tab
+    const offTap = onPushTap(handle);
+    return () => {
+      sub.remove();
+      offTap();
+    };
   }, [ready]);
 
   // The page is loaded from a string; where a platform reports that load as a data:

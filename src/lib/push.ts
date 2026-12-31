@@ -17,6 +17,9 @@ type N = {
   getExpoPushTokenAsync(o: { projectId: string }): Promise<{ data: string }>;
   setNotificationChannelAsync(id: string, c: Record<string, unknown>): Promise<unknown>;
   setNotificationHandler(h: unknown): void;
+  addNotificationResponseReceivedListener?(f: (r: unknown) => void): { remove(): void };
+  getLastNotificationResponse?(): unknown;
+  clearLastNotificationResponse?(): void;
   AndroidImportance: { DEFAULT: number; HIGH: number };
 };
 
@@ -60,5 +63,40 @@ export async function afterSignIn(): Promise<boolean> {
     return await registerPush(t.data);
   } catch {
     return false; // no Firebase key on Expo yet, no network, or the shopper said no
+  }
+}
+
+/** The screen a tapped message asks for, as one of the app's own links. Anything else is ignored. */
+export function linkOfTap(r: unknown): string | null {
+  try {
+    const d = (r as { notification: { request: { content: { data?: { open?: unknown } } } } }).notification.request.content.data;
+    return d && d.open === 'orders' ? 'maxsmile://?start=orders' : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Calls open(link) when a message is tapped, also when that tap started the app. */
+export function onPushTap(open: (link: string) => void): () => void {
+  const n = mod();
+  if (!n) return () => {};
+  const take = (r: unknown) => {
+    const l = linkOfTap(r);
+    if (!l) return;
+    try {
+      n.clearLastNotificationResponse?.(); // so the same tap isn't opened again later
+    } catch {}
+    open(l);
+  };
+  try {
+    take(n.getLastNotificationResponse?.());
+    const s = n.addNotificationResponseReceivedListener?.(take);
+    return () => {
+      try {
+        s?.remove();
+      } catch {}
+    };
+  } catch {
+    return () => {};
   }
 }

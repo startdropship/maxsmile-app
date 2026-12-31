@@ -106,12 +106,13 @@ export async function POST(req, _ctx, send = fetch) {
 // The only order fields Shopify is asked to send here: no customer, no address, no phone, no email.
 export const FIELDS = ['id', 'name', 'created_at', 'currency', 'taxes_included', 'subtotal_price', 'total_tax', 'payment_gateway_names', 'financial_status', 'discount_codes', 'note_attributes', 'landing_site', 'test', 'cancelled_at'];
 
-export async function sync(uri, want, run = admin) {
-  const d = await run('{webhookSubscriptions(first:50,topics:[ORDERS_CREATE]){nodes{id uri}}}');
+export async function sync(uri, want, run = admin, topic = 'ORDERS_CREATE', fields = FIELDS) {
+  if (!/^[A-Z_]+$/.test(topic)) throw new Error('topic');
+  const d = await run(`{webhookSubscriptions(first:50,topics:[${topic}]){nodes{id uri}}}`);
   const mine = d.webhookSubscriptions.nodes.filter((n) => n.uri === uri);
   const errs = (x) => { if (x.userErrors && x.userErrors.length) throw new Error(x.userErrors.map((u) => u.message).join('; ')); };
   if (want && !mine.length) {
-    const c = await run('mutation($w:WebhookSubscriptionInput!){webhookSubscriptionCreate(topic:ORDERS_CREATE,webhookSubscription:$w){webhookSubscription{id} userErrors{message}}}', { w: { uri, format: 'JSON', includeFields: FIELDS } });
+    const c = await run(`mutation($w:WebhookSubscriptionInput!){webhookSubscriptionCreate(topic:${topic},webhookSubscription:$w){webhookSubscription{id} userErrors{message}}}`, { w: { uri, format: 'JSON', includeFields: fields } });
     errs(c.webhookSubscriptionCreate);
     return 'added';
   }
