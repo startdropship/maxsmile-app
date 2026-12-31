@@ -31,11 +31,17 @@ if (process.env.MODE === 'offers') {
     const d = document.createElement('div'); d.id = 'ofx'; d.style.top = '207px'; d.style.bottom = '64px';
     d.innerHTML = `<div style="margin:12px 12px 0;border-radius:26px;padding:14px 12px 12px;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.06)">
       <div style="display:flex;align-items:center;justify-content:space-between;margin:0 4px 10px"><div style="font:800 23px/1 ${"'Plus Jakarta Sans'"};color:#1c1b1f;letter-spacing:-.02em">Offer zone</div><div style="font:700 12.5px ${"'Plus Jakarta Sans'"};color:#E11D48">Only in the app</div></div>
-      <div class="t" style="background:#7C3AED;height:150px;margin-bottom:10px"><span style="background:#FFE14D;color:#111;font:800 11px ${"'Plus Jakarta Sans'"};padding:3px 8px;border-radius:999px">TODAY'S OFFER</span>
-        <b style="font-size:34px;margin-top:8px">Buy 2<br>Get 2 free</b><s>Home & Kitchen · pick any 4</s><div class="cd"><i>08</i><i>42</i><i>17</i></div>
-        ${pic(H[0], 92, 92, 26, -8)}${pic(H[3], 80, 14, 52, 7)}${pic(H[1], 64, 40, -6, -4)}</div>
+      <div class="t" id="hero39" style="height:196px;margin-bottom:10px;padding:0;background:#EDE3D6">
+        <img src="${OF.deal39[3]}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 62%;border:0;border-radius:0;box-shadow:none;transform:scale(1.25);filter:saturate(1.15) brightness(1.04)">
+        <div style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(225,29,72,.96) 0%,rgba(225,29,72,.86) 38%,rgba(225,29,72,0) 64%)"></div>
+        <canvas id="cut39" style="position:absolute;right:6px;bottom:4px;width:196px;height:182px;filter:drop-shadow(0 14px 14px rgba(0,0,0,.35))"></canvas>
+        <div style="position:relative;padding:12px">
+          <span style="background:#FFE14D;color:#111;font:800 11px 'Plus Jakarta Sans';padding:3px 8px;border-radius:999px">SUNDAY DEAL · APP ONLY</span>
+          <b style="font-size:46px;margin-top:8px">₹39</b>
+          <s style="font-size:13.5px;max-width:160px">Silicone spatula<br><span style="opacity:.85;text-decoration:line-through">Store price ₹99</span></s>
+          <div class="cd"><i>08</i><i>42</i><i>17</i></div></div></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-        <div class="t" style="background:#FF3D7F;height:132px"><b style="font-size:30px">₹9</b><s>Deal of the week</s>${pic(OF.deal9[2], 70, 8, 8, 6)}</div>
+        <div class="t" style="background:#7C3AED;height:132px"><b style="font-size:22px">Buy 2<br>Get 2 free</b><s>Home & Kitchen</s>${pic(H[0], 58, 44, 8, -7)}${pic(H[3], 54, 6, 22, 8)}</div>
         <div class="t" style="background:#FFC107;color:#111;height:132px"><b style="font-size:24px">Any 3<br>₹499</b>${pic(H[4], 58, 46, 8, -7)}${pic(H[6], 54, 6, 22, 8)}</div>
         <div class="t" style="background:#00A36C;height:132px"><b style="font-size:20px">Buy 1<br>Get any<br>item free</b>${pic(M[0], 56, 8, 8, 7)}</div>
         <div class="t" style="background:#FF6A00;height:132px"><b style="font-size:24px">Buy 1<br>Get 1</b><s>Same item free</s>${pic(M[1], 56, 8, 8, -6)}</div>
@@ -44,6 +50,25 @@ if (process.env.MODE === 'offers') {
     </div>`;
     document.body.appendChild(d);
   }, { OF, css });
+  const cut = await pg.evaluate(async (u) => {
+    const im = new Image(); im.crossOrigin = 'anonymous'; im.src = u;
+    await new Promise((r, j) => { im.onload = r; im.onerror = j; }).catch(() => null);
+    if (!im.naturalWidth) return 'no image';
+    const c = document.getElementById('cut39'); const W = 600, H = Math.round(600 * im.naturalHeight / im.naturalWidth);
+    const o = document.createElement('canvas'); o.width = W; o.height = H; const x = o.getContext('2d'); x.drawImage(im, 0, 0, W, H);
+    let d; try { d = x.getImageData(0, 0, W, H); } catch (e) { return 'cors ' + e.message; }
+    const a = d.data, seen = new Uint8Array(W * H), q = [];
+    const bg = (i) => a[i * 4] > 232 && a[i * 4 + 1] > 232 && a[i * 4 + 2] > 232;
+    for (let i = 0; i < W; i++) { q.push(i, (H - 1) * W + i); } for (let j = 0; j < H; j++) { q.push(j * W, j * W + W - 1); }
+    let n = 0; while (q.length) { const p = q.pop(); if (seen[p] || !bg(p)) continue; seen[p] = 1; a[p * 4 + 3] = 0; n++;
+      const px = p % W, py = (p / W) | 0; if (px > 0) q.push(p - 1); if (px < W - 1) q.push(p + 1); if (py > 0) q.push(p - W); if (py < H - 1) q.push(p + W); }
+    for (let p = 0; p < W * H; p++) { if (seen[p]) continue; const px = p % W, py = (p / W) | 0; let e = 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const qx = px + dx, qy = py + dy; if (qx >= 0 && qy >= 0 && qx < W && qy < H && seen[qy * W + qx]) e++; } if (e) a[p * 4 + 3] = 150; }
+    x.putImageData(d, 0, 0);
+    c.width = 392; c.height = 364; const k = c.getContext('2d'); const sc = Math.min(392 / W, 364 / H) * 1.12; k.drawImage(o, (392 - W * sc) / 2 + 20, 364 - H * sc + 10, W * sc, H * sc);
+    return 'cut ' + Math.round(100 * n / (W * H)) + '% bg';
+  }, OF.deal39[2]);
+  console.log('cutout:', cut);
   await wait();
   console.log(`==SHOT offers_home.jpg ${(await pg.screenshot({ type: 'jpeg', quality: 88 })).toString('base64')}`);
   // 2) The B2G2 screen, 2 of 4 picked
