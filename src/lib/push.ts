@@ -10,6 +10,7 @@ import { registerPush } from './msAuth';
 
 const PROJECT_ID = '4090caf9-cc3c-4862-a766-e607e544b798';
 let asked = false;
+const RETRY_MS = [30_000, 120_000];
 
 type N = {
   getPermissionsAsync(): Promise<{ status: string; canAskAgain?: boolean }>;
@@ -59,11 +60,20 @@ export async function afterSignIn(): Promise<boolean> {
     let p = await n.getPermissionsAsync();
     if (p.status !== 'granted' && p.canAskAgain !== false) p = await n.requestPermissionsAsync();
     if (p.status !== 'granted') return false;
-    const t = await n.getExpoPushTokenAsync({ projectId: PROJECT_ID });
-    return await registerPush(t.data);
   } catch {
-    return false; // no Firebase key on Expo yet, no network, or the shopper said no
+    return false;
   }
+  // Google's messaging service can fail once just after a start, and Firebase then doesn't try again.
+  for (const wait of [0, ...RETRY_MS]) {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    try {
+      const t = await n.getExpoPushTokenAsync({ projectId: PROJECT_ID });
+      if (await registerPush(t.data)) return true;
+    } catch {
+      // no Firebase key on Expo yet, or no network: tried again below, then on the next start
+    }
+  }
+  return false;
 }
 
 /** The screen a tapped message asks for, as one of the app's own links. Anything else is ignored. */
