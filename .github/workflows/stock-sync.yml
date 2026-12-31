@@ -38,5 +38,5 @@ jobs:
           out=$(call "$(jq -nc --arg mode "$MODE" '{stage:"run",mode:$mode}')")
           echo "$out" | jq . || echo "$out"
           st=$(echo "$out" | jq -r '.status // "error"' 2>/dev/null || echo error)
-          [ "$st" = done ] || [ "$st" = skipped ] || exit 1
+          [ "$st" = done ] || exit 1  # a skipped day fails the run, so GitHub emails about it
           [ "$(echo "$out" | jq '.errors | length // 0')" = 0 ]

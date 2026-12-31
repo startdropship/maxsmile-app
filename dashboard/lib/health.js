@@ -47,6 +47,7 @@ export async function runHealth(now = Date.now()) {
     const n = Object.values(all[today] || {}).reduce((a, b) => a + b, 0);
     return n > 50 ? warn(`${n} errors reported by phones today.`, 'Ask a developer to look at the error counts below.') : ok(`${n} errors reported by phones today.`);
   })();
+  checks.stock_sync = await step(async () => stockSyncCheck(await shop.admin('{ shop { metafield(namespace: "stock_sync", key: "last_run") { value } } }'), now));
   checks.email = mailReady() ? ok('Alert email is set up.') : warn('Alert email is not set up, so a red check is only shown here.', 'Add the SES settings and ALERT_EMAIL on the host.');
   const h = handover();
   checks.handover = !h ? warn('No handover file uploaded yet.', 'Upload HANDOVER.md on the Handover screen.')
@@ -61,4 +62,20 @@ export async function runHealth(now = Date.now()) {
   }
   saveHealth(out);
   return out;
+}
+
+// The daily stock update (supplier file -> Shopify) saves its last run in the shop metafield
+// stock_sync.last_run. Red when it has not run for 13 hours, stopped, held changes or hit errors.
+const ist = (iso) => new Date(Date.parse(iso) + 5.5 * 36e5).toISOString().replace('T', ' ').slice(0, 16) + ' IST';
+export function stockSyncCheck(d, now = Date.now()) {
+  let r = null;
+  try { r = JSON.parse((d && d.shop && d.shop.metafield && d.shop.metafield.value) || 'null'); } catch {}
+  const fix = 'Open the "Daily stock update" run on GitHub or check the supplier folder.';
+  if (!r || !r.at) return bad('The daily stock update has never saved a run.', fix);
+  if (now - Date.parse(r.at) > 13 * 36e5) return bad(`No stock update has run since ${ist(r.at)}.`, fix);
+  if (r.status === 'skipped') return bad(`The stock update at ${ist(r.at)} changed nothing: ${r.reason}.`, 'Check that the supplier uploaded today\'s inventory file.');
+  if (r.status === 'error') return bad(`The stock update at ${ist(r.at)} failed: ${r.reason || (r.errors || []).join('; ')}.`, fix);
+  if (r.hold) return bad(`The stock update at ${ist(r.at)} held all changes: ${r.hold}.`, 'Look at the supplier file before letting it through.');
+  if (r.mode !== 'live') return warn(`The stock update is in dry-run mode (last run ${ist(r.at)}), so Shopify stock is not being changed.`, 'Switch it on in the stock_sync settings.');
+  return ok(`Stock updated ${ist(r.at)} from ${r.file}: ${r.to_change + (r.to_add_at_location || 0)} changed, ${r.already_right} already right.`);
 }

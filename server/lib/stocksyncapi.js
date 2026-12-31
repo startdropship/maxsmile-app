@@ -163,13 +163,30 @@ async function fileCheck(now) {
     in_stock: [...sheet.stock.values()].filter((n) => n > 0).length, bad_rows: sheet.bad };
 }
 
+// A short last_run record for runs that stop early, so the dashboard's health check can show them.
+async function saveStop(c, now, status, reason, extra = {}) {
+  const summary = { at: new Date(now).toISOString(), status, reason, ...extra };
+  await admin('mutation($m:[MetafieldsSetInput!]!){metafieldsSet(metafields:$m){userErrors{message}}}', {
+    m: [{ ownerId: c.shop, namespace: 'stock_sync', key: 'last_run', type: 'json', value: JSON.stringify(summary) }],
+  }).catch(() => {});
+  return summary;
+}
+
 async function finish(b, now) {
   const c = await settings();
+  try { return await finishWith(c, b, now); } catch (e) {
+    const reason = String(e.message || e).replace(/shpat_\w+/g, '').slice(0, 200);
+    await saveStop(c, now, 'error', reason);
+    throw e;
+  }
+}
+
+async function finishWith(c, b, now) {
   const files = await listFolder(String(c.folder));
   const f = pickNewest(files, now);
-  if (!f) return { status: 'skipped', reason: 'no dated inventory file in the folder' };
+  if (!f) return saveStop(c, now, 'skipped', 'no dated inventory file in the folder');
   const age = (Date.parse(indiaDay(now)) - Date.parse(f.day)) / 864e5;
-  if (age > 1) return { status: 'skipped', reason: `newest file is from ${f.day}, older than yesterday`, file: f.name };
+  if (age > 1) return saveStop(c, now, 'skipped', `newest file is from ${f.day}, older than yesterday`, { file: f.name });
   const sheet = readSheet(await download(f.id));
 
   const editable = gid('Location', c.editable), locked = gid('Location', c.locked);
@@ -182,7 +199,7 @@ async function finish(b, now) {
   if (live && !p.hold) result = await writeStock(p, editable, f.day);
 
   const summary = {
-    at: new Date(now).toISOString(), mode: live ? (p.hold ? 'held' : 'live') : 'dry run', file: f.name, file_day: f.day,
+    at: new Date(now).toISOString(), status: result.errors.length ? 'error' : 'done', mode: live ? (p.hold ? 'held' : 'live') : 'dry run', file: f.name, file_day: f.day,
     file_skus: sheet.stock.size, file_bad_rows: sheet.bad, file_sku_clashes: sheet.clash.length,
     vendor_products: store.ourProducts, other_products: store.otherProducts, products_with_over_10_variants: store.cut, matched: p.matched, statuses: p.statuses,
     to_change: p.set.length, to_add_at_location: p.activate.length, already_right: p.same,
@@ -193,7 +210,7 @@ async function finish(b, now) {
   };
   const reportErrors = await saveReport(c.shop, summary, p).catch((e) => [String(e.message || e).slice(0, 200)]);
   console.log('stock-sync', JSON.stringify(summary));
-  return { status: 'done', ...summary, report_errors: reportErrors };
+  return { ...summary, status: 'done', report_errors: reportErrors };
 }
 
 export async function stockSync(req) {
