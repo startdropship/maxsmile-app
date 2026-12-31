@@ -10,61 +10,67 @@ fs.writeFileSync('app.html', globalThis.__H);
 
 const b = await chromium.launch();
 if (process.env.MODE === 'offers') {
-  // Design sample on the real app page: an offer zone on home and one offer screen. Picture only, not app code.
+  // Design sample drawn over the real app page (its header, fonts and bottom bar stay). Picture only, not app code.
   const pg = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   await pg.goto('http://localhost:8080/app.html', { waitUntil: 'load' });
   await pg.waitForTimeout(8000);
   const OF = JSON.parse(fs.readFileSync(process.env.GITHUB_WORKSPACE + '/tools/shots/offers.json', 'utf8'));
   await pg.evaluate(() => { S.theme = 'default'; S.scr = 'home'; S.htab = null; render(true); });
-  await pg.waitForTimeout(5000);
-  const info = await pg.evaluate((OF) => {
-    window.__OF = OF;
-    const im = (k) => (k && k.startsWith('https://') ? k : typeof __R === 'function' ? __R('img/' + k + '.jpg') : '');
-    const rs = (n) => '₹' + Number(n).toLocaleString('en-IN');
-    const ks = Object.keys(P).filter((k) => P[k] && !P[k].oos && P[k].p > 0);
-    const cheap = ks.filter((k) => P[k].p <= 299);
-    const pick = (arr, n, off) => arr.slice(off || 0, (off || 0) + n);
-    const B = OF.b1g1.map((x) => x[2]); const H = OF.hk;
-    const T = [
-      ['Buy 1', 'Get 1 free', '#FF3D7F', '#fff', [B[0], B[0]]],
-      ['Buy 2', 'Get 2 free', '#7C3AED', '#fff', [H[0], H[1]]],
-      ['Buy 1', 'Get a matching item free', '#00A36C', '#fff', [OF.free[0][1], OF.free[0][2]]],
-      ['Any 3', 'at ₹599', '#FFC107', '#111', [B[3], B[2], B[6]]],
-      ['Any 5', 'at ₹899', '#FF6A00', '#fff', [H[2], B[1], H[3]]],
-      ['Any 8', 'at ₹1,299', '#E50914', '#fff', [B[7], B[5], B[4]]],
-    ];
-    const tile = ([a, b2, bg, ink, kk]) => `<button style="position:relative;overflow:hidden;border:0;border-radius:20px;background:${bg};color:${ink};height:150px;padding:12px;text-align:left;font-family:'Plus Jakarta Sans'"><div style="font:800 22px/1 'Plus Jakarta Sans';letter-spacing:-.02em">${a}</div><div style="font:800 13.5px/1.15 'Plus Jakarta Sans';margin-top:3px;max-width:95px">${b2}</div><div style="position:absolute;right:-6px;bottom:-6px;width:96px;height:84px">${kk.map((k, i) => `<img src="${im(k)}" style="position:absolute;width:${62 - i * 6}px;height:${62 - i * 6}px;object-fit:cover;border-radius:14px;border:3px solid #fff;box-shadow:0 6px 14px rgba(0,0,0,.22);right:${i * 22}px;bottom:${i * 12}px;transform:rotate(${(i % 2 ? -1 : 1) * 6}deg)">`).join('')}</div></button>`;
-    const sec = document.createElement('div');
-    sec.style.cssText = 'margin:14px 12px 6px;border-radius:26px;padding:16px 12px 14px;background:#FFF3D6;border:2px solid #FFD36B';
-    sec.innerHTML = `<div style="display:flex;align-items:baseline;justify-content:space-between;margin:0 4px 12px"><div><div style="font:800 24px/1 'Plus Jakarta Sans';color:#1c1b1f;letter-spacing:-.02em">Offer zone</div><div style="font:600 12.5px 'Plus Jakarta Sans';color:#5f5866;margin-top:4px">Free items and bundle prices, all in one place</div></div><span style="font:800 12.5px 'Plus Jakarta Sans';color:#C8102E">See all</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${T.map(tile).join('')}</div>`;
-    const anchor = document.querySelector('.cats,.crCats');
-    (anchor ? anchor : document.querySelector('.screen .body').firstElementChild).after(sec);
-    window.__offerSec = sec;
-    window.__cheap = cheap;
-    return 'cheap ' + cheap.length + ' all ' + ks.length;
-  }, OF);
-  console.log('offers:', info);
   await pg.waitForTimeout(4000);
-  await pg.evaluate(() => { window.__offerSec.scrollIntoView({ block: 'start' }); const b = document.querySelector('.screen .body'); if (b) b.scrollTop -= 70; });
-  await pg.waitForTimeout(2500);
-  console.log(`==SHOT offers_home.jpg ${(await pg.screenshot({ type: 'jpeg', quality: 88 })).toString('base64')}`);
-  // the Buy 1 Get 1 screen, products from the owner's BOGO list
-  await pg.evaluate(() => {
-    const rs = (n) => '₹' + Number(n).toLocaleString('en-IN');
-    const L = window.__OF.b1g1;
-    const body = document.querySelector('.screen .body');
-    body.scrollTop = 0;
-    body.innerHTML = `<div style="background:#FF3D7F;padding:12px 16px 18px;border-radius:0 0 28px 28px;color:#fff">
-      <div style="display:flex;align-items:center;gap:10px;font:700 15px 'Plus Jakarta Sans'"><span style="font-size:26px;line-height:1">‹</span>Offer zone</div>
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px">
-        <div><div style="font:800 40px/0.95 'Plus Jakarta Sans';letter-spacing:-.03em">Buy 1<br>Get 1 free</div><div style="font:600 13px 'Plus Jakarta Sans';margin-top:8px;max-width:190px">Add one, the second one is on us. Same item, no code needed.</div></div>
-        <div style="position:relative;width:126px;height:116px;flex:none"><img src="${L[0][2]}" style="position:absolute;width:84px;height:84px;object-fit:cover;border-radius:18px;border:3px solid #fff;right:30px;top:0;transform:rotate(-7deg);box-shadow:0 8px 16px rgba(0,0,0,.2)"><img src="${L[0][2]}" style="position:absolute;width:72px;height:72px;object-fit:cover;border-radius:16px;border:3px solid #fff;right:0;top:40px;transform:rotate(8deg);box-shadow:0 8px 16px rgba(0,0,0,.2)"><span style="position:absolute;left:-4px;bottom:0;background:#FFE14D;color:#111;font:800 13px 'Plus Jakarta Sans';padding:5px 10px;border-radius:999px;transform:rotate(-6deg)">FREE</span></div>
+  const F = "'Plus Jakarta Sans',sans-serif";
+  const css = `#ofx{position:fixed;left:0;right:0;z-index:40;overflow:hidden;background:#F6F2EC;font-family:${F}}#ofx *{box-sizing:border-box}
+  .t{position:relative;overflow:hidden;border-radius:20px;padding:12px;color:#fff}.t b{display:block;font-weight:800;letter-spacing:-.03em;line-height:.95}
+  .t s{font-weight:700;font-size:12px;opacity:.95;text-decoration:none;display:block;margin-top:4px}.t img{position:absolute;object-fit:cover;border-radius:14px;border:3px solid #fff;box-shadow:0 6px 14px rgba(0,0,0,.22)}
+  .cd{display:inline-flex;gap:4px;margin-top:8px}.cd i{font-style:normal;background:rgba(0,0,0,.28);border-radius:7px;padding:3px 6px;font:800 12px ${F}}`;
+  const wait = async () => { await pg.waitForFunction(() => [...document.querySelectorAll('#ofx img')].every((i) => i.complete), null, { timeout: 25000 }).catch(() => {}); await pg.waitForTimeout(1500); };
+  // 1) Home: Offer zone under the search bar and category chips
+  await pg.evaluate(({ OF, css }) => {
+    const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+    const H = OF.hk.map((x) => x[2]), M = OF.more;
+    const pic = (u, s, r, t, rot) => `<img src="${u}" style="width:${s}px;height:${s}px;right:${r}px;bottom:${t}px;transform:rotate(${rot}deg)">`;
+    const d = document.createElement('div'); d.id = 'ofx'; d.style.top = '207px'; d.style.bottom = '64px';
+    d.innerHTML = `<div style="margin:12px 12px 0;border-radius:26px;padding:14px 12px 12px;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.06)">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin:0 4px 10px"><div style="font:800 23px/1 ${"'Plus Jakarta Sans'"};color:#1c1b1f;letter-spacing:-.02em">Offer zone</div><div style="font:700 12.5px ${"'Plus Jakarta Sans'"};color:#E11D48">Only in the app</div></div>
+      <div class="t" style="background:#7C3AED;height:150px;margin-bottom:10px"><span style="background:#FFE14D;color:#111;font:800 11px ${"'Plus Jakarta Sans'"};padding:3px 8px;border-radius:999px">TODAY'S OFFER</span>
+        <b style="font-size:34px;margin-top:8px">Buy 2<br>Get 2 free</b><s>Home & Kitchen · pick any 4</s><div class="cd"><i>08</i><i>42</i><i>17</i></div>
+        ${pic(H[0], 92, 92, 26, -8)}${pic(H[3], 80, 14, 52, 7)}${pic(H[1], 64, 40, -6, -4)}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="t" style="background:#FF3D7F;height:132px"><b style="font-size:30px">₹9</b><s>Deal of the week</s>${pic(OF.deal9[2], 70, 8, 8, 6)}</div>
+        <div class="t" style="background:#FFC107;color:#111;height:132px"><b style="font-size:24px">Any 3<br>₹499</b>${pic(H[4], 58, 46, 8, -7)}${pic(H[6], 54, 6, 22, 8)}</div>
+        <div class="t" style="background:#00A36C;height:132px"><b style="font-size:20px">Buy 1<br>Get any<br>item free</b>${pic(M[0], 56, 8, 8, 7)}</div>
+        <div class="t" style="background:#FF6A00;height:132px"><b style="font-size:24px">Buy 1<br>Get 1</b><s>Same item free</s>${pic(M[1], 56, 8, 8, -6)}</div>
       </div>
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 12px 150px">${L.map((x, i) => `<div style="background:#fff;border-radius:16px;padding:7px;box-shadow:0 2px 10px rgba(0,0,0,.06);position:relative"><span style="position:absolute;left:10px;top:10px;z-index:2;background:#FF3D7F;color:#fff;font:800 10.5px 'Plus Jakarta Sans';padding:3px 7px;border-radius:7px">2 for ${rs(x[1])}</span><img src="${x[2]}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block"><div style="font:600 12.5px/1.3 'Plus Jakarta Sans';color:#1c1b1f;margin-top:6px;height:33px;overflow:hidden">${x[0]}</div><div style="display:flex;align-items:center;justify-content:space-between;margin-top:4px"><div><div style="font:800 14px 'Plus Jakarta Sans';color:#1c1b1f">${rs(x[1])}</div><div style="font:700 11px 'Plus Jakarta Sans';color:#D61F69">+1 free</div></div><button style="border:1.5px solid #FF3D7F;background:${i === 0 ? '#FF3D7F' : '#fff'};color:${i === 0 ? '#fff' : '#FF3D7F'};font:800 12.5px 'Plus Jakarta Sans';border-radius:10px;padding:6px 12px">${i === 0 ? '1 + 1 ✓' : 'ADD'}</button></div></div>`).join('')}</div>
-    <div style="position:fixed;left:10px;right:10px;bottom:84px;background:#111;color:#fff;border-radius:16px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;font-family:'Plus Jakarta Sans';z-index:50"><div><div style="font:800 14px 'Plus Jakarta Sans'">2 items · you pay ${rs(L[0][1])}</div><div style="font:600 12px 'Plus Jakarta Sans';color:#7CF3B4">You save ${rs(L[0][1])}</div></div><span style="background:#FF3D7F;color:#fff;font:800 13px 'Plus Jakarta Sans';padding:8px 14px;border-radius:12px">View cart</span></div>`;
-  });
-  await pg.waitForTimeout(6000);
+      <div class="t" style="background:#E50914;height:84px;margin-top:10px"><b style="font-size:22px">Big bundles</b><s>Any 5 for ₹749 · Any 7 for ₹999</s>${pic(M[2], 58, 76, 12, -6)}${pic(M[3], 58, 10, 14, 6)}</div>
+    </div>`;
+    document.body.appendChild(d);
+  }, { OF, css });
+  await wait();
+  console.log(`==SHOT offers_home.jpg ${(await pg.screenshot({ type: 'jpeg', quality: 88 })).toString('base64')}`);
+  // 2) The B2G2 screen, 2 of 4 picked
+  await pg.evaluate(({ OF }) => {
+    document.getElementById('ofx').remove();
+    const rs = (n) => '₹' + Number(n).toLocaleString('en-IN');
+    const L = OF.hk, J = "'Plus Jakarta Sans'";
+    const d = document.createElement('div'); d.id = 'ofx'; d.style.top = '0'; d.style.bottom = '64px';
+    d.innerHTML = `<div style="background:#7C3AED;color:#fff;padding:52px 16px 16px;border-radius:0 0 28px 28px;position:relative">
+        <div style="display:flex;align-items:center;justify-content:space-between;font:700 15px ${J}"><span><span style="font-size:24px;vertical-align:-3px">‹</span>&nbsp; Offer zone</span><span style="background:#25D366;padding:6px 10px;border-radius:999px;font:800 12px ${J}">Share on WhatsApp</span></div>
+        <div style="font:800 38px/0.95 ${J};letter-spacing:-.03em;margin-top:14px">Buy 2<br>Get 2 free</div>
+        <div style="font:600 13px ${J};margin-top:8px;max-width:220px">Pick any 4 kitchen items. Pay for the 2 costliest.</div>
+        <div class="cd" style="margin-top:10px"><span style="font:700 12px ${J};margin-right:4px;align-self:center">Ends in</span><i>08</i><i>42</i><i>17</i></div>
+        <img src="${L[0][2]}" style="position:absolute;right:16px;top:96px;width:104px;height:104px;object-fit:cover;border-radius:20px;border:3px solid #fff;transform:rotate(7deg);box-shadow:0 8px 18px rgba(0,0,0,.25)">
+        <div style="margin-top:14px;background:rgba(255,255,255,.18);border-radius:999px;height:10px;overflow:hidden"><div style="width:50%;height:100%;background:#FFE14D;border-radius:999px"></div></div>
+        <div style="font:800 13px ${J};margin-top:6px">2 of 4 picked · next 2 are free</div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px">${L.slice(0, 6).map((x, i) => `<div style="background:#fff;border-radius:16px;padding:7px;box-shadow:0 2px 10px rgba(0,0,0,.06)">
+        <img src="${x[2]}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block">
+        <div style="font:600 12.5px/1.3 ${J};color:#1c1b1f;margin-top:6px;height:17px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${x[0]}</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:5px"><div style="font:800 15px ${J};color:#1c1b1f">${rs(x[1])}</div>
+        <span style="border:1.5px solid #7C3AED;background:${i < 2 ? '#7C3AED' : '#fff'};color:${i < 2 ? '#fff' : '#7C3AED'};font:800 12.5px ${J};border-radius:10px;padding:6px 12px">${i < 2 ? 'Added ✓' : 'ADD'}</span></div></div>`).join('')}</div>
+      <div style="position:absolute;left:10px;right:10px;bottom:10px;background:#111;color:#fff;border-radius:18px;padding:12px 14px;font-family:${J};box-shadow:0 10px 24px rgba(0,0,0,.25)">
+        <div style="display:flex;justify-content:space-between;font:600 12.5px ${J};color:#cfcfcf"><span>2 items · ${rs(L[0][1] + L[1][1])}</span><span>+ 2 FREE ₹0</span></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px"><div style="font:800 15px ${J}">Pick 2 more, free</div><span style="background:#FFE14D;color:#111;font:800 13px ${J};padding:9px 14px;border-radius:12px">Pick 2 more</span></div></div>`;
+    document.body.appendChild(d);
+  }, { OF });
+  await wait();
   console.log(`==SHOT offers_screen.jpg ${(await pg.screenshot({ type: 'jpeg', quality: 88 })).toString('base64')}`);
   await b.close();
   process.exit(0);
