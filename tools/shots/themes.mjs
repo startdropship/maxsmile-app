@@ -9,6 +9,15 @@ new Function(ts.replace(/const APP_HTML: string =/, 'const APP_HTML =').replace(
 fs.writeFileSync('app.html', globalThis.__H);
 
 const b = await chromium.launch();
+if (process.env.MODE === 'sheet') {
+  // Contact sheet of product photos, to pick cut-out sources. Picture only.
+  const C = 'https://cdn.shopify.com/s/files/1/0744/9070/8285/files/';
+  const L = ['electric-rechargeable-hot-water-bag-health-beauty-167','electric-rechargeable-hot-water-bag-health-beauty-722','electric-rechargeable-hot-water-bag-health-beauty-206','rechargeable-menstrual-heating-belt-electronics-875','rechargeable-menstrual-heating-belt-electronics-710','rechargeable-menstrual-heating-belt-electronics-650','rechargeable-menstrual-heating-belt-electronics-465','rechargeable-menstrual-heating-belt-electronics-305','blue-stitch-hot-water-bag-with-cover-health-personal-care-123','blue-stitch-hot-water-bag-with-cover-health-personal-care-705','yellow-duck-hot-water-bag-with-cover-health-personal-care-192','yellow-duck-hot-water-bag-with-cover-health-personal-care-709','finger-moisturizing-gloves-health-care-364','finger-moisturizing-gloves-health-care-789','pain-relief-hot-bag-health-personal-care-374','pain-relief-hot-bag-health-personal-care-354'];
+  const pg = await b.newPage({ viewport: { width: 1000, height: 1000 }, deviceScaleFactor: 1 });
+  await pg.setContent(`<body style="margin:0;display:grid;grid-template-columns:repeat(4,250px);font:12px sans-serif">${L.map((u, i) => `<div style="position:relative"><img src="${C}${u}.webp" style="width:250px;height:250px;object-fit:contain;background:#ddd;display:block"><b style="position:absolute;left:4px;top:4px;background:#000;color:#fff;padding:1px 5px">${i}</b></div>`).join('')}</body>`, { waitUntil: 'networkidle' });
+  console.log(`==SHOT sheet.jpg ${(await pg.screenshot({ type: 'jpeg', quality: 80 })).toString('base64')}`);
+  await b.close(); process.exit(0);
+}
 if (process.env.MODE === 'banner') {
   // One banner sample for review (BANNER-SPEC.md). Picture only, not app code.
   const pg = await b.newPage({ viewport: { width: 390, height: 260 }, deviceScaleFactor: 3 });
