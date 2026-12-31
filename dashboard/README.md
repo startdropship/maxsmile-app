@@ -12,6 +12,8 @@ working with no dashboard and no AI connected. The dashboard is only the screen 
   COMEBACK10 are always refused.
 - Health: `/api/health` (public answer is only `ok` or `bad`; the full list needs sign-in). The
   server checks itself every 6 hours and emails ALERT_EMAIL when something is red, if SES is set.
+- Health also reads the daily stock update's last run (shop metafield `stock_sync.last_run`): red when it
+  failed, stopped, held changes, or a planned run (1:30 PM, 7:30 PM IST) is more than 3 hours late.
 - Handover: the file is read on the screen, with a message to copy for a new engineer. Entries are added on
   top of its change log; an upload that drops older entries is shown with a warning. Every older copy is
   kept in `DATA_DIR/handover/older/`, with no limit.
